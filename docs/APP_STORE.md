@@ -1,0 +1,52 @@
+# Shipping to the Apple App Store
+
+## Launch risks — decide these first
+
+1. **"March Madness" is an NCAA registered trademark.** Apple rejects apps that use
+   third-party marks in the name, icon or screenshots without permission (Guideline 5.2.1).
+   Use a neutral name ("Squares Pool", "Hornets Squares"), don't use NCAA logos, and describe
+   it as tracking "the college basketball tournament". The repo name can stay.
+2. **Real-money gaming (Guideline 5.3).** A squares pool with cash payouts can be read as
+   gambling. Keep the app a *tracker*: no in-app payments, deposits or prize handling; copy
+   says "pool", "square", "payout" — never "bet". Note in App Review that money is handled
+   offline by a youth-sports fundraiser. Check fundraiser/raffle rules in your state.
+3. **ESPN's scoreboard API is unofficial and undocumented.** It works today and the app
+   degrades gracefully (stale cache, projected schedule), but ESPN's terms restrict
+   commercial use. For a free fundraiser app the risk is low; a licensed feed (e.g.
+   Sportradar) is the safe option if this grows.
+4. **Minimum functionality (4.2).** The native share sheet, Face ID, and passkeys help show
+   the app is more than a website in a wrapper.
+
+## Required by Apple — status
+| Item | Status |
+|---|---|
+| In-app account deletion (5.1.1(v)) | Done — Account → Delete account |
+| Sign in with Apple (4.8) | Not required: we offer no third-party social logins |
+| Privacy policy URL | **To do** — host one; collected data: email, name, board names |
+| Privacy "nutrition label" | Contact info (email, name) — linked to user, not used for tracking. Photos: uploaded photos go to Anthropic for transcription, aren't stored by us |
+| Face ID usage string | Add `NSFaceIDUsageDescription` = "Use Face ID to sign in to your pools." |
+| Camera usage string | Add `NSCameraUsageDescription` = "Take a photo of a paper board to import names." |
+| Export compliance | Uses only standard HTTPS/OS crypto → `ITSAppUsesNonExemptEncryption = NO` |
+
+## Build steps (on a Mac with Xcode 16+)
+```bash
+npm ci
+npx cap add ios
+cp ios-plugin/PasskeyPlugin.swift ios/App/App/
+npx cap sync ios
+npx cap open ios
+```
+In Xcode:
+1. Signing & Capabilities → add **Associated Domains**: `webcredentials:<WEBAUTHN_RP_ID>`.
+2. Register the passkey plugin (Capacitor 6+): subclass `CAPBridgeViewController` and
+   `override open func capacitorDidLoad() { bridge?.registerPluginInstance(PasskeyPlugin()) }`,
+   then set it as the storyboard's view controller class.
+3. Add the Info.plist strings above.
+4. In `web/index.html`, set `<meta name="api-base" content="https://your-server">` for the
+   iOS build (web builds leave it empty → same origin).
+5. Server env: `APPLE_APP_ID=<TeamID>.org.highlandhornets.squarespool`,
+   `ALLOWED_ORIGINS` includes `capacitor://localhost`.
+6. Archive → TestFlight → test passkeys + Face ID on a real device → submit.
+
+The Swift plugin was written without access to Xcode and has **not been compiled yet**. Budget
+time to build and fix it on device.

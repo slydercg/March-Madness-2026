@@ -1,0 +1,90 @@
+import { rateLimit } from 'express-rate-limit';
+import { config } from '../config.js';
+import { COOKIE, readCookie, resolveSession } from './sessions.js';
+
+export class HttpError extends Error {
+  constructor(status, code, message, fields) {
+    super(message || code);
+    this.status = status; this.code = code; this.fields = fields;
+  }
+}
+export const bad = (message, fields) => new HttpError(400, 'validation', message, fields);
+export const forbidden = (m = 'You do not have access to this.') => new HttpError(403, 'forbidden', m);
+export const notFound = (m = 'Not found.') => new HttpError(404, 'not_found', m);
+export const conflict = m => new HttpError(409, 'conflict', m);
+export const locked = m => new HttpError(423, 'locked', m);
+
+/** Attach req.session / req.user if a valid cookie or bearer token is present. */
+export function authenticate(db) {
+  return (req, _res, next) => {
+    const auth = req.headers.authorization;
+    const bearer = auth?.startsWith('Bearer ') ? auth.slice(7).trim() : null;
+    const token = bearer || readCookie(req, COOKIE);
+    const s = token ? resolveSession(db, token) : null;
+    if (s) {
+      req.session = s;
+      req.authVia = bearer ? 'bearer' : 'cookie';
+      req.user = db.prepare('SELECT id, email, display_name, created_at FROM users WHERE id = ?').get(s.userId);
+    }
+    next();
+  };
+}
+
+export function requireUser(req, _res, next) {
+  if (!req.user) return next(new HttpError(401, 'unauthenticated', 'Please sign in.'));
+  next();
+}
+
+/**
+ * CSRF defence for cookie sessions: mutating requests need a custom header (which a
+ * cross-site form cannot set without a CORS preflight we never approve), a JSON or
+ * multipart body, and — when the browser sends one — an allow-listed Origin.
+ * Bearer-token requests are not CSRF-able (no ambient credential) but get the same checks.
+ */
+export function csrfGuard(req, _res, next) {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  if (req.get('x-requested-with') !== 'fetch') return next(new HttpError(403, 'csrf', 'Request blocked.'));
+  const origin = req.get('origin');
+  if (origin && origin !== config.publicOrigin && !config.allowedOrigins.includes(origin)) {
+    return next(new HttpError(403, 'csrf', 'Request blocked.'));
+  }
+  const ct = (req.get('content-type') || '').toLowerCase();
+  const hasBody = Number(req.get('content-length') || 0) > 0 || req.get('transfer-encoding');
+  if (hasBody && !ct.startsWith('application/json') && !ct.startsWith('multipart/form-data')) {
+    return next(new HttpError(403, 'csrf', 'Request blocked.'));
+  }
+  next();
+}
+
+const limitHandler = (_req, _res, next) =>
+  next(new HttpError(429, 'rate_limited', 'Too many requests. Please wait a moment and try again.'));
+
+export const limiters = {
+  api: rateLimit({ windowMs: 60e3, limit: 300, standardHeaders: 'draft-8', legacyHeaders: false, handler: limitHandler }),
+  auth: rateLimit({ windowMs: 15 * 60e3, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false, handler: limitHandler }),
+  share: rateLimit({ windowMs: 60e3, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false, handler: limitHandler }),
+  import: rateLimit({ windowMs: 60 * 60e3, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false, handler: limitHandler }),
+};
+
+export function validate(schema, value) {
+  const r = schema.safeParse(value);
+  if (r.success) return r.data;
+  const fields = {};
+  for (const issue of r.error.issues) fields[issue.path.join('.') || '_'] ??= issue.message;
+  throw bad('Please check the highlighted fields.', fields);
+}
+
+export function errorHandler(err, req, res, _next) {
+  if (err instanceof HttpError) {
+    return res.status(err.status).json({ error: err.code, message: err.message, ...(err.fields && { fields: err.fields }) });
+  }
+  if (err?.type === 'entity.too.large' || err?.code === 'LIMIT_FILE_SIZE') {
+    return res.status(413).json({ error: 'validation', message: 'That upload is too large.' });
+  }
+  if (err?.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'validation', message: 'Malformed request body.' });
+  }
+  // Never echo internals to the client; log without request bodies (may hold passwords).
+  console.error(`[error] ${req.method} ${req.path}:`, err?.stack || err);
+  res.status(500).json({ error: 'server', message: 'Something went wrong.' });
+}
