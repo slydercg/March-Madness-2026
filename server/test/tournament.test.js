@@ -100,3 +100,14 @@ test('service: projected tipoff before the bracket exists', async () => {
   assert.equal(out.locked, false);
   assert.equal(out.phases.length, 7);
 });
+
+test('placeholder games with timeValid:false never set an early tipoff', async () => {
+  const { resolveTipoff } = await import('../src/services/tournament.js');
+  const placeholder = { date: '2027-03-16T04:00:00.000Z', timeValid: false };
+  assert.equal(resolveTipoff([placeholder], 2027), '2027-03-16T22:40:00.000Z');
+  const real = { date: '2027-03-16T22:45:00.000Z', timeValid: true };
+  assert.equal(resolveTipoff([placeholder, real], 2027), '2027-03-16T22:40:00.000Z');
+  const earlyReal = { date: '2027-03-16T21:00:00.000Z', timeValid: true };
+  assert.equal(resolveTipoff([placeholder, earlyReal], 2027), '2027-03-16T21:00:00.000Z');
+  assert.equal(resolveTipoff([], 2027), '2027-03-16T22:40:00.000Z');
+});

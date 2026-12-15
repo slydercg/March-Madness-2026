@@ -120,6 +120,9 @@ export function parseScoreboard(data, season) {
     games.push({
       id: String(ev.id),
       date: ev.date ? new Date(ev.date).toISOString() : null,
+      // ESPN publishes placeholder games (TBD vs TBD at midnight ET) months ahead
+      // with timeValid:false. Their date is real; their time is not.
+      timeValid: comp.timeValid !== false,
       round: detectRound(headline),
       region,
       status,
@@ -174,6 +177,18 @@ export function buildPhases(games, season) {
     .sort((a, b) => a.round - b.round);
 }
 
+/**
+ * Tipoff = earliest game with a confirmed start time. A game whose time ESPN
+ * hasn't set yet counts as that Eastern day at the usual First Four start
+ * (6:40 PM ET), so placeholders never lock boards early.
+ */
+export function resolveTipoff(games, season) {
+  const candidates = games.filter(g => g.date).map(g =>
+    g.timeValid === false ? `${easternDay(g.date)}T22:40:00.000Z` : g.date);
+  if (!candidates.length) return projectedTipoff(season);
+  return candidates.reduce((a, b) => (new Date(a) <= new Date(b) ? a : b));
+}
+
 export function easternDay(iso) {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -224,8 +239,7 @@ export function createTournamentService({ fetchImpl = globalThis.fetch, clock = 
     }
     const games = [...seen.values()].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
     inferRounds(games);
-    const firstGame = games.find(g => g.date);
-    const tipoff = firstGame ? firstGame.date : projectedTipoff(season);
+    const tipoff = resolveTipoff(games, season);
     return {
       season,
       source: games.length ? 'espn' : 'projected',

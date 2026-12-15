@@ -148,7 +148,7 @@ function gameRow(g) {
     </div>`;
   const status = g.status === 'in' ? html`${liveDot()} <span class="status-text">${g.statusText}</span>`
     : g.status === 'post' ? html`<span class="status-text">Final</span>`
-    : html`<span class="status-text">${fmtTime(g.date)}</span>`;
+    : html`<span class="status-text">${g.timeValid === false ? 'Time TBD' : fmtTime(g.date)}</span>`;
   let foot = '';
   if (r && view.board.winDigits) {
     if (g.status === 'post') {

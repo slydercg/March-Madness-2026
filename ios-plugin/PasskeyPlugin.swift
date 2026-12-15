@@ -95,7 +95,7 @@ public class PasskeyPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationControll
            let reg = authorization.credential as? ASAuthorizationPlatformPublicKeyCredentialRegistration {
             guard let attestation = reg.rawAttestationObject else { return call.reject("No attestation returned") }
             let id = reg.credentialID.base64URLEncodedString()
-            call.resolve([
+            call.resolve(["credential": [
                 "id": id, "rawId": id, "type": "public-key", "authenticatorAttachment": "platform",
                 "clientExtensionResults": [String: Any](),
                 "response": [
@@ -103,11 +103,11 @@ public class PasskeyPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationControll
                     "attestationObject": attestation.base64URLEncodedString(),
                     "transports": ["internal", "hybrid"],
                 ],
-            ])
+            ]])
         } else if #available(iOS 16.0, *),
                   let a = authorization.credential as? ASAuthorizationPlatformPublicKeyCredentialAssertion {
             let id = a.credentialID.base64URLEncodedString()
-            call.resolve([
+            call.resolve(["credential": [
                 "id": id, "rawId": id, "type": "public-key", "authenticatorAttachment": "platform",
                 "clientExtensionResults": [String: Any](),
                 "response": [
@@ -116,7 +116,7 @@ public class PasskeyPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationControll
                     "signature": a.signature.base64URLEncodedString(),
                     "userHandle": a.userID.base64URLEncodedString(),
                 ],
-            ])
+            ]])
         } else {
             call.reject("Unsupported credential type")
         }

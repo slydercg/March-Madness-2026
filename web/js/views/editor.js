@@ -28,6 +28,7 @@ async function load(id) {
     admins: res.admins || [],
     shareLinks: res.shareLinks || [],
     audit: res.audit || [],
+    importEnabled: res.importEnabled !== false,
   };
   resetDraft();
 }
@@ -86,10 +87,10 @@ function tpl() {
         <div class="card-head">
           <h2 class="card-title">Names and numbers</h2>
           <div class="btn-row tight">
-            <label class="btn btn-secondary btn-sm ${locked() ? 'is-disabled' : ''}">
+            ${data.importEnabled ? html`<label class="btn btn-secondary btn-sm ${locked() ? 'is-disabled' : ''}">
               Import from photo
               <input class="visually-hidden-file" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" data-action-change="import" ${dis}>
-            </label>
+            </label>` : ''}
             <button class="btn btn-secondary btn-sm" data-action="draw" ${dis}>Draw numbers</button>
           </div>
         </div>
@@ -186,10 +187,21 @@ function tpl() {
     </section>`;
 }
 
+const FIELD = { name: 'the name', grid: 'names', winDigits: 'numbers', loseDigits: 'numbers', payouts: 'payouts' };
 function describe(a) {
   const who = a.actor || a.userName || 'An admin';
-  const what = String(a.action || 'updated the board').replace(/_/g, ' ');
-  return `${who} ${what}`;
+  const fields = (a.detail && a.detail.fields) || [];
+  const WHAT = {
+    'board.create': 'created the board',
+    'board.update': fields.length ? `changed ${[...new Set(fields.map((f) => FIELD[f] || f))].join(', ')}` : 'updated the board',
+    'board.digits_drawn': 'drew the numbers',
+    'board.import_draft': 'imported names from a photo',
+    'share.create': 'made a share link',
+    'share.revoke': 'revoked a share link',
+    'admin.add': 'added a co-admin',
+    'admin.remove': 'removed a co-admin',
+  };
+  return `${who} ${WHAT[a.action] || 'updated the board'}`;
 }
 
 // ── Validation ────────────────────────────────────────────────────────────
@@ -298,6 +310,14 @@ export async function onAction(action, el, ctx) {
       winDigits: v.w, loseDigits: v.l,
       payouts: draft.payouts,
     };
+    // Send only what changed, so the board history says what actually happened.
+    const b = data.board;
+    const same = (k, cur) => JSON.stringify(body[k]) === JSON.stringify(cur ?? null);
+    if (same('name', b.name)) delete body.name;
+    if (same('grid', b.grid)) delete body.grid;
+    if (same('winDigits', b.winDigits) && same('loseDigits', b.loseDigits)) { delete body.winDigits; delete body.loseDigits; }
+    if (same('payouts', b.payouts)) delete body.payouts;
+    if (!Object.keys(body).length) { dirty = false; repaint(); return; }
     await api(`/admin/boards/${id}`, { method: 'PATCH', body });
     dirty = false;
     await load(id);

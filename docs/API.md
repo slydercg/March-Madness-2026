@@ -39,7 +39,7 @@ Base path: `/api`. JSON in/out. All timestamps ISO-8601 UTC. Money is integer **
   "rounds": {"0":"First Four","1":"Round of 64","2":"Round of 32","3":"Sweet 16","4":"Elite Eight","5":"Final Four","6":"Championship"},
   "games": [Game], "updatedAt": "..." }
 ```
-`Game` = `{ id, date, round, region, status:"pre"|"in"|"post", statusText, home:Team, away:Team }`
+`Game` = `{ id, date, round, region, status:"pre"|"in"|"post", statusText, timeValid (false = ESPN placeholder, date only), home:Team, away:Team }`
 `Team` = `{ name, short, abbr, seed, logo, score, winner }`
 
 ## Boards (participant / read-only)
