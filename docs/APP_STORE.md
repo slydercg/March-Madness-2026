@@ -33,19 +33,20 @@
 ```bash
 npm ci
 npx cap add ios
-cp ios-plugin/PasskeyPlugin.swift ios/App/App/
+cp ios-plugin/PasskeyPlugin.swift ios-plugin/App.entitlements ios/App/App/
 npx cap sync ios
 npx cap open ios
 ```
 In Xcode:
-1. Signing & Capabilities → add **Associated Domains**: `webcredentials:<WEBAUTHN_RP_ID>`.
+1. Signing & Capabilities: set Team to `2GS9NJVMV8`. Build Settings → Code Signing Entitlements = `App/App.entitlements`
+   (it already lists `webcredentials:playsquarespool.com`, so Associated Domains shows up enabled).
 2. Register the passkey plugin (Capacitor 6+): subclass `CAPBridgeViewController` and
    `override open func capacitorDidLoad() { bridge?.registerPluginInstance(PasskeyPlugin()) }`,
    then set it as the storyboard's view controller class.
 3. Add the Info.plist strings above.
 4. In `web/index.html`, set `<meta name="api-base" content="https://your-server">` for the
    iOS build (web builds leave it empty → same origin).
-5. Server env: `APPLE_APP_ID=<TeamID>.org.highlandhornets.squarespool`,
+5. Server env: `APPLE_APP_ID=2GS9NJVMV8.org.highlandhornets.squarespool` (set in `worker/wrangler.jsonc`),
    `ALLOWED_ORIGINS` includes `capacitor://localhost`.
 6. Archive → TestFlight → test passkeys + Face ID on a real device → submit.
 

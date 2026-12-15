@@ -23,6 +23,7 @@
     "PUBLIC_ORIGIN": "https://playsquarespool.com",
     "ALLOWED_ORIGINS": "https://playsquarespool.com,capacitor://localhost",
     "WEBAUTHN_RP_ID": "playsquarespool.com",
-    "WEBAUTHN_RP_NAME": "Squares Pool"
+    "WEBAUTHN_RP_NAME": "Squares Pool",
+    "APPLE_APP_ID": "2GS9NJVMV8.org.highlandhornets.squarespool"
   }
 }

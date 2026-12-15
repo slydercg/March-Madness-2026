@@ -58,17 +58,15 @@ Verified locally under `wrangler dev` (workerd):
 - **Bundle:** about 4.5 MB uncompressed and 0.9 MB gzipped, within Workers limits. Most of it is the Anthropic SDK and Express.
 
 ## Configuration
-`worker/wrangler.jsonc` holds the non-secret settings: `PUBLIC_ORIGIN`, `ALLOWED_ORIGINS`, `WEBAUTHN_RP_ID` and the Durable Object binding and migration. Secrets are set with wrangler and never go in the repo:
+`worker/wrangler.jsonc` holds the non-secret settings: `PUBLIC_ORIGIN`, `ALLOWED_ORIGINS`, `WEBAUTHN_RP_ID`, `APPLE_APP_ID` and the Durable Object binding and migration. Secrets are set with wrangler and never go in the repo:
 
 ```bash
 cd worker && npx wrangler secret put ANTHROPIC_API_KEY
 ```
 
-```bash
-cd worker && npx wrangler secret put APPLE_APP_ID
-```
+Or add it in the dashboard: Workers & Pages → squares-pool → Settings → Variables and Secrets → Add, type **Secret**. Secrets survive redeploys.
 
-`APPLE_APP_ID` (Team ID plus bundle ID) turns on `/.well-known/apple-app-site-association` for iOS passkeys. It isn't really secret, but it differs per build, so it is kept out of the file.
+`APPLE_APP_ID` is `2GS9NJVMV8.org.highlandhornets.squarespool` (Team ID plus bundle ID). It is public, so it lives in `wrangler.jsonc`, and it turns on `/.well-known/apple-app-site-association` for iOS passkeys. The matching `webcredentials:playsquarespool.com` entitlement is in `ios-plugin/App.entitlements`.
 
 ## Running it
 Local, on http://localhost:8787 (needs `npm ci` in both `server/` and `worker/`):
@@ -91,7 +89,7 @@ cd worker && npm run smoke
 3. ~~Smoke-test production~~: `BASE=https://playsquarespool.com npm run smoke` passed all 16 steps.
 4. ~~Auto-renew and `www`~~: done. Auto-renew is on. `www.playsquarespool.com` is a second custom domain on the Worker, which sends a 301 to the apex and keeps the path and query.
 5. **Still to do:**
-   - `wrangler secret put ANTHROPIC_API_KEY` (photo import) and `APPLE_APP_ID` (iOS passkeys)
+   - `ANTHROPIC_API_KEY` secret (photo import). `APPLE_APP_ID` is done: the association file is live.
    - point the iOS build's `api-base` at `https://playsquarespool.com`
    - turn on Bot Fight Mode and add a WAF rate-limit rule on `/api/auth/*`
 

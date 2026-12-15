@@ -55,6 +55,6 @@ total and round names follow whatever the NCAA does. No code change is needed if
 2. ~~Register playsquarespool.com and deploy~~: done. Auto-renew and the www redirect are done; secrets remain (docs/CLOUDFLARE.md).
 3. Skip the 2026 legacy boards: they are past-season, and `npm run seed:legacy` only targets the
    Node/SQLite build.
-4. On a Mac: `npm ci && npx cap add ios`, add `ios-plugin/PasskeyPlugin.swift`, Associated
-   Domains, set `<meta name="api-base">` to `https://playsquarespool.com`, build, TestFlight.
+4. On a Mac: `npm ci && npx cap add ios`, add `ios-plugin/PasskeyPlugin.swift` and `ios-plugin/App.entitlements`
+   (Team 2GS9NJVMV8), set `<meta name="api-base">` to `https://playsquarespool.com`, build, TestFlight.
 5. Before Selection Sunday 2027 (Mar 14): admins create boards, draw numbers, share links.
