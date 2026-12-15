@@ -3,7 +3,8 @@
 
 import { api, setBearer, isNative } from './api.js';
 import { html, mount } from './html.js';
-import { closeSheet, toast, errorText, backIcon, setRoundNames } from './ui.js';
+import { closeSheet, toast, errorText, backIcon } from './ui.js';
+import { loadEvents } from './events.js';
 import { hasStoredSession, unlockStoredSession, clearStoredSession } from './native.js';
 
 import * as authView from './views/auth.js';
@@ -159,9 +160,8 @@ async function boot() {
     const token = await unlockStoredSession();
     if (token) { setBearer(token); usedStored = true; }
   }
-  // Round labels come from the server so a renamed round never needs a client release.
-  const t = api('/tournament').then((r) => setRoundNames(r && r.rounds)).catch(() => {});
-  await Promise.all([refreshUser(), t]);
+  // Events (names, rounds, payout units) come from the server so a new season never needs a client release.
+  await Promise.all([refreshUser(), loadEvents()]);
   if (usedStored && state.authStatus === 401) { await clearStoredSession(); setBearer(null); } // stored token expired/revoked
   state.booted = true;
   route();

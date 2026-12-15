@@ -1,6 +1,7 @@
 import { api, client, setBearer, isNative } from '../api.js';
 import { html } from '../html.js';
 import { openSheet, closeSheet, toast } from '../ui.js';
+import { eventList, eventSelect, rememberEvent } from '../events.js';
 import { getPasskey, passkeysSupported } from '../passkeys.js';
 import { biometricAvailable, storeSession } from '../native.js';
 
@@ -18,7 +19,8 @@ function landingTpl() {
     <section class="landing">
       <img class="landing-mark" src="assets/icon.svg" alt="" width="72" height="72">
       <h1 class="landing-title">Your squares pool, kept honest.</h1>
-      <p class="landing-sub">Scores update from every tournament game, including the First Four. Everyone sees the same board, the same winners and the same payouts.</p>
+      <p class="landing-sub">Scores update on their own from every game. Everyone sees the same board, the same winners and the same payouts.</p>
+      <p class="landing-sub">Works for the college basketball tournament, college football playoff, NFL playoffs and the Super Bowl.</p>
       <div class="stack">
         <a class="btn btn-primary btn-block" href="#/signin">Sign in</a>
         <a class="btn btn-secondary btn-block" href="#/signup">Create an account</a>
@@ -68,7 +70,9 @@ function signupTpl() {
         ${running ? html`
           <label class="field"><span>First board name</span>
             <input name="boardName" required maxlength="60" placeholder="e.g. Hornets 11U — Board 1">
-            <small class="hint">Must be different from your other board names.</small></label>` : ''}
+            <small class="hint">Must be different from your other board names.</small></label>
+          ${eventList().length ? html`<label class="field"><span>Event</span>${eventSelect({ id: 'signup-event' })}
+            <small class="hint">Scores, rounds and payouts follow this event.</small></label>` : ''}` : ''}
         <button class="btn btn-primary btn-block" type="submit">Create account</button>
       </form>
       <p class="fine">Already have an account? <a href="#/signin">Sign in</a></p>
@@ -106,7 +110,10 @@ export async function onSubmit(form, el, ctx) {
   }
   if (form === 'signup') {
     const body = { email: f.email.trim(), password: f.password, displayName: f.displayName.trim(), client: client() };
-    if (signupRole === 'run') body.firstBoard = { name: f.boardName.trim() };
+    if (signupRole === 'run') {
+      body.firstBoard = { name: f.boardName.trim() };
+      if (f.event) { body.firstBoard.event = f.event; rememberEvent(f.event); }
+    }
     const res = await api('/auth/signup', { method: 'POST', body });
     await finishLogin(res, ctx, body.email);
   }

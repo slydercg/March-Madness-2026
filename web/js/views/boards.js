@@ -1,12 +1,13 @@
 import { api } from '../api.js';
 import { html } from '../html.js';
 import { chevronIcon } from '../ui.js';
+import { eventLine, startWord, loadEvents } from '../events.js';
 
 export const name = 'boards';
 export const title = 'My boards';
 
 export async function render({ state }) {
-  const { boards } = await api('/boards');
+  const [{ boards }] = await Promise.all([api('/boards'), loadEvents()]);
   const admin = boards.filter((b) => b.role === 'admin');
   const following = boards.filter((b) => b.role !== 'admin');
   return html`
@@ -33,7 +34,7 @@ function group(label, list) {
         <li><a class="list-row" href="#/b/${b.id}">
           <span class="list-main">
             <span class="list-title">${b.name}</span>
-            <span class="list-meta">${b.season} tournament · ${b.locked ? 'Locked at tipoff' : 'Open for edits'}</span>
+            <span class="list-meta">${eventLine(b.event, b.seasonLabel) || b.season} · ${b.locked ? `Locked at ${startWord(b.event)}` : 'Open for edits'}</span>
           </span>
           ${chevronIcon()}
         </a></li>`)}

@@ -1,12 +1,13 @@
 // Board editor (admins only). Content edits are refused by the server after
-// tipoff (423); the UI mirrors that by disabling inputs and saying why.
+// the event starts (423); the UI mirrors that by disabling inputs and saying why.
 
 import { api } from '../api.js';
 import { html, mount } from '../html.js';
 import {
-  money, roundName, fmtDayLong, fmtTime, fmtDateTime, openSheet, closeSheet, toast,
-  confirmDialog, GAMES_PER_ROUND, errorText,
+  money, axes, fmtDayLong, fmtTime, fmtDateTime, fmtWhen, relTime, openSheet, closeSheet, toast,
+  confirmDialog, errorText,
 } from '../ui.js';
+import { boardEvent, eventSelect, eventList, eventLine, findEvent, rememberEvent } from '../events.js';
 import { shareLink, smsHref, copyText } from '../native.js';
 import { refreshUser } from '../app.js';
 
@@ -18,6 +19,11 @@ let data = null;   // { board, admins, shareLinks, audit }
 let draft = null;  // editable copy
 let imported = null; // { cells:Set, confidence, notes }
 let dirty = false;
+let feed = { event: null, data: null, error: null, busy: false }; // GET /admin/feeds/:event
+
+const ev = () => boardEvent({ board: data.board });
+const units = () => ev().payoutUnits || [];
+const sw = () => ev().startWord || 'start';
 
 const emptyGrid = () => Array.from({ length: 10 }, () => Array(10).fill(''));
 
@@ -40,9 +46,8 @@ function resetDraft() {
     grid: (b.grid && b.grid.length === 10 ? b.grid : emptyGrid()).map((r) => r.map((c) => c || '')),
     winDigits: b.winDigits ? b.winDigits.map(String) : Array(10).fill(''),
     loseDigits: b.loseDigits ? b.loseDigits.map(String) : Array(10).fill(''),
-    payouts: JSON.parse(JSON.stringify(b.payouts || { rounds: {} })),
+    payouts: normPayouts(b.payouts),
   };
-  for (const rk of Object.keys(GAMES_PER_ROUND)) draft.payouts.rounds[rk] ||= { enabled: false, amount: 0 };
   imported = null;
   dirty = false;
 }
@@ -54,28 +59,157 @@ export async function render({ params }) {
 
 const locked = () => !!data.board.locked;
 
+// Payouts keyed exactly by the event's payout units (the server rejects any other keys).
+function normPayouts(p) {
+  const src = (p && p.rounds) || {};
+  const rounds = {};
+  for (const u of units()) {
+    const c = src[u.key] || { enabled: false, amount: 0 };
+    rounds[u.key] = { enabled: !!c.enabled, amount: Math.max(0, Math.round(Number(c.amount) || 0)) };
+  }
+  return { rounds };
+}
+
 function poolTotal() {
   let t = 0;
-  for (const [rk, n] of Object.entries(GAMES_PER_ROUND)) {
-    const c = draft.payouts.rounds[rk];
-    if (c && c.enabled) t += (Number(c.amount) || 0) * n;
+  for (const u of units()) {
+    const c = draft.payouts.rounds[u.key];
+    if (c && c.enabled) t += (Number(c.amount) || 0) * (u.count || 0);
   }
   return t;
+}
+
+function payoutHint() {
+  const e = ev();
+  if (e.scoring === 'quarters') return 'Paid on the score at the end of each quarter. Set an amount for each one, or turn one off to skip it.';
+  const first = units()[0];
+  return e.id === 'ncaam' && first
+    ? `Amount paid to the square holder for each game in a round. Turn a round off to skip it — for example, the ${first.label}.`
+    : 'Amount paid to the square holder for each game in a round. Turn a round off to skip it.';
+}
+
+function digitHint(ax) {
+  const tail = 'Each must use 0–9 once. Tip: paste a column of names from a spreadsheet into any square.';
+  if (!ax.homeAway) return `Top row: winning team’s last digit. Left column: losing team’s last digit. ${tail}`;
+  return ax.named
+    ? `Top row: ${ax.colWho}’s last digit. Left column: ${ax.rowWho}’s last digit. ${tail}`
+    : `Top row: home team’s last digit. Left column: away team’s last digit. ${tail}`;
+}
+
+// ── Game & score feed card ────────────────────────────────────────────────
+const FEED_STATUS = {
+  ok: ['Connected', 'is-ok'],
+  projected: ['Waiting for schedule', 'is-wait'],
+  degraded: ['Partly connected', 'is-warn'],
+  error: ['Can’t reach scores', 'is-bad'],
+};
+
+function feedCard() {
+  const b = data.board;
+  const e = ev();
+  const hasEvents = eventList().length > 0;
+  return html`
+    <div class="card feed-card">
+      <h2 class="card-title">Game &amp; score feed</h2>
+      ${hasEvents ? html`
+        <label class="field"><span>Event</span>${eventSelect({ id: 'board-event', selected: e.id, disabled: locked(), action: 'event' })}</label>
+        ${locked() ? html`<p class="hint">The event can’t change after the board locks.</p>`
+          : html`<p class="hint">Changing the event resets payouts to its defaults. Names and numbers stay.</p>`}`
+        : html`<p class="list-title">${eventLine(e.id, b.seasonLabel || e.seasonLabel) || e.name}</p>`}
+      <div id="feed-panel" class="feed-panel" aria-live="polite">${feedPanel()}</div>
+    </div>`;
+}
+
+function feedPanel() {
+  const f = feed.event === ev().id ? feed : { data: null, error: null, busy: feed.busy };
+  const checkBtn = html`<button class="btn btn-secondary btn-sm" data-action="check-feed" ${feed.busy ? 'disabled' : ''}>
+    ${feed.busy ? html`<span class="spinner" aria-hidden="true"></span>Checking` : 'Check now'}</button>`;
+  if (!f.data && !f.error) {
+    return html`<div class="feed-status"><span class="pill">Checking…</span></div>`;
+  }
+  if (!f.data) {
+    return html`
+      <div class="feed-status"><span class="pill is-bad">${FEED_STATUS.error[0]}</span><span class="feed-msg">${errorText(f.error)}</span></div>
+      <div class="feed-foot"><span class="muted">Not checked</span>${checkBtn}</div>`;
+  }
+  const d = f.data;
+  const [label, cls] = FEED_STATUS[d.status] || FEED_STATUS.error;
+  const teams = (g) => `${(g.away && (g.away.short || g.away.name)) || 'TBD'} at ${(g.home && (g.home.short || g.home.name)) || 'TBD'}`;
+  const score = (g) => `${(g.away && (g.away.short || g.away.name)) || ''} ${g.away?.score ?? ''}, ${(g.home && (g.home.short || g.home.name)) || ''} ${g.home?.score ?? ''}`;
+  const lockAt = d.tipoff || data.board.tipoff;
+  return html`
+    <div class="feed-status"><span class="pill ${cls}">${label}</span>${d.message ? html`<span class="feed-msg">${d.message}</span>` : ''}</div>
+    <dl class="facts">
+      <div><dt>Games found</dt><dd class="num">${d.gamesFound ?? 0}</dd></div>
+      ${d.nextGame ? html`<div><dt>Next game</dt><dd>${teams(d.nextGame)} · ${fmtWhen(d.nextGame.date, { dateOnly: d.nextGame.timeValid === false })}</dd></div>`
+        : d.lastFinal ? html`<div><dt>Last final</dt><dd>${score(d.lastFinal)}</dd></div>` : ''}
+      ${lockAt ? html`<div><dt>Start</dt><dd>${(d.locked ?? locked()) ? `Locked at ${sw()}` : `Locks at ${sw()}`} ${fmtWhen(lockAt)}</dd></div>` : ''}
+    </dl>
+    <div class="feed-foot"><span class="muted">Last checked ${relTime(d.checkedAt || d.updatedAt || new Date().toISOString())}</span>${checkBtn}</div>`;
+}
+
+function paintFeed() {
+  const el = document.getElementById('feed-panel');
+  if (el) mount(el, feedPanel());
+}
+
+async function loadFeed(refresh = false) {
+  const id = ev().id;
+  if (!refresh && feed.event === id && (feed.data || feed.error) && Date.now() - (feed.at || 0) < 60_000) { paintFeed(); return; }
+  feed.busy = true;
+  paintFeed();
+  try {
+    const d = await api(`/admin/feeds/${encodeURIComponent(id)}${refresh ? '?refresh=1' : ''}`);
+    if (ev().id === id) feed = { event: id, data: d, error: null, busy: false, at: Date.now() };
+  } catch (err) {
+    if (ev().id === id) feed = { event: id, data: null, error: err, busy: false, at: Date.now() };
+  } finally {
+    feed.busy = false;
+    paintFeed();
+  }
+}
+
+async function changeEvent(sel) {
+  const next = findEvent(sel.value);
+  const cur = ev();
+  if (!next || next.id === cur.id) return;
+  const msg = `Switch this board to ${next.name}? Payouts reset to the ${next.name} defaults. Names and numbers are kept.`
+    + (dirty ? ' Unsaved changes in the editor are discarded.' : '');
+  if (!(await confirmDialog(msg, { ok: 'Switch event' }))) { sel.value = cur.id; return; }
+  sel.disabled = true;
+  try {
+    await api(`/admin/boards/${data.board.id}`, { method: 'PATCH', body: { event: next.id } });
+  } catch (err) {
+    sel.value = cur.id; sel.disabled = locked();
+    toast(err.code === 'locked' && !locked()
+      ? `${next.name} has already started, so this board can’t switch to it.`
+      : errorText(err), 'error');
+    return;
+  }
+  rememberEvent(next.id);
+  await load(data.board.id);
+  repaint();
+  loadFeed();
+  toast(`Board now follows ${next.name}.`);
 }
 
 function tpl() {
   const b = data.board;
   const dis = locked() ? 'disabled' : '';
+  const ax = axes(ev());
+  const q = ev().scoring === 'quarters';
   return html`
     <section class="page editor">
       <header class="page-head">
         <h1 class="page-title">${b.name}</h1>
-        <p class="page-sub">${b.season} tournament · <a href="#/b/${b.id}">View as participants see it</a></p>
+        <p class="page-sub">${b.seasonLabel || ev().seasonLabel || ''}${b.seasonLabel || ev().seasonLabel ? ' · ' : ''}<a href="#/b/${b.id}">View as participants see it</a></p>
       </header>
 
       ${locked()
-        ? html`<p class="banner banner-strong">Locked at tipoff (${fmtDayLong(b.tipoff)}). Names, numbers and payouts can no longer change.</p>`
-        : html`<p class="banner">You can edit until tipoff: ${fmtDayLong(b.tipoff)}, ${fmtTime(b.tipoff)}. After that the board locks for everyone, including admins.</p>`}
+        ? html`<p class="banner banner-strong">Locked at ${sw()}${b.tipoff ? ` (${fmtDayLong(b.tipoff)})` : ''}. Names, numbers and payouts can no longer change.</p>`
+        : html`<p class="banner">You can edit until ${sw()}${b.tipoff ? html`: ${fmtDayLong(b.tipoff)}, ${fmtTime(b.tipoff)}` : ''}. After that the board locks for everyone, including admins.</p>`}
+
+      ${feedCard()}
 
       <form data-form="save" class="card" id="board-form" novalidate>
         <h2 class="card-title">Board name</h2>
@@ -99,15 +233,15 @@ function tpl() {
             <b>Review the imported board.</b> Highlighted squares came from the photo${imported.confidence != null ? html` (confidence ${Math.round(imported.confidence * 100)}%)` : ''}. Fix anything that looks wrong, then save.
             ${imported.notes ? html`<br><span class="muted">${imported.notes}</span>` : ''}
           </div>` : ''}
-        <p class="hint">Top row: winning team’s last digit. Left column: losing team’s last digit. Each must use 0–9 once. Tip: paste a column of names from a spreadsheet into any square.</p>
+        <p class="hint">${digitHint(ax)}</p>
         <div class="grid-scroll edit-scroll">
           <table class="pool pool-edit">
-            <thead><tr><th class="corner"><span class="axis-w">Win</span><span class="axis-l">Lose</span></th>
-              ${draft.winDigits.map((d, c) => html`<th><input class="digit num" data-axis="win" data-i="${c}" value="${d}" inputmode="numeric" maxlength="1" aria-label="Winning digit, column ${c + 1}" ${dis}></th>`)}
+            <thead><tr><th class="corner"><span class="axis-w">${ax.colShort}</span><span class="axis-l">${ax.rowShort}</span></th>
+              ${draft.winDigits.map((d, c) => html`<th><input class="digit num" data-axis="win" data-i="${c}" value="${d}" inputmode="numeric" maxlength="1" aria-label="${ax.col} digit, column ${c + 1}" ${dis}></th>`)}
             </tr></thead>
             <tbody>
               ${draft.grid.map((row, r) => html`<tr>
-                <th><input class="digit num" data-axis="lose" data-i="${r}" value="${draft.loseDigits[r]}" inputmode="numeric" maxlength="1" aria-label="Losing digit, row ${r + 1}" ${dis}></th>
+                <th><input class="digit num" data-axis="lose" data-i="${r}" value="${draft.loseDigits[r]}" inputmode="numeric" maxlength="1" aria-label="${ax.row} digit, row ${r + 1}" ${dis}></th>
                 ${row.map((nm, c) => html`<td class="${imported && imported.cells.has(r + ':' + c) ? 'is-imported' : ''}"><input class="name-in" data-r="${r}" data-c="${c}" value="${nm}" maxlength="40" aria-label="Square row ${r + 1} column ${c + 1}" ${dis}></td>`)}
               </tr>`)}
             </tbody>
@@ -118,16 +252,17 @@ function tpl() {
 
       <div class="card">
         <h2 class="card-title">Payouts</h2>
-        <p class="hint">Amount paid to the square holder for each game in a round. Turn a round off to skip it — for example, the First Four.</p>
+        <p class="hint">${payoutHint()}</p>
         <ul class="payout-edit">
-          ${Object.keys(GAMES_PER_ROUND).map((rk) => {
+          ${units().map((u) => {
+            const rk = u.key;
             const c = draft.payouts.rounds[rk];
             return html`<li class="payout-line">
               <label class="switch"><input type="checkbox" data-pay-enabled="${rk}" ${c.enabled ? 'checked' : ''} ${dis}><span class="switch-ui" aria-hidden="true"></span>
-                <span class="payout-name">${roundName(Number(rk))}</span></label>
-              <span class="muted num">${GAMES_PER_ROUND[rk]} × </span>
+                <span class="payout-name">${u.label}</span></label>
+              <span class="muted num">${q ? 1 : u.count} × </span>
               <label class="money-in"><span aria-hidden="true">$</span>
-                <input class="num" type="number" min="0" max="100000" step="1" inputmode="numeric" data-pay-amount="${rk}" value="${c.amount}" aria-label="${roundName(Number(rk))} amount per game" ${c.enabled && !locked() ? '' : 'disabled'}></label>
+                <input class="num" type="number" min="0" max="100000" step="1" inputmode="numeric" data-pay-amount="${rk}" value="${c.amount}" aria-label="${u.label} amount${q ? '' : ' per game'}" ${c.enabled && !locked() ? '' : 'disabled'}></label>
             </li>`;
           })}
         </ul>
@@ -187,7 +322,7 @@ function tpl() {
     </section>`;
 }
 
-const FIELD = { name: 'the name', grid: 'names', winDigits: 'numbers', loseDigits: 'numbers', payouts: 'payouts' };
+const FIELD = { name: 'the name', grid: 'names', winDigits: 'numbers', loseDigits: 'numbers', payouts: 'payouts', event: 'the event' };
 function describe(a) {
   const who = a.actor || a.userName || 'An admin';
   const fields = (a.detail && a.detail.fields) || [];
@@ -267,6 +402,8 @@ export async function onChange(t, ctx) {
   if (t.dataset.payEnabled) {
     draft.payouts.rounds[t.dataset.payEnabled].enabled = t.checked;
     markDirty(); repaint();
+  } else if (t.dataset.actionChange === 'event') {
+    await changeEvent(t);
   } else if (t.dataset.actionChange === 'import' && t.files && t.files[0]) {
     await importPhoto(t.files[0]);
     t.value = '';
@@ -301,7 +438,9 @@ async function importPhoto(file) {
 
 export async function onAction(action, el, ctx) {
   const id = data.board.id;
-  if (action === 'save') {
+  if (action === 'check-feed') {
+    await loadFeed(true);
+  } else if (action === 'save') {
     const v = validate();
     if (!v) { toast('Fix the highlighted problem before saving.', 'error'); return; }
     const body = {
@@ -316,7 +455,7 @@ export async function onAction(action, el, ctx) {
     if (same('name', b.name)) delete body.name;
     if (same('grid', b.grid)) delete body.grid;
     if (same('winDigits', b.winDigits) && same('loseDigits', b.loseDigits)) { delete body.winDigits; delete body.loseDigits; }
-    if (same('payouts', b.payouts)) delete body.payouts;
+    if (JSON.stringify(body.payouts) === JSON.stringify(normPayouts(b.payouts))) delete body.payouts;
     if (!Object.keys(body).length) { dirty = false; repaint(); return; }
     await api(`/admin/boards/${id}`, { method: 'PATCH', body });
     dirty = false;
@@ -412,6 +551,7 @@ function onPaste(e) {
 function beforeUnload(e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } }
 
 export function mounted() {
+  loadFeed();
   document.addEventListener('paste', onPaste);
   window.addEventListener('beforeunload', beforeUnload);
 }

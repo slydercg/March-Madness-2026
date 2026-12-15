@@ -2,14 +2,38 @@
 
 import { html, mount, raw } from './html.js';
 
-// Defaults; replaced at boot by `rounds` from GET /api/tournament.
-export const ROUND_NAMES = { 0: 'First Four', 1: 'Round of 64', 2: 'Round of 32', 3: 'Sweet 16', 4: 'Elite Eight', 5: 'Final Four', 6: 'Championship' };
-export const GAMES_PER_ROUND = { 0: 4, 1: 32, 2: 16, 3: 8, 4: 4, 5: 2, 6: 1 };
-
-export function setRoundNames(r) { if (r && typeof r === 'object') Object.assign(ROUND_NAMES, r); }
-
 export const money = (n) => '$' + Number(n || 0).toLocaleString('en-US');
-export const roundName = (r) => (r == null ? '' : ROUND_NAMES[r] || `Round ${r}`);
+
+// Label for a round / payout unit key of an event ("Wild Card", "Halftime").
+export function unitName(ev, key) {
+  if (key == null) return '';
+  const k = String(key);
+  const u = ((ev && ev.payoutUnits) || []).find((x) => String(x.key) === k);
+  return (ev && ev.rounds && ev.rounds[k]) || (u && u.label) || `Round ${k}`;
+}
+
+// How the grid's axes read for an event. Columns hold `winDigits`, rows `loseDigits`.
+export function axes(ev) {
+  if (ev && ev.axis === 'home-away') {
+    const m = ev.matchup || {};
+    const nm = (t, d) => (t && (t.short || t.abbr || t.name)) || d;
+    const ab = (t, d) => (t && (t.abbr || t.short)) || d;
+    return {
+      homeAway: true,
+      col: nm(m.home, 'Home'), row: nm(m.away, 'Away'),
+      colShort: ab(m.home, 'Home'), rowShort: ab(m.away, 'Away'),
+      colWho: m.home ? `${nm(m.home, 'Home')} (home)` : 'the home team',
+      rowWho: m.away ? `${nm(m.away, 'Away')} (away)` : 'the away team',
+      named: !!(m.home && m.away),
+    };
+  }
+  const l = (ev && ev.axisLabels) || {};
+  return {
+    homeAway: false,
+    col: l.col || 'Winner', row: l.row || 'Loser', colShort: 'Win', rowShort: 'Lose',
+    colWho: 'the winning team', rowWho: 'the losing team', named: false,
+  };
+}
 
 export function fmtDay(iso) {
   return new Date(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/New_York' });
@@ -19,6 +43,12 @@ export function fmtDayLong(iso) {
 }
 export function fmtTime(iso) {
   return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+}
+// "Fri, Dec 18, 8:00 PM"
+export function fmtWhen(iso, { dateOnly = false } = {}) {
+  const o = { weekday: 'short', month: 'short', day: 'numeric' };
+  if (!dateOnly) Object.assign(o, { hour: 'numeric', minute: '2-digit' });
+  return new Date(iso).toLocaleString('en-US', o);
 }
 export function fmtDateTime(iso) {
   return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -111,7 +141,7 @@ export const tabIcons = {
 
 export function errorText(err) {
   if (!err) return 'Something went wrong.';
-  if (err.code === 'locked') return 'This board locked at tipoff. Names, numbers and payouts can no longer change.';
+  if (err.code === 'locked') return 'This board is locked because its first game has started. Names, numbers and payouts can no longer change.';
   if (err.code === 'rate_limited') return 'Too many attempts. Wait a minute and try again.';
   return err.message || 'Something went wrong.';
 }
