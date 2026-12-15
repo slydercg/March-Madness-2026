@@ -7,8 +7,9 @@ import { z } from 'zod';
 import { tx } from '../db.js';
 import { now } from '../config.js';
 import { uuid, randomToken, sha256 } from '../security/crypto.js';
-import { conflict, forbidden, notFound, locked } from '../security/middleware.js';
-import { DEFAULT_PAYOUTS, emptyGrid } from './pool.js';
+import { bad, conflict, forbidden, notFound, locked } from '../security/middleware.js';
+import { emptyGrid } from './pool.js';
+import { getEvent, EVENT_IDS, DEFAULT_EVENT } from './events.js';
 import { cleanName } from './boardImport.js';
 
 export const MAX_ADMINS = 2;
@@ -19,9 +20,15 @@ export const Grid = z.array(z.array(CellName).length(10)).length(10);
 export const Digits = z.array(z.number().int().min(0).max(9)).length(10)
   .refine(a => new Set(a).size === 10, 'Each digit 0–9 must appear exactly once').nullable();
 const RoundCfg = z.object({ enabled: z.boolean(), amount: z.number().int().min(0).max(100000) });
-export const Payouts = z.object({
-  rounds: z.object(Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map(r => [String(r), RoundCfg]))).strict(),
-}).strict();
+export const EventId = z.enum(EVENT_IDS);
+/** Payouts for one event: exactly that event's payout-unit keys. */
+export function payoutsFor(eventId) {
+  return z.object({
+    rounds: z.object(Object.fromEntries(getEvent(eventId).payoutUnits.map(u => [u.key, RoundCfg]))).strict(),
+  }).strict();
+}
+// Shape check only; the keys are checked against the board's event in update().
+export const Payouts = z.object({ rounds: z.record(z.string().max(8), RoundCfg) }).strict();
 
 function hydrate(row) {
   if (!row) return null;
@@ -29,6 +36,8 @@ function hydrate(row) {
     id: row.id,
     name: row.name,
     season: row.season,
+    event: row.event || DEFAULT_EVENT,
+    seasonLabel: getEvent(row.event || DEFAULT_EVENT).seasonLabel(row.season),
     grid: JSON.parse(row.grid),
     winDigits: row.win_digits ? JSON.parse(row.win_digits) : null,
     loseDigits: row.lose_digits ? JSON.parse(row.lose_digits) : null,
@@ -64,7 +73,7 @@ export function createBoardStore(db, tournament) {
   }
 
   async function isLocked(board) {
-    const t = await tournament.tipoff(board.season);
+    const t = await tournament.tipoff(board.event, board.season);
     return { locked: now().getTime() >= Date.parse(t), tipoff: t };
   }
 
@@ -101,29 +110,53 @@ export function createBoardStore(db, tournament) {
         .map(r => ({ ...hydrate(r), role: r.role }));
     },
 
-    create(userId, name, season) {
+    create(userId, name, eventId = DEFAULT_EVENT) {
+      const event = getEvent(eventId);
+      const season = event.currentSeason(now());
       return tx(db, () => {
         assertNameFree([userId], name);
         const id = uuid();
         const t = now().toISOString();
-        db.prepare(`INSERT INTO boards (id, name, season, grid, win_digits, lose_digits, payouts, created_by, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?)`)
-          .run(id, name, season, JSON.stringify(emptyGrid()), JSON.stringify(DEFAULT_PAYOUTS), userId, t, t);
+        db.prepare(`INSERT INTO boards (id, name, season, event, grid, win_digits, lose_digits, payouts, created_by, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?)`)
+          .run(id, name, season, event.id, JSON.stringify(emptyGrid()), JSON.stringify(event.defaultPayouts), userId, t, t);
         db.prepare('INSERT INTO board_admins (board_id, user_id, added_at) VALUES (?, ?, ?)').run(id, userId, t);
-        audit(id, userId, 'board.create', { name });
+        audit(id, userId, 'board.create', { name, event: event.id });
         return this.get(id);
       });
     },
 
     async update(board, userId, patch, action = 'board.update') {
       await this.assertEditable(board);
+      patch = { ...patch };
+      if (patch.event !== undefined && patch.event !== board.event) {
+        // Switching events: the new event must not have started, and its payout units differ.
+        const ev = getEvent(patch.event);
+        patch.season = ev.currentSeason(now());
+        const t = await tournament.tipoff(ev.id, patch.season);
+        if (now().getTime() >= Date.parse(t)) {
+          throw locked(`${ev.name} has already started (${new Date(t).toUTCString()}). Pick an event that hasn't begun.`);
+        }
+        if (patch.payouts === undefined) patch.payouts = ev.defaultPayouts;
+        action = 'board.event_changed';
+      } else {
+        delete patch.event;
+      }
+      const eventId = patch.event ?? board.event;
+      if (patch.payouts !== undefined) {
+        const r = payoutsFor(eventId).safeParse(patch.payouts);
+        if (!r.success) {
+          const msg = 'Payouts must list exactly the rounds of this board\'s event.';
+          throw bad(msg, { payouts: msg });
+        }
+      }
       return tx(db, () => {
         const next = { ...board, ...patch };
         if (patch.name !== undefined && patch.name !== board.name) {
           assertNameFree(this.admins(board.id).map(a => a.id), patch.name, board.id);
         }
-        db.prepare(`UPDATE boards SET name = ?, grid = ?, win_digits = ?, lose_digits = ?, payouts = ?, updated_at = ? WHERE id = ?`)
-          .run(next.name, JSON.stringify(next.grid),
+        db.prepare(`UPDATE boards SET name = ?, event = ?, season = ?, grid = ?, win_digits = ?, lose_digits = ?, payouts = ?, updated_at = ? WHERE id = ?`)
+          .run(next.name, next.event, next.season, JSON.stringify(next.grid),
             next.winDigits ? JSON.stringify(next.winDigits) : null,
             next.loseDigits ? JSON.stringify(next.loseDigits) : null,
             JSON.stringify(next.payouts), now().toISOString(), board.id);

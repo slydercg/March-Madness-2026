@@ -41,7 +41,13 @@ web/  (ES-module SPA, no build step, strict CSP)  ──►  server/ (Node 22 + 
 | 10 | ESPN for the upcoming tournament without code changes | Season auto-rolls after April; schedule discovered from ESPN per day (`tournamentId 22`), round from headline with fuzzy matching, projected schedule fallback | Done; verified live against the full 2026 bracket (67 games) |
 | 11 | Play-in games | First Four = round 0, included in results and payouts (toggleable) | Done + tested |
 | 12 | Configurable payouts | Per-round enable + amount; pool total computed | Done + tested |
+| 14 | Other events: Super Bowl, College Football Playoff, NFL playoffs | `services/events.js` registry; each board picks an event; per-event ESPN feed, rounds, payouts and lock time; Super Bowl pays per quarter on home/away axes; admin "Game & score feed" panel with live feed health and "Check now" | Server done + tested against live ESPN data; web UI in progress |
 | 13 | UI research + less "AI-made" look | `docs/research/user-research.md`; redesigned UI | See that doc |
+
+## ESPN format change found for 2027
+ESPN's 2027 placeholders list **12 "Opening Round" games** (a 76-team field) instead of the
+4-game First Four. The app now reads the play-in count and label from the feed, so the pool
+total and round names follow whatever the NCAA does. No code change is needed if it changes again.
 
 ## Launch checklist (owner: you)
 1. Pick a non-trademarked app name (see APP_STORE.md risk #1).

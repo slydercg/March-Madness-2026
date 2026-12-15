@@ -3,12 +3,17 @@ import assert from 'node:assert/strict';
 import { openDb } from '../src/db.js';
 import { createApp } from '../src/app.js';
 
-// Controllable tournament: tipoff can be moved to simulate "before" and "after" lock.
+// Controllable feeds: tipoff can be moved to simulate "before" and "after" lock, per event.
+import { eventDef } from '../src/services/events.js';
 let tipoff = '2099-03-16T22:40:00.000Z';
+const tipoffs = {}; // per-event overrides
+const tip = (ev) => tipoffs[ev] ?? tipoff;
 const games = [];
 const tournament = {
-  async get() { return { season: 2027, tipoff, locked: Date.now() >= Date.parse(tipoff), games, rounds: {}, phases: [], updatedAt: new Date().toISOString() }; },
-  async tipoff() { return tipoff; },
+  async get(ev = 'ncaam') { return { event: ev, season: 2027, source: 'espn', tipoff: tip(ev), locked: Date.now() >= Date.parse(tip(ev)), games, rounds: {}, phases: [], partial: false, stale: false, updatedAt: new Date().toISOString() }; },
+  async tipoff(ev = 'ncaam') { return tip(ev); },
+  async describe(ev, season) { return eventDef(ev, season); },
+  async status(ev) { return { event: ev, status: 'ok', gamesFound: 0, tipoff: tip(ev) }; },
 };
 
 let server, base;
@@ -150,6 +155,49 @@ test('share links: read-only access to exactly one board, revocable', async () =
   // Revoke.
   await call('DELETE', `/api/admin/boards/${boardId}/share-links/${link.json.id}`, { token: adminA });
   assert.equal((await call('GET', '/api/share/view', { headers: { 'X-Share-Token': shareToken } })).status, 404);
+});
+
+test('events: boards pick an event; switching resets payouts; started events and wrong payout keys are refused', async () => {
+  const ev = await call('GET', '/api/events');
+  assert.deepEqual(ev.json.events.map(e => e.id), ['ncaam', 'cfp', 'nfl', 'superbowl']);
+
+  const created = await call('POST', '/api/admin/boards', { token: adminA, body: { name: 'Bowl Board', event: 'cfp' } });
+  assert.equal(created.status, 201, JSON.stringify(created.json));
+  assert.equal(created.json.board.event, 'cfp');
+  assert.match(created.json.board.seasonLabel, /College Football Playoff/);
+  const id = created.json.board.id;
+  const detail = await call('GET', `/api/admin/boards/${id}`, { token: adminA });
+  assert.deepEqual(Object.keys(detail.json.board.payouts.rounds), ['1', '2', '3', '4']);
+
+  // Payout keys must match the board's event.
+  const wrong = await call('PATCH', `/api/admin/boards/${id}`, { token: adminA, body: { payouts: { rounds: { q1: { enabled: true, amount: 5 } } } } });
+  assert.equal(wrong.status, 400);
+  assert.equal((await call('POST', '/api/admin/boards', { token: adminA, body: { name: 'Nope', event: 'curling' } })).status, 400);
+
+  // Switch to the Super Bowl: payouts reset to its quarter units; names are kept.
+  await call('PATCH', `/api/admin/boards/${id}`, { token: adminA, body: { grid: Array.from({ length: 10 }, (_, r) => Array.from({ length: 10 }, (_, c) => (r === 0 && c === 0 ? 'Keep Me' : ''))) } });
+  const sw = await call('PATCH', `/api/admin/boards/${id}`, { token: adminA, body: { event: 'superbowl' } });
+  assert.equal(sw.status, 200, JSON.stringify(sw.json));
+  assert.equal(sw.json.board.event, 'superbowl');
+  assert.deepEqual(Object.keys(sw.json.board.payouts.rounds), ['q1', 'q2', 'q3', 'final']);
+  assert.equal(sw.json.board.grid[0][0], 'Keep Me');
+
+  const view = await call('GET', `/api/boards/${id}/view`, { token: adminA });
+  assert.equal(view.json.event.id, 'superbowl');
+  assert.equal(view.json.event.axis, 'home-away');
+  assert.equal(view.json.feed.source, 'espn');
+
+  // An event that has already started cannot be chosen.
+  tipoffs.nfl = '2000-01-01T00:00:00.000Z';
+  const late = await call('PATCH', `/api/admin/boards/${id}`, { token: adminA, body: { event: 'nfl' } });
+  assert.equal(late.status, 423);
+  delete tipoffs.nfl;
+
+  // Feed health: admins only.
+  assert.equal((await call('GET', '/api/admin/feeds/cfp', { token: adminA })).json.status, 'ok');
+  assert.equal((await call('GET', '/api/admin/feeds/cfp', { token: viewer })).status, 404);
+  assert.equal((await call('GET', '/api/admin/feeds/curling', { token: adminA })).status, 400);
+  await call('DELETE', `/api/admin/boards/${id}`, { token: adminA });
 });
 
 test('tipoff lock: content edits return 423 after tipoff; viewing still works', async () => {

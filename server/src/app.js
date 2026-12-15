@@ -7,12 +7,12 @@ import { authenticate, csrfGuard, errorHandler, limiters, HttpError } from './se
 import { authRoutes } from './routes/auth.js';
 import { boardRoutes } from './routes/boards.js';
 import { createBoardStore } from './services/boards.js';
-import { createTournamentService } from './services/tournament.js';
+import { createFeedService } from './services/feeds.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const WEB_ROOT = path.resolve(here, '../../web');
 
-export function createApp({ db, tournament = createTournamentService() }) {
+export function createApp({ db, tournament = createFeedService() }) {
   const app = express();
   const boards = createBoardStore(db, tournament);
 

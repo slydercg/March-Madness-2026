@@ -1,12 +1,17 @@
 # Squares Pool — Highland Hornets 11U Fundraiser
 
-Squares pool tracker for the NCAA men's basketball tournament: web app + iOS app (Capacitor).
-Admins run boards; participants follow along read-only from a link sent by text.
+Squares pool tracker for big sporting events: web app + iOS app (Capacitor).
+Each board is tied to one event, and scores load automatically from ESPN:
+the NCAA men's basketball tournament, the College Football Playoff, the NFL playoffs, or the
+Super Bowl (paid by quarter). Admins run boards; participants follow along read-only from a
+link sent by text. Planned home: playsquarespool.com on Cloudflare.
 
 - **Plan & requirement status:** [docs/PLAN.md](docs/PLAN.md)
 - **API contract:** [docs/API.md](docs/API.md)
 - **Security model:** [docs/SECURITY.md](docs/SECURITY.md)
 - **App Store path & launch risks:** [docs/APP_STORE.md](docs/APP_STORE.md)
+- **Hosting on Cloudflare (plan):** [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md)
+- **Revenue plan (free app; sponsors, ads):** [docs/MONETIZATION.md](docs/MONETIZATION.md)
 - **UX research plan & design rationale:** [docs/research/user-research.md](docs/research/user-research.md)
 - The original single-page app is kept in [legacy/index.html](legacy/index.html).
 

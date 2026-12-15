@@ -91,3 +91,77 @@ Games per round used for pool totals: `{0:4,1:32,2:16,3:8,4:4,5:2,6:1}`.
 | POST | `/admin/boards/:id/import-image` | multipart `image` (jpeg/png/webp ≤ 8 MB) | `{draft:{grid,winDigits,loseDigits,confidence,notes}}` — NOT saved; admin reviews then PATCHes |
 
 Share URL format: `${PUBLIC_ORIGIN}/#/s/${token}`. SMS: client opens `sms:&body=<encoded text+url>` or the native share sheet.
+
+---
+
+## Events & score feeds (multi-sport)
+
+Every board is tied to one **event**. The event decides which ESPN feed supplies scores,
+the rounds, how squares are read (axis), how payouts are counted, and when the board locks.
+
+### Event ids
+| id | Name | Axis | Scoring | Payout units (key: label × count) |
+|---|---|---|---|---|
+| `ncaam` | NCAA Men's Basketball Tournament | `win-lose` | `final` | `0` First Four ×4, `1` Round of 64 ×32, `2` Round of 32 ×16, `3` Sweet 16 ×8, `4` Elite Eight ×4, `5` Final Four ×2, `6` Championship ×1 |
+| `cfp` | College Football Playoff | `win-lose` | `final` | `1` First Round ×4, `2` Quarterfinals ×4, `3` Semifinals ×2, `4` National Championship ×1 |
+| `nfl` | NFL Playoffs | `win-lose` | `final` | `1` Wild Card ×6, `2` Divisional ×4, `3` Conference Championships ×2, `4` Super Bowl ×1 |
+| `superbowl` | Super Bowl | `home-away` | `quarters` | `q1` End of 1st quarter ×1, `q2` Halftime ×1, `q3` End of 3rd quarter ×1, `final` Final score ×1 |
+
+- **Axis `win-lose`**: columns (`winDigits`) = winning team's last digit, rows (`loseDigits`) = losing team's.
+- **Axis `home-away`**: columns (`winDigits` field, kept for storage) = **home** team's last digit, rows (`loseDigits`) = **away** team's. When the matchup is known the client labels the axes with team names (`event.matchup`).
+- **Scoring `final`**: one payout per finished game, amount set per round.
+- **Scoring `quarters`**: one game, paid on the cumulative score at the end of Q1, Q2 (halftime), Q3 and the final (overtime included).
+- `board.season` is the ESPN season year (football: the fall year, e.g. `2026` = playoffs in Jan/Feb 2027). Display `seasonLabel`, never the raw year.
+
+### `EventDef` (returned by `GET /api/events` and inside every board view)
+```json
+{
+  "id": "cfp", "name": "College Football Playoff", "short": "CFP", "sport": "football",
+  "axis": "win-lose", "scoring": "final",
+  "axisLabels": { "col": "Winner", "row": "Loser" },            // home-away: { "col": "Home", "row": "Away" }
+  "rounds": { "1": "First Round", "2": "Quarterfinals", "3": "Semifinals", "4": "National Championship" },
+  "payoutUnits": [ { "key": "1", "label": "First Round", "count": 4 }, ... ],
+  "defaultPayouts": { "rounds": { "1": { "enabled": true, "amount": 25 }, ... } },
+  "season": 2026, "seasonLabel": "2026–27 College Football Playoff",
+  "startWord": "kickoff",                                          // "tipoff" for basketball
+  "matchup": null                                                  // superbowl, once known: { "home": Team, "away": Team }
+}
+```
+
+### `GET /api/events` (public)
+`{ events: EventDef[] }`: every supported event with its current season.
+
+### `GET /api/tournament?event=ncaam&season=2027` (public; both params optional, default `ncaam`, current season)
+Same shape as before, plus `event` (id). Games now also carry:
+- `period` (number|null): current or last period
+- `home.linescores` / `away.linescores` (number[]): points per period
+
+### Board changes
+- `Board` / board summaries gain `event` (id) and `seasonLabel`.
+- `POST /api/admin/boards` body: `{ name, event? }` (default `ncaam`). The season is the event's current season. Payouts start at the event's `defaultPayouts`.
+- `POST /api/auth/signup` `firstBoard`: `{ name, event? }`.
+- `PATCH /api/admin/boards/:id` accepts `event`. Rules:
+  - The board must be editable (not locked), and the new event must not have started yet, else `423 locked`.
+  - Changing the event resets `payouts` to the new event's defaults unless `payouts` is sent in the same request, and moves `season` to the new event's current season. Grid and digits are kept.
+  - `payouts.rounds` keys must exactly match the board's event payout units, else `400 validation`.
+- Board view (`GET /api/boards/:id/view`, `GET /api/share/view`) gains:
+  - `event`: EventDef for the board's event and season
+  - `feed`: `{ source: "espn"|"projected", updatedAt, partial }`
+  - each `results[]` item gains `payoutKey` (key into `payouts.rounds` and `event.payoutUnits`) and `unitLabel` (for example "Halftime" or "Wild Card"). Quarter-scored events produce up to 4 results for the one game.
+  - `leaderboard[].byRound` is keyed by `payoutKey`.
+
+### `GET /api/admin/feeds/:event?refresh=1` (signed-in admins of any board)
+Score-feed health for the admin "Game & score feed" panel. `refresh=1` bypasses the cache, at most once per 30 s per event; extra refreshes get the cached result.
+```json
+{
+  "event": "cfp", "season": 2026, "seasonLabel": "2026–27 College Football Playoff",
+  "provider": "ESPN", "endpoint": "college-football scoreboard (postseason)",
+  "status": "ok" | "projected" | "degraded" | "error",
+  "message": "11 games found",                      // human-readable
+  "gamesFound": 11, "gamesByRound": { "1": 4, "2": 4, "3": 2, "4": 1 },
+  "tipoff": "2026-12-19T01:00:00.000Z", "locked": false,
+  "nextGame": Game | null, "lastFinal": Game | null,
+  "updatedAt": "...", "checkedAt": "..."
+}
+```
+`status`: `ok` = ESPN returned games; `projected` = ESPN reachable but no games published yet (dates are projected); `degraded` = some requests failed, serving cached data; `error` = ESPN unreachable and nothing cached.

@@ -89,6 +89,10 @@ const MIGRATIONS = [
   );
   CREATE INDEX audit_board ON audit_log(board_id, at);
   `,
+  // v2: boards belong to an event (sport feed). Existing boards are NCAA men's tournament boards.
+  `
+  ALTER TABLE boards ADD COLUMN event TEXT NOT NULL DEFAULT 'ncaam';
+  `,
 ];
 
 export function openDb(file = config.dbPath) {

@@ -11,8 +11,8 @@ import {
   createSession, destroySession, destroyAllSessions, setSessionCookie, clearSessionCookie,
 } from '../security/sessions.js';
 import { HttpError, requireUser, validate, limiters, notFound, conflict } from '../security/middleware.js';
-import { BoardName } from '../services/boards.js';
-import { currentSeason } from '../services/tournament.js';
+import { BoardName, EventId } from '../services/boards.js';
+import { DEFAULT_EVENT } from '../services/events.js';
 
 const COMMON = new Set(['password123', 'password1234', 'qwertyuiop', '1234567890', 'iloveyou12', 'marchmadness', 'basketball1', 'letmein123']);
 const Password = z.string().min(10, 'Use at least 10 characters').max(200)
@@ -44,7 +44,7 @@ export function authRoutes({ db, boards }) {
       password: Password,
       displayName: z.string().trim().min(1, 'Enter your name').max(60),
       client: Client,
-      firstBoard: z.object({ name: BoardName }).optional(),
+      firstBoard: z.object({ name: BoardName, event: EventId.default(DEFAULT_EVENT) }).optional(),
     }), req.body);
     const passwordHash = await hashPassword(body.password);
     const user = tx(db, () => {
@@ -57,7 +57,7 @@ export function authRoutes({ db, boards }) {
         .run(id, body.email, body.displayName, passwordHash, randomToken(32), now().toISOString());
       return db.prepare('SELECT * FROM users WHERE id = ?').get(id);
     });
-    if (body.firstBoard) boards.create(user.id, body.firstBoard.name, currentSeason(now()));
+    if (body.firstBoard) boards.create(user.id, body.firstBoard.name, body.firstBoard.event);
     res.status(201).json(startSession(res, user, body.client));
   });
 

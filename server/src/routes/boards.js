@@ -4,9 +4,9 @@ import { z } from 'zod';
 import { config, now } from '../config.js';
 import { secureShuffle } from '../security/crypto.js';
 import { requireUser, validate, limiters, notFound, bad, HttpError } from '../security/middleware.js';
-import { BoardName, Grid, Digits, Payouts } from '../services/boards.js';
+import { BoardName, Grid, Digits, Payouts, EventId } from '../services/boards.js';
 import { computeBoardResults, buildActivity } from '../services/pool.js';
-import { currentSeason } from '../services/tournament.js';
+import { EVENT_IDS, DEFAULT_EVENT, getEvent } from '../services/events.js';
 import { importBoardImage, sniffImageType, ImportError } from '../services/boardImport.js';
 
 const shareUrl = token => `${config.publicOrigin}/#/s/${token}`;
@@ -16,33 +16,49 @@ export function boardRoutes({ db, boards, tournament }) {
 
   async function summary(b, role) {
     const l = await boards.isLocked(b);
-    return { id: b.id, name: b.name, season: b.season, role, locked: l.locked, tipoff: l.tipoff, updatedAt: b.updatedAt };
+    return {
+      id: b.id, name: b.name, season: b.season, event: b.event, seasonLabel: b.seasonLabel,
+      role, locked: l.locked, tipoff: l.tipoff, updatedAt: b.updatedAt,
+    };
   }
 
   async function view(board, role) {
-    const t = await tournament.get(board.season);
+    const t = await tournament.get(board.event, board.season);
     const { locked, tipoff } = await boards.isLocked(board);
+    const event = await tournament.describe(board.event, board.season);
     const computed = computeBoardResults(board, t.games);
     const auditRows = db.prepare('SELECT action, at FROM audit_log WHERE board_id = ? ORDER BY id DESC LIMIT 100').all(board.id);
     return {
       board: {
-        id: board.id, name: board.name, season: board.season, locked, tipoff,
+        id: board.id, name: board.name, season: board.season, event: board.event,
+        seasonLabel: board.seasonLabel, locked, tipoff,
         grid: board.grid, winDigits: board.winDigits, loseDigits: board.loseDigits,
         payouts: board.payouts, updatedAt: board.updatedAt,
       },
       role,
       ...computed,
-      activity: buildActivity(computed.results, auditRows, tipoff, now().getTime()),
+      activity: buildActivity(computed.results, auditRows, tipoff, now().getTime(), event.startWord),
+      event,
       games: t.games,
       rounds: t.rounds,
+      feed: { source: t.source, updatedAt: t.updatedAt, partial: t.partial || t.stale },
       tournamentUpdatedAt: t.updatedAt,
     };
   }
 
   // ── Public tournament feed ───────────────────────────────────────────────
-  r.get('/tournament', async (_req, res) => {
+  r.get('/tournament', async (req, res) => {
+    const { event, season } = validate(z.object({
+      event: EventId.default(DEFAULT_EVENT),
+      season: z.coerce.number().int().min(2000).max(2100).optional(),
+    }), req.query);
     res.set('Cache-Control', 'public, max-age=15');
-    res.json(await tournament.get());
+    res.json(await tournament.get(event, season));
+  });
+
+  r.get('/events', async (_req, res) => {
+    res.set('Cache-Control', 'public, max-age=300');
+    res.json({ events: await Promise.all(EVENT_IDS.map(id => tournament.describe(id, getEvent(id).currentSeason(now())))) });
   });
 
   // ── Participant (read-only) ──────────────────────────────────────────────
@@ -98,8 +114,8 @@ export function boardRoutes({ db, boards, tournament }) {
   });
 
   admin.post('/boards', async (req, res) => {
-    const { name } = validate(z.object({ name: BoardName }), req.body);
-    const b = boards.create(req.user.id, name, currentSeason(now()));
+    const { name, event } = validate(z.object({ name: BoardName, event: EventId.default(DEFAULT_EVENT) }), req.body);
+    const b = boards.create(req.user.id, name, event);
     res.status(201).json({ board: await summary(b, 'admin') });
   });
 
@@ -120,9 +136,19 @@ export function boardRoutes({ db, boards, tournament }) {
     const patch = validate(z.object({
       name: BoardName.optional(), grid: Grid.optional(),
       winDigits: Digits.optional(), loseDigits: Digits.optional(), payouts: Payouts.optional(),
+      event: EventId.optional(),
     }).strict().refine(p => Object.keys(p).length > 0, 'Nothing to update'), req.body);
     const updated = await boards.update(b, req.user.id, patch);
     res.json({ board: updated });
+  });
+
+  // Score-feed health for the admin "Game & score feed" panel. Admins of any board only.
+  admin.get('/feeds/:event', async (req, res) => {
+    if (!boards.isAdminAnywhere(req.user.id)) throw notFound('Not found.');
+    const { event } = validate(z.object({ event: EventId }), req.params);
+    const force = req.query.refresh === '1';
+    res.set('Cache-Control', 'private, no-store');
+    res.json(await tournament.status(event, { force }));
   });
 
   admin.post('/boards/:id/randomize-digits', async (req, res) => {

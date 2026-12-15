@@ -94,6 +94,7 @@ function team(c) {
     logo: typeof t.logo === 'string' && t.logo.startsWith('https://a.espncdn.com/') ? t.logo : null,
     score: Number.isFinite(score) ? score : null,
     winner: c?.winner === true,
+    linescores: (c?.linescores || []).map(l => Number(l.value)).filter(Number.isFinite),
   };
 }
 
@@ -127,6 +128,7 @@ export function parseScoreboard(data, season) {
       region,
       status,
       statusText: st.shortDetail || st.detail || '',
+      period: Number.isFinite(Number(ev.status?.period)) ? Number(ev.status.period) : null,
       home: team(home),
       away: team(away),
     });

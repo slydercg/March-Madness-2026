@@ -1,0 +1,61 @@
+# Revenue plan: free for everyone, paid by sponsors and ads
+
+**The constraint:** nobody pays to use Squares Pool, admins and participants alike. Revenue
+has to come from businesses that want to reach the audience.
+
+**The audience:** the people who look at a board are friends and family of the organizer.
+They open it on their phones over and over during a few intense weeks: March, the college
+football bowl season, and NFL playoffs through the Super Bowl. That repeated, local,
+event-time attention is what we sell.
+
+## Recommended mix, in order
+
+### 1. Event sponsors (main revenue, build first)
+One "Presented by …" slot on every **read-only** board view and share-link page. It never
+appears in the admin editor, and it's sold **per event**:
+
+| Slot | Shown on | Indicative price* |
+|---|---|---|
+| National event sponsor | All boards for one event (e.g. Super Bowl week) | $500–$2,500 per event to start; more once we can show impressions |
+| Local sponsor | Boards in one area or organization | $50–$250 per board-season |
+
+\*These are starting assumptions to test, not market data.
+
+- **Why first:** we control what's shown, so there are no sportsbook ads and nothing inappropriate next to a youth fundraiser. It needs no third-party ad script, so the strict security policy stays as it is. It earns far more per view than banner networks.
+- **Fundraiser angle:** admins can add **their own** sponsor (the pizza place that donated) for free. That's what organizers want, and it gives us a warm list of local businesses.
+- **How it's sold:** outside the app, by invoice or a web checkout on playsquarespool.com. Buying an ad slot isn't a digital good used in the app by the buyer, so it shouldn't need Apple in-app purchase. Confirm with App Review before launch.
+
+### 2. Banner ads on read-only views (fills unsold inventory)
+- **Placement:** Google AdMob in the iOS app and Google AdSense on the web, **only** on participant views and **never** in the admin editor. One banner below the scores; no pop-ups or video.
+- **Non-personalized ads only:** no tracking, so the app never shows Apple's "Allow tracking?" prompt, and the privacy label stays simple.
+- **Blocked categories:** gambling and sportsbooks, alcohol and dating. Boards are run by youth-sports parents, and sportsbook ads would also put the App Store review at risk (guideline 5.3).
+- **Expected size:** small. For example, 200 boards × 60 viewers × 25 visits = 300,000 views per event, at $1–3 per thousand = **$300–900 per event**. It's worth having as a fallback, not as the plan.
+- **Security cost:** ad scripts can't run under the current strict CSP. They'd go in a sandboxed iframe served from a separate subdomain (e.g. `ads.playsquarespool.com`), so ad code can never touch user sessions.
+
+### 3. Affiliate links (small, on-brand)
+- **What:** "Get the gear" links next to team names after a game, through Fanatics (via the Impact affiliate network), and "Get tickets" via SeatGeek or StubHub affiliate programs for upcoming games.
+- **Disclosure:** clearly labeled as affiliate links.
+- **No sportsbook or betting affiliates**, even though they pay the most. They conflict with the youth-fundraiser audience and App Store rule 5.3, and they're illegal in some states.
+
+### 4. Optional later: "Ad-free board" for admins
+- **What:** a one-time **$2.99–$4.99 per board per event** that an admin can choose to pay to remove banners and sponsors from their board. The app stays free; this is opt-in.
+- **Apple's cut:** on iOS this must be an in-app purchase, and Apple keeps 15% under its Small Business Program.
+
+## What we won't do
+- **Pool money:** no charging to join a board, and no collecting, holding or paying out pool money. That's regulated money movement and would turn the app into gambling under App Store rule 5.3.
+- **Data:** no selling or sharing user data, and no tracking across apps.
+- **Ads for admins:** no ads in the admin editor or during sign-up.
+
+## What to build, and when
+1. **Before the Super Bowl (Feb 14):**
+   - The sponsor slot: a `sponsors` table with per-event and per-board targeting, an admin-entered "our sponsor" field, and impression counts kept as daily aggregates, not per-user.
+   - A simple "Advertise with us" page on the website.
+2. **Before March:**
+   - AdMob and AdSense banners in the sandboxed iframe on read-only views, plus the blocked-category settings.
+   - Privacy label and policy updates.
+3. **After we have impression data:** affiliate links, then the optional ad-free purchase.
+
+## Launch checklist
+- **Privacy:** the privacy policy and App Store privacy label must list advertising data (AdMob) if banners ship.
+- **Age rating:** answer Apple's questionnaire honestly. A pool tracker with real-money pools run offline will probably be rated 17+. Mark AdMob traffic as **not child-directed** only if that rating is accepted, and keep the app non-child-directed in its marketing.
+- **Taxes:** sponsor income is business income, so set up the entity, a W-9 and invoicing before selling the first slot.
