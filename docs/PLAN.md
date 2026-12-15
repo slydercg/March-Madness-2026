@@ -41,8 +41,9 @@ web/  (ES-module SPA, no build step, strict CSP)  ──►  server/ (Node 22 + 
 | 10 | ESPN for the upcoming tournament without code changes | Season auto-rolls after April; schedule discovered from ESPN per day (`tournamentId 22`), round from headline with fuzzy matching, projected schedule fallback | Done; verified live against the full 2026 bracket (67 games) |
 | 11 | Play-in games | First Four = round 0, included in results and payouts (toggleable) | Done + tested |
 | 12 | Configurable payouts | Per-round enable + amount; pool total computed | Done + tested |
-| 14 | Other events: Super Bowl, College Football Playoff, NFL playoffs | `services/events.js` registry; each board picks an event; per-event ESPN feed, rounds, payouts and lock time; Super Bowl pays per quarter on home/away axes; admin "Game & score feed" panel with live feed health and "Check now" | Server done + tested against live ESPN data; web UI in progress |
+| 14 | Other events: Super Bowl, College Football Playoff, NFL playoffs | `services/events.js` registry; each board picks an event; per-event ESPN feed, rounds, payouts and lock time; Super Bowl pays per quarter on home/away axes; admin "Game & score feed" panel with live feed health and "Check now" | Done; server tested against live ESPN data, web UI browser-tested |
 | 13 | UI research + less "AI-made" look | `docs/research/user-research.md`; redesigned UI | See that doc |
+| 15 | Host on Cloudflare (consistent with other apps) | `worker/`: Worker + one SQLite Durable Object running the same Express app; Workers Assets for `web/`; see docs/CLOUDFLARE.md | Built; verified under `wrangler dev` (16-step smoke + browser). Needs your Cloudflare account to deploy |
 
 ## ESPN format change found for 2027
 ESPN's 2027 placeholders list **12 "Opening Round" games** (a 76-team field) instead of the
@@ -50,10 +51,10 @@ ESPN's 2027 placeholders list **12 "Opening Round" games** (a 76-team field) ins
 total and round names follow whatever the NCAA does. No code change is needed if it changes again.
 
 ## Launch checklist (owner: you)
-1. Pick a non-trademarked app name (see APP_STORE.md risk #1).
-2. Deploy the server (Dockerfile) behind HTTPS; set env from `server/.env.example`.
-3. Run `SEED_ADMIN_EMAIL=… SEED_ADMIN_PASSWORD=… npm run seed:legacy` only if you want the
-   2026 boards migrated (they are past-season, read-only).
+1. Name: Squares Pool (decided; see APP_STORE.md).
+2. Register playsquarespool.com in Cloudflare and deploy `worker/` (docs/CLOUDFLARE.md go-live checklist).
+3. Skip the 2026 legacy boards: they are past-season, and `npm run seed:legacy` only targets the
+   Node/SQLite build.
 4. On a Mac: `npm ci && npx cap add ios`, add `ios-plugin/PasskeyPlugin.swift`, Associated
-   Domains, set `<meta name="api-base">` to the server origin, build, TestFlight.
+   Domains, set `<meta name="api-base">` to `https://playsquarespool.com`, build, TestFlight.
 5. Before Selection Sunday 2027 (Mar 14): admins create boards, draw numbers, share links.

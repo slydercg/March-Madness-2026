@@ -2,6 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { openDb } from '../src/db.js';
 import { createApp } from '../src/app.js';
+import { fileURLToPath } from 'node:url';
 
 // Controllable feeds: tipoff can be moved to simulate "before" and "after" lock, per event.
 import { eventDef } from '../src/services/events.js';
@@ -19,7 +20,7 @@ const tournament = {
 let server, base;
 before(async () => {
   const db = openDb(':memory:');
-  server = createApp({ db, tournament }).listen(0);
+  server = createApp({ db, tournament, webRoot: fileURLToPath(new URL('../../web', import.meta.url)) }).listen(0);
   await new Promise(r => server.once('listening', r));
   base = `http://127.0.0.1:${server.address().port}`;
 });

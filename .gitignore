@@ -9,3 +9,6 @@ server/data/
 ios/App/Pods/
 ios/App/App/public/
 .DS_Store
+worker/.wrangler/
+worker/dist/
+.dev.vars

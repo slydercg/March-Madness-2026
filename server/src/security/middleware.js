@@ -59,12 +59,19 @@ export function csrfGuard(req, _res, next) {
 const limitHandler = (_req, _res, next) =>
   next(new HttpError(429, 'rate_limited', 'Too many requests. Please wait a moment and try again.'));
 
-export const limiters = {
-  api: rateLimit({ windowMs: 60e3, limit: 300, standardHeaders: 'draft-8', legacyHeaders: false, handler: limitHandler }),
-  auth: rateLimit({ windowMs: 15 * 60e3, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false, handler: limitHandler }),
-  share: rateLimit({ windowMs: 60e3, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false, handler: limitHandler }),
-  import: rateLimit({ windowMs: 60 * 60e3, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false, handler: limitHandler }),
+// Created on first use, not at import: Workers forbid timers in global scope and the
+// in-memory store starts one. On Cloudflare they live in the single PoolDB instance.
+const LIMITS = {
+  api: { windowMs: 60e3, limit: 300 },
+  auth: { windowMs: 15 * 60e3, limit: 20 },
+  share: { windowMs: 60e3, limit: 60 },
+  import: { windowMs: 60 * 60e3, limit: 10 },
 };
+const made = {};
+export const limiters = Object.fromEntries(Object.keys(LIMITS).map(name => [name, (req, res, next) => {
+  made[name] ??= rateLimit({ ...LIMITS[name], standardHeaders: 'draft-8', legacyHeaders: false, handler: limitHandler });
+  return made[name](req, res, next);
+}]));
 
 export function validate(schema, value) {
   const r = schema.safeParse(value);

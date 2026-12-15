@@ -5,7 +5,7 @@ import {
   generateAuthenticationOptions, verifyAuthenticationResponse,
 } from '@simplewebauthn/server';
 import { config, now } from '../config.js';
-import { tx } from '../db.js';
+import { tx } from '../schema.js';
 import { hashPassword, verifyPassword, dummyVerify, uuid, randomToken } from '../security/crypto.js';
 import {
   createSession, destroySession, destroyAllSessions, setSessionCookie, clearSessionCookie,

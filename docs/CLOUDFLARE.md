@@ -16,50 +16,82 @@ and database all live in one Cloudflare account.
 
 - **Passkeys:** passkeys are tied to this domain (`WEBAUTHN_RP_ID=playsquarespool.com`). Pick the final domain before real users register passkeys; changing it later invalidates them.
 
-## Recommended architecture: one Worker plus one SQLite Durable Object
+## Architecture: one Worker plus one SQLite Durable Object (built)
 
 ```
-playsquarespool.com ──► Worker (routing, auth, CSP headers, rate limits)
-                          ├─ static assets: web/ (Workers static assets)
-                          ├─ ESPN fetches, cached with the Cache API (one upstream call per feed, per TTL)
-                          └─ Durable Object "PoolDB" (SQLite storage) ── all users/boards/sessions
+playsquarespool.com ──► Worker  worker/src/index.js
+                          ├─ /api/*, /healthz, /.well-known/* ──► Durable Object "PoolDB"
+                          │     runs the same Express app as server/, on Durable Object SQLite
+                          └─ everything else ──► Workers static assets (web/), plus the CSP
+                                and security headers from server/src/security/headers.js
 ```
 
 Why a Durable Object rather than D1:
-- **Transactions:** our board rules (1–2 admins, an admin keeps at least one board, unique names) are check-then-write transactions. D1 only offers atomic *batches*, not interactive transactions, so those rules would need rewriting. A SQLite-backed Durable Object keeps **synchronous SQL with real transactions**, the same model as today's `node:sqlite` code. The port is mostly mechanical.
-- **Capacity:** one Durable Object easily handles this app's load. Boards are tiny, and the busy part, scores, is served from the edge cache, not the database.
+- **Transactions:** our board rules (1–2 admins, an admin keeps at least one board, unique names) are check-then-write transactions. D1 only offers atomic *batches*. A SQLite-backed Durable Object keeps **synchronous SQL with real transactions** (`ctx.storage.transactionSync`), the same model as the `node:sqlite` code.
+- **Capacity:** one Durable Object easily handles this app's load. Boards are tiny, and score feeds are cached in the object's memory.
 - **Backups:** Durable Object SQLite has point-in-time recovery (30 days).
 
-What carries over unchanged, per Cloudflare's docs:
-- **`node:crypto`**, including scrypt for passwords. It's fully supported in Workers, and Node compatibility is on by default from compatibility date 2026-08-04.
-- **App logic:** `@simplewebauthn/server`, `zod` and the pool, event and feed logic, which is plain JavaScript.
+### How the port works
+The routes and services were not rewritten. The Worker runs the existing Express app inside the Durable Object through Cloudflare's Node HTTP compatibility (`handleAsNodeRequest` from `cloudflare:node`), so Node and Cloudflare share one code path.
 
-What changes:
+| Piece | Node (local dev, tests) | Cloudflare |
+|---|---|---|
+| Database | `node:sqlite` file (`server/src/db.js`) | `worker/src/do-sqlite.js`: the same `prepare().get/all/run` and `exec` API over `ctx.storage.sql` |
+| Schema | `server/src/schema.js` migrations, version in `PRAGMA user_version` | Same migrations; version in a `_schema` table, because DO SQL has no `user_version` |
+| Transactions | `BEGIN IMMEDIATE` … `COMMIT` | `ctx.storage.transactionSync` (DO SQL rejects `BEGIN`); `tx()` picks one |
+| Static client + headers | `express.static` + helmet | Workers Assets; the Worker adds the same CSP from `security/headers.js` |
+| Client IP for rate limits | `trust proxy` | `CF-Connecting-IP`, which the edge sets and clients cannot override |
+| Rate limiting | `express-rate-limit`, in memory | Same, in the one Durable Object (so effectively global). Created lazily, since Workers forbid timers at import time |
+| Hourly cleanup | `setInterval` | Durable Object alarm |
+| Photo upload | `multer`, in memory | Same (verified under workerd) |
+| Passwords | `node:crypto` scrypt | Same; about 75 ms per hash under `wrangler dev` |
 
-| Today | On Cloudflare |
-|---|---|
-| Express 5 routes | Hono (Express-like router built for Workers); same paths and middleware order |
-| `node:sqlite` DatabaseSync | `ctx.storage.sql` inside the Durable Object; the migrations are reused as-is |
-| `express-rate-limit` (in memory) | Workers Rate Limiting binding, plus a WAF rate-limit rule on `/api/auth/*` |
-| `multer` photo upload | `request.formData()`; the image stays in memory, same magic-byte check |
-| `helmet` headers | The same headers, set in one middleware |
-| Hourly cleanup timer | Durable Object alarm (or a Cron Trigger) |
-| Dockerfile / VM | `wrangler deploy` |
+Verified locally under `wrangler dev` (workerd):
+- `npm run smoke` in `worker/`: 16 end-to-end API steps covering signup, login, CSRF, board edits, share links, cross-user 404, passkey options, the live ESPN feed and account deletion.
+- Data survives a restart.
+- The browser flow works on an iPhone-sized viewport.
+- The server test suite still passes on Node (41/41).
 
-Secrets (`ANTHROPIC_API_KEY`) go in Worker secrets, never in the repo.
+### Limits to know
+- **One writer:** every API request goes through one Durable Object, which runs requests one at a time. That is fine at this scale. A burst of logins queues behind scrypt (about 13 per second). If that ever matters, move password hashing out to the stateless Worker.
+- **Bundle:** about 4.5 MB uncompressed and 0.9 MB gzipped, within Workers limits. Most of it is the Anthropic SDK and Express.
+
+## Configuration
+`worker/wrangler.jsonc` holds the non-secret settings: `PUBLIC_ORIGIN`, `ALLOWED_ORIGINS`, `WEBAUTHN_RP_ID` and the Durable Object binding and migration. Secrets are set with wrangler and never go in the repo:
+
+```bash
+cd worker && npx wrangler secret put ANTHROPIC_API_KEY
+```
+
+```bash
+cd worker && npx wrangler secret put APPLE_APP_ID
+```
+
+`APPLE_APP_ID` (Team ID plus bundle ID) turns on `/.well-known/apple-app-site-association` for iOS passkeys. It isn't really secret, but it differs per build, so it is kept out of the file.
+
+## Running it
+Local, on http://localhost:8787 (needs `npm ci` in both `server/` and `worker/`):
+
+```bash
+cd worker && npm run dev
+```
+
+```bash
+cd worker && npm run smoke
+```
 
 ## Cost (rough)
 - **Workers Paid:** $5/month. It includes requests, Durable Objects and storage far beyond this app's needs.
 - **Domain:** about $10–11/year at cost.
 
-## Plan
-1. **Register the domain** in Cloudflare: you, in the dashboard.
-2. **Port the server:** add `worker/` (a Hono app, the Durable Object and `wrangler.jsonc`), reusing `server/src/services/*` as-is. Keep the Node server for local development and tests until the Worker passes the same API test suite.
-3. **Test against a preview:** run the API tests against `wrangler dev`, then a preview deploy on a `*.workers.dev` URL.
-4. **Cut over:** point `playsquarespool.com` at the Worker, set `PUBLIC_ORIGIN` and `WEBAUTHN_RP_ID`, and point the iOS build's `api-base` at the domain.
-5. **Before real traffic:**
+## Go-live checklist
+1. **Register the domain** in Cloudflare: you, in the dashboard (Domain Registration → Register Domains).
+2. **First deploy:** run `npx wrangler login` then `npm run deploy` in `worker/`. Or add the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets and run the **Deploy to Cloudflare** workflow, which is manual-only. This gives a `squares-pool.<account>.workers.dev` URL.
+3. **Smoke-test the preview:** run `BASE=https://squares-pool.<account>.workers.dev npm run smoke`. CSRF checks the Origin against `ALLOWED_ORIGINS`, so add the workers.dev origin there for that run, or test after step 4.
+4. **Attach the domain:** uncomment the `routes` entry in `wrangler.jsonc` and deploy again. Cloudflare creates the DNS record and certificate. Add a redirect rule from `www` to the apex.
+5. **iOS:** set the app's `api-base` to `https://playsquarespool.com`, and set `APPLE_APP_ID`.
+6. **Before real traffic:**
    - turn on Bot Fight Mode
-   - add the WAF rate-limit rule
-   - serve `/.well-known/apple-app-site-association` from the Worker (passkeys on iOS)
+   - add a WAF rate-limit rule on `/api/auth/*`, a second layer on top of the in-app limits
 
-Not yet done: everything after step 1 is a proposal, and no code has been written for it.
+There is no data to migrate: nothing has run in production yet. The Node server stays as the local and test runtime.

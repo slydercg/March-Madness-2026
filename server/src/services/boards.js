@@ -4,7 +4,7 @@
 //  - a board name is unique among each of its admins' boards (case-insensitive)
 //  - board content (name, grid, numbers, payouts) is frozen at tournament tipoff
 import { z } from 'zod';
-import { tx } from '../db.js';
+import { tx } from '../schema.js';
 import { now } from '../config.js';
 import { uuid, randomToken, sha256 } from '../security/crypto.js';
 import { bad, conflict, forbidden, notFound, locked } from '../security/middleware.js';

@@ -1,6 +1,7 @@
 // Central configuration. Every secret comes from the environment; nothing is hardcoded.
 const env = process.env;
 const isProd = env.NODE_ENV === 'production';
+const onCloudflare = env.RUNTIME === 'cloudflare';
 
 function list(v, fallback) {
   return (v ? v.split(',') : fallback).map(s => s.trim()).filter(Boolean);
@@ -8,6 +9,9 @@ function list(v, fallback) {
 
 export const config = {
   isProd,
+  // Set by the Worker entry (worker/src/index.js); Node never sets it.
+  onCloudflare,
+  appleAppId: env.APPLE_APP_ID || null,
   port: Number(env.PORT || 8787),
   dbPath: env.DB_PATH || (isProd ? '/data/pool.db' : './data/pool.db'),
   // Public HTTPS origin of the web app, e.g. https://pool.highlandhornets.org.
@@ -21,7 +25,8 @@ export const config = {
   rpName: env.WEBAUTHN_RP_NAME || 'Squares Pool',
   sessionDays: Number(env.SESSION_DAYS || 30),
   sessionAbsoluteDays: Number(env.SESSION_ABSOLUTE_DAYS || 90),
-  trustProxy: env.TRUST_PROXY || (isProd ? '1' : 'loopback'),
+  // On Cloudflare there is no proxy hop to trust: the client IP comes from CF-Connecting-IP.
+  trustProxy: onCloudflare ? false : env.TRUST_PROXY || (isProd ? '1' : 'loopback'),
   anthropicModel: env.ANTHROPIC_MODEL || 'claude-opus-5-5',
   importEnabled: Boolean(env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN),
   // Optional override for the tournament year (testing only).

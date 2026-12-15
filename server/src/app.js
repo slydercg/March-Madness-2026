@@ -1,47 +1,39 @@
 import express from 'express';
 import helmet from 'helmet';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
 import { authenticate, csrfGuard, errorHandler, limiters, HttpError } from './security/middleware.js';
+import { CSP_DIRECTIVES, PERMISSIONS_POLICY } from './security/headers.js';
 import { authRoutes } from './routes/auth.js';
 import { boardRoutes } from './routes/boards.js';
 import { createBoardStore } from './services/boards.js';
 import { createFeedService } from './services/feeds.js';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-export const WEB_ROOT = path.resolve(here, '../../web');
-
-export function createApp({ db, tournament = createFeedService() }) {
+// webRoot: directory of the static client. Pass null on Cloudflare, where Workers
+// Assets serves web/ and this app only handles /api, /healthz and /.well-known.
+export function createApp({ db, tournament = createFeedService(), webRoot }) {
   const app = express();
   const boards = createBoardStore(db, tournament);
 
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
 
+  // On Cloudflare the edge sets CF-Connecting-IP (clients cannot override it), and
+  // there is no socket address, so rate limiting keys on that header instead.
+  if (config.onCloudflare) {
+    app.use((req, _res, next) => {
+      Object.defineProperty(req, 'ip', { value: req.get('cf-connecting-ip') || 'unknown' });
+      next();
+    });
+  }
+
   app.use(helmet({
-    contentSecurityPolicy: {
-      useDefaults: false,
-      directives: {
-        defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
-        styleSrc: ["'self'"],
-        imgSrc: ["'self'", 'data:', 'blob:', 'https://a.espncdn.com'],
-        connectSrc: ["'self'"],
-        fontSrc: ["'self'"],
-        objectSrc: ["'none'"],
-        baseUri: ["'none'"],
-        formAction: ["'self'"],
-        frameAncestors: ["'none'"],
-        ...(config.isProd && { upgradeInsecureRequests: [] }),
-      },
-    },
+    contentSecurityPolicy: { useDefaults: false, directives: CSP_DIRECTIVES },
     strictTransportSecurity: config.isProd ? { maxAge: 63072000, includeSubDomains: true, preload: true } : false,
     referrerPolicy: { policy: 'no-referrer' },
     crossOriginEmbedderPolicy: false, // ESPN logos are cross-origin images
   }));
   app.use((_req, res, next) => {
-    res.set('Permissions-Policy', 'camera=(self), geolocation=(), microphone=(), payment=()');
+    res.set('Permissions-Policy', PERMISSIONS_POLICY);
     next();
   });
 
@@ -64,7 +56,7 @@ export function createApp({ db, tournament = createFeedService() }) {
 
   // Apple App Site Association — enables passkeys (webcredentials) for the iOS app.
   app.get('/.well-known/apple-app-site-association', (_req, res) => {
-    const appId = process.env.APPLE_APP_ID; // e.g. ABCDE12345.org.highlandhornets.pool
+    const appId = config.appleAppId; // e.g. ABCDE12345.org.highlandhornets.pool
     if (!appId) return res.sendStatus(404);
     res.json({ webcredentials: { apps: [appId] } });
   });
@@ -74,7 +66,7 @@ export function createApp({ db, tournament = createFeedService() }) {
   app.use('/api', boardRoutes({ db, boards, tournament }));
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'not_found', 'Not found.')));
 
-  app.use(express.static(WEB_ROOT, {
+  if (webRoot) app.use(express.static(webRoot, {
     index: 'index.html',
     setHeaders(res, file) {
       res.set('Cache-Control', file.endsWith('index.html') ? 'no-cache' : 'public, max-age=300');

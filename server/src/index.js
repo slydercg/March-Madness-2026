@@ -1,9 +1,13 @@
 import { config } from './config.js';
 import { openDb } from './db.js';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
 
+const WEB_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../web');
+
 const db = openDb();
-const app = createApp({ db });
+const app = createApp({ db, webRoot: WEB_ROOT });
 
 const server = app.listen(config.port, () => {
   console.log(`Squares Pool server on :${config.port} (${config.isProd ? 'production' : 'development'})`);

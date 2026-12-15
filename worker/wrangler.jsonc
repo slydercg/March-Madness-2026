@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "squares-pool",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  // Uncomment once playsquarespool.com is on this Cloudflare account.
+  // "routes": [{ "pattern": "playsquarespool.com", "custom_domain": true }],
+  "assets": {
+    "directory": "../web",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "POOL_DB", "class_name": "PoolDB" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PoolDB"] }],
+  "observability": { "enabled": true },
+  // Non-secret settings. Secrets: `wrangler secret put ANTHROPIC_API_KEY`.
+  "vars": {
+    "RUNTIME": "cloudflare",
+    "NODE_ENV": "production",
+    "PUBLIC_ORIGIN": "https://playsquarespool.com",
+    "ALLOWED_ORIGINS": "https://playsquarespool.com,capacitor://localhost",
+    "WEBAUTHN_RP_ID": "playsquarespool.com",
+    "WEBAUTHN_RP_NAME": "Squares Pool"
+  }
+}
