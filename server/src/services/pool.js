@@ -2,7 +2,7 @@
 //
 // Two scoring modes, chosen by the board's event:
 //  - "final":    one payout per finished game, columns = winner's last digit, rows = loser's.
-//  - "quarters": one game (Super Bowl), paid on the cumulative score at the end of Q1, Q2,
+//  - "quarters": one game (Super Bowl, or one chosen CFP game), paid on the cumulative score at the end of Q1, Q2,
 //                Q3 and the final; columns = home team's last digit, rows = away team's.
 import { getEvent, unitsFor, DEFAULT_EVENT, SUPER_BOWL_UNITS } from './events.js';
 
@@ -154,10 +154,11 @@ export function buildActivity(results, auditRows, tipoff, nowMs, startWord = 'ti
     }
   }
   for (const a of auditRows) {
-    if (['board.update', 'board.digits_drawn', 'board.create', 'board.event_changed'].includes(a.action)) {
+    if (['board.update', 'board.digits_drawn', 'board.create', 'board.event_changed', 'board.game_changed'].includes(a.action)) {
       const text = a.action === 'board.digits_drawn' ? 'Numbers were drawn for the grid'
         : a.action === 'board.create' ? 'Board created'
         : a.action === 'board.event_changed' ? 'The admin switched this board to a different event'
+        : a.action === 'board.game_changed' ? 'The admin switched this board to a different game'
         : 'The admin updated the board';
       items.push({ at: a.at, type: 'board_update', text });
     }

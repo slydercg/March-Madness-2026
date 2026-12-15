@@ -104,6 +104,7 @@ the rounds, how squares are read (axis), how payouts are counted, and when the b
 |---|---|---|---|---|
 | `ncaam` | NCAA Men's Basketball Tournament | `win-lose` | `final` | `0` First Four ×4, `1` Round of 64 ×32, `2` Round of 32 ×16, `3` Sweet 16 ×8, `4` Elite Eight ×4, `5` Final Four ×2, `6` Championship ×1 |
 | `cfp` | College Football Playoff | `win-lose` | `final` | `1` First Round ×4, `2` Quarterfinals ×4, `3` Semifinals ×2, `4` National Championship ×1 |
+| `cfpgame` | CFP · single game | `home-away` | `quarters` | Same quarter units as `superbowl`. The board follows **one** CFP game (`board.gameId`); default is the National Championship |
 | `nfl` | NFL Playoffs | `win-lose` | `final` | `1` Wild Card ×6, `2` Divisional ×4, `3` Conference Championships ×2, `4` Super Bowl ×1 |
 | `superbowl` | Super Bowl | `home-away` | `quarters` | `q1` End of 1st quarter ×1, `q2` Halftime ×1, `q3` End of 3rd quarter ×1, `final` Final score ×1 |
 
@@ -128,6 +129,10 @@ the rounds, how squares are read (axis), how payouts are counted, and when the b
 }
 ```
 
+Single-game events (`singleGame: true`, today only `cfpgame`) add to the EventDef:
+- `gameOptions`: `[{ id, round, roundLabel, teams, date, timeValid, status, home, away }]`, every playoff game ESPN lists
+- `game`: the option the board (or, in `GET /api/events`, the default) follows
+
 ### `GET /api/events` (public)
 `{ events: EventDef[] }`: every supported event with its current season.
 
@@ -144,6 +149,10 @@ Same shape as before, plus `event` (id). Games now also carry:
   - The board must be editable (not locked), and the new event must not have started yet, else `423 locked`.
   - Changing the event resets `payouts` to the new event's defaults unless `payouts` is sent in the same request, and moves `season` to the new event's current season. Grid and digits are kept.
   - `payouts.rounds` keys must exactly match the board's event payout units, else `400 validation`.
+- Single-game boards: `POST /api/admin/boards` and `PATCH` accept `gameId` (ESPN event id, digits). `null` or absent means the National Championship.
+  - A game ESPN doesn't list gives `400`; a game that has kicked off gives `423`.
+  - Changing the event clears `gameId`.
+  - The board locks at **its game's** kickoff, its results come from that game only, and `seasonLabel` names the game (for example "2026–27 CFP · First Round · Indiana at BYU").
 - Board view (`GET /api/boards/:id/view`, `GET /api/share/view`) gains:
   - `event`: EventDef for the board's event and season
   - `feed`: `{ source: "espn"|"projected", updatedAt, partial }`

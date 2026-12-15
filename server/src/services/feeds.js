@@ -1,7 +1,7 @@
 // Score feeds for every supported event, with per-request caching, stale-on-error and
 // request coalescing. One upstream load per (event, season) serves every board and viewer.
 import { now } from '../config.js';
-import { getEvent, eventDef, DEFAULT_EVENT } from './events.js';
+import { getEvent, eventDef, DEFAULT_EVENT, pickGame, gameOption } from './events.js';
 import { easternDay, buildPhases, ROUND_LABELS } from './tournament.js';
 
 export function createFeedService({ fetchImpl = globalThis.fetch, clock = now } = {}) {
@@ -84,9 +84,27 @@ export function createFeedService({ fetchImpl = globalThis.fetch, clock = now } 
     return p;
   }
 
+  /**
+   * The feed as one board sees it. Single-game events narrow to the board's game, so its
+   * results, lock time and matchup come from that game alone. Other events pass through.
+   */
+  async function forBoard(eventId, season, gameId) {
+    const t = await get(eventId, season);
+    const event = getEvent(eventId);
+    if (!event.singleGame) return t;
+    const g = pickGame(t.games, gameId);
+    if (!g) return { ...t, game: null };
+    const tipoff = resolveTipoff(event, [g], t.season);
+    return {
+      ...t, games: [g], game: g, tipoff, locked: clock().getTime() >= Date.parse(tipoff),
+      phases: footballPhases([g], event),
+    };
+  }
+
   return {
     get,
-    async tipoff(eventId, season) { return (await get(eventId, season)).tipoff; },
+    forBoard,
+    async tipoff(eventId, season, gameId) { return (await forBoard(eventId, season, gameId)).tipoff; },
     /** Feed health for the admin panel. */
     async status(eventId, { force = false } = {}) {
       const event = getEvent(eventId);
@@ -117,12 +135,21 @@ export function createFeedService({ fetchImpl = globalThis.fetch, clock = now } 
         updatedAt: t.updatedAt, checkedAt: clock().toISOString(),
       };
     },
-    /** EventDef plus what the feed knows (Super Bowl matchup). */
-    async describe(eventId, season) {
+    /**
+     * EventDef plus what the feed knows: the matchup for one-game events, and for
+     * single-game events the games a board can pick (`gameOptions`) and the chosen one.
+     */
+    async describe(eventId, season, gameId) {
+      const event = getEvent(eventId);
       let games = [];
       try { games = (await get(eventId, season)).games; } catch { /* defaults */ }
       const def = eventDef(eventId, season, {}, games);
-      const g = games[0];
+      let g = games[0];
+      if (event.singleGame) {
+        def.gameOptions = games.filter(x => x.round != null).map(x => gameOption(event, x));
+        g = pickGame(games, gameId);
+        def.game = g ? gameOption(event, g) : null;
+      }
       if (def.axis === 'home-away' && g && g.home.name !== 'TBD' && g.away.name !== 'TBD') {
         def.matchup = { home: g.home, away: g.away };
       }

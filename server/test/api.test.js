@@ -5,15 +5,39 @@ import { createApp } from '../src/app.js';
 import { fileURLToPath } from 'node:url';
 
 // Controllable feeds: tipoff can be moved to simulate "before" and "after" lock, per event.
-import { eventDef } from '../src/services/events.js';
+import { eventDef, getEvent, pickGame, gameOption } from '../src/services/events.js';
 let tipoff = '2099-03-16T22:40:00.000Z';
 const tipoffs = {}; // per-event overrides
 const tip = (ev) => tipoffs[ev] ?? tipoff;
 const games = [];
+const team = (name, score, linescores = []) => ({ name, short: name, abbr: '', seed: null, logo: null, score, winner: false, linescores });
+// CFP games for single-game boards: a finished semifinal, a semifinal mid-game, the title game.
+const cfpGames = [
+  { id: '401', date: '2000-01-09T00:30:00.000Z', timeValid: true, round: 3, name: 'Semifinal', status: 'post', statusText: 'Final', period: 4, periodComplete: false,
+    home: team('Texas', 27, [7, 10, 3, 7]), away: team('Ohio State', 24, [3, 7, 7, 7]) },
+  { id: '402', date: '2000-01-10T00:30:00.000Z', timeValid: true, round: 3, name: 'Semifinal', status: 'in', statusText: 'Halftime', period: 2, periodComplete: true,
+    home: team('Oregon', 14, [7, 7]), away: team('Georgia', 10, [3, 7]) },
+  { id: '403', date: '2099-01-20T00:30:00.000Z', timeValid: true, round: 4, name: 'National Championship', status: 'pre', statusText: '', period: 0, periodComplete: false,
+    home: team('TBD', null), away: team('TBD', null) },
+];
 const tournament = {
   async get(ev = 'ncaam') { return { event: ev, season: 2027, source: 'espn', tipoff: tip(ev), locked: Date.now() >= Date.parse(tip(ev)), games, rounds: {}, phases: [], partial: false, stale: false, updatedAt: new Date().toISOString() }; },
-  async tipoff(ev = 'ncaam') { return tip(ev); },
-  async describe(ev, season) { return eventDef(ev, season); },
+  // Single-game events narrow to one game, as the real feed service does.
+  async forBoard(ev = 'ncaam', season, gameId) {
+    const t = await this.get(ev);
+    if (!getEvent(ev).singleGame) return t;
+    const g = pickGame(cfpGames, gameId);
+    return { ...t, games: [g], game: g, tipoff: g.date, locked: Date.now() >= Date.parse(g.date) };
+  },
+  async tipoff(ev = 'ncaam', season, gameId) { return (await this.forBoard(ev, season, gameId)).tipoff; },
+  async describe(ev, season, gameId) {
+    const def = eventDef(ev, season);
+    if (getEvent(ev).singleGame) {
+      def.gameOptions = cfpGames.map(g => gameOption(getEvent(ev), g));
+      def.game = gameOption(getEvent(ev), pickGame(cfpGames, gameId));
+    }
+    return def;
+  },
   async status(ev) { return { event: ev, status: 'ok', gamesFound: 0, tipoff: tip(ev) }; },
 };
 
@@ -160,7 +184,7 @@ test('share links: read-only access to exactly one board, revocable', async () =
 
 test('events: boards pick an event; switching resets payouts; started events and wrong payout keys are refused', async () => {
   const ev = await call('GET', '/api/events');
-  assert.deepEqual(ev.json.events.map(e => e.id), ['ncaam', 'cfp', 'nfl', 'superbowl']);
+  assert.deepEqual(ev.json.events.map(e => e.id), ['ncaam', 'cfp', 'cfpgame', 'nfl', 'superbowl']);
 
   const created = await call('POST', '/api/admin/boards', { token: adminA, body: { name: 'Bowl Board', event: 'cfp' } });
   assert.equal(created.status, 201, JSON.stringify(created.json));
@@ -199,6 +223,48 @@ test('events: boards pick an event; switching resets payouts; started events and
   assert.equal((await call('GET', '/api/admin/feeds/cfp', { token: viewer })).status, 404);
   assert.equal((await call('GET', '/api/admin/feeds/curling', { token: adminA })).status, 400);
   await call('DELETE', `/api/admin/boards/${id}`, { token: adminA });
+});
+
+test('single CFP game: defaults to the title game, picks any listed game, scores by quarter', async () => {
+  const ev = (await call('GET', '/api/events')).json.events.find(e => e.id === 'cfpgame');
+  assert.equal(ev.singleGame, true);
+  assert.equal(ev.scoring, 'quarters');
+  assert.deepEqual(ev.gameOptions.map(g => g.id), ['401', '402', '403']);
+  assert.equal(ev.game.id, '403', 'National Championship by default');
+
+  const c = await call('POST', '/api/admin/boards', { token: adminA, body: { name: 'Title Game', event: 'cfpgame' } });
+  assert.equal(c.status, 201, JSON.stringify(c.json));
+  const id = c.json.board.id;
+  let v = await call('GET', `/api/boards/${id}/view`, { token: adminA });
+  assert.equal(v.json.board.locked, false);
+  assert.equal(v.json.event.game.roundLabel, 'National Championship');
+  assert.deepEqual(Object.keys(v.json.board.payouts.rounds), ['q1', 'q2', 'q3', 'final']);
+
+  // Unknown or already-started games are refused; the title game can be re-picked.
+  assert.equal((await call('PATCH', `/api/admin/boards/${id}`, { token: adminA, body: { gameId: '999' } })).status, 400);
+  assert.equal((await call('PATCH', `/api/admin/boards/${id}`, { token: adminA, body: { gameId: 'abc' } })).status, 400);
+  assert.equal((await call('PATCH', `/api/admin/boards/${id}`, { token: adminA, body: { gameId: '401' } })).status, 423);
+  const ok = await call('PATCH', `/api/admin/boards/${id}`, { token: adminA, body: { gameId: '403' } });
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+
+  // A board on a finished game: quarters paid from that game's line scores only.
+  const done = await call('POST', '/api/admin/boards', { token: adminA, body: { name: 'Semi Board', event: 'cfpgame', gameId: '403' } });
+  assert.equal(done.status, 201, JSON.stringify(done.json));
+  const db2 = done.json.board.id;
+  await call('PATCH', `/api/admin/boards/${db2}`, { token: adminA, body: { winDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], loseDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] } });
+  // Simulate the board pointing at game 401 (it is locked, so set it directly through the stub).
+  const real = tournament.forBoard;
+  tournament.forBoard = (ev, s) => real.call(tournament, ev, s, '401');
+  v = await call('GET', `/api/boards/${db2}/view`, { token: adminA });
+  tournament.forBoard = real;
+  assert.equal(v.json.board.locked, true);
+  const paid = v.json.results.filter(r => r.prize != null).map(r => [r.payoutKey, r.winScore, r.loseScore]);
+  // Texas (home) 7-3 after Q1, 17-10 at half, 20-17 after Q3, 27-24 final.
+  assert.deepEqual(paid, [['q1', 7, 3], ['q2', 17, 10], ['q3', 20, 17], ['final', 27, 24]]);
+  assert.equal(v.json.games.length, 1);
+
+  await call('DELETE', `/api/admin/boards/${id}`, { token: adminA });
+  await call('DELETE', `/api/admin/boards/${db2}`, { token: adminA });
 });
 
 test('tipoff lock: content edits return 423 after tipoff; viewing still works', async () => {

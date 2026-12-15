@@ -41,7 +41,7 @@ web/  (ES-module SPA, no build step, strict CSP)  ──►  server/ (Node 22 + 
 | 10 | ESPN for the upcoming tournament without code changes | Season auto-rolls after April; schedule discovered from ESPN per day (`tournamentId 22`), round from headline with fuzzy matching, projected schedule fallback | Done; verified live against the full 2026 bracket (67 games) |
 | 11 | Play-in games | First Four = round 0, included in results and payouts (toggleable) | Done + tested |
 | 12 | Configurable payouts | Per-round enable + amount; pool total computed | Done + tested |
-| 14 | Other events: Super Bowl, College Football Playoff, NFL playoffs | `services/events.js` registry; each board picks an event; per-event ESPN feed, rounds, payouts and lock time; Super Bowl pays per quarter on home/away axes; admin "Game & score feed" panel with live feed health and "Check now" | Done; server tested against live ESPN data, web UI browser-tested |
+| 14 | Other events: Super Bowl, College Football Playoff (whole playoff, or any single game including the National Championship), NFL playoffs | `services/events.js` registry; each board picks an event; per-event ESPN feed, rounds, payouts and lock time; Super Bowl pays per quarter on home/away axes; admin "Game & score feed" panel with live feed health and "Check now" | Done; server tested against live ESPN data, web UI browser-tested |
 | 13 | UI research + less "AI-made" look | `docs/research/user-research.md`; redesigned UI | See that doc |
 | 15 | Host on Cloudflare (consistent with other apps) | `worker/`: Worker + one SQLite Durable Object running the same Express app; Workers Assets for `web/`; see docs/CLOUDFLARE.md | Live at playsquarespool.com (registered 2026-12-15); 16-step smoke passes in production |
 

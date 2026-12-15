@@ -4,9 +4,9 @@ import { z } from 'zod';
 import { config, now } from '../config.js';
 import { secureShuffle } from '../security/crypto.js';
 import { requireUser, validate, limiters, notFound, bad, HttpError } from '../security/middleware.js';
-import { BoardName, Grid, Digits, Payouts, EventId } from '../services/boards.js';
+import { BoardName, Grid, Digits, Payouts, EventId, GameId } from '../services/boards.js';
 import { computeBoardResults, buildActivity } from '../services/pool.js';
-import { EVENT_IDS, DEFAULT_EVENT, getEvent } from '../services/events.js';
+import { EVENT_IDS, DEFAULT_EVENT, getEvent, gameOption } from '../services/events.js';
 import { importBoardImage, sniffImageType, ImportError } from '../services/boardImport.js';
 
 const shareUrl = token => `${config.publicOrigin}/#/s/${token}`;
@@ -14,24 +14,38 @@ const shareUrl = token => `${config.publicOrigin}/#/s/${token}`;
 export function boardRoutes({ db, boards, tournament }) {
   const r = express.Router();
 
+  // Single-game boards are labelled by their game: "2026–27 CFP · First Round · Indiana at BYU".
+  async function labelOf(b) {
+    const ev = getEvent(b.event);
+    if (!ev.singleGame) return b.seasonLabel;
+    try {
+      const t = await tournament.forBoard(b.event, b.season, b.gameId);
+      if (t.game) {
+        const o = gameOption(ev, t.game);
+        return `${b.season}–${String(b.season + 1).slice(2)} CFP · ${o.roundLabel} · ${o.teams}`;
+      }
+    } catch { /* feed down: generic label */ }
+    return b.seasonLabel;
+  }
+
   async function summary(b, role) {
     const l = await boards.isLocked(b);
     return {
-      id: b.id, name: b.name, season: b.season, event: b.event, seasonLabel: b.seasonLabel,
+      id: b.id, name: b.name, season: b.season, event: b.event, seasonLabel: await labelOf(b),
       role, locked: l.locked, tipoff: l.tipoff, updatedAt: b.updatedAt,
     };
   }
 
   async function view(board, role) {
-    const t = await tournament.get(board.event, board.season);
+    const t = await tournament.forBoard(board.event, board.season, board.gameId);
     const { locked, tipoff } = await boards.isLocked(board);
-    const event = await tournament.describe(board.event, board.season);
+    const event = await tournament.describe(board.event, board.season, board.gameId);
     const computed = computeBoardResults(board, t.games);
     const auditRows = db.prepare('SELECT action, at FROM audit_log WHERE board_id = ? ORDER BY id DESC LIMIT 100').all(board.id);
     return {
       board: {
         id: board.id, name: board.name, season: board.season, event: board.event,
-        seasonLabel: board.seasonLabel, locked, tipoff,
+        gameId: board.gameId, seasonLabel: await labelOf(board), locked, tipoff,
         grid: board.grid, winDigits: board.winDigits, loseDigits: board.loseDigits,
         payouts: board.payouts, updatedAt: board.updatedAt,
       },
@@ -114,8 +128,9 @@ export function boardRoutes({ db, boards, tournament }) {
   });
 
   admin.post('/boards', async (req, res) => {
-    const { name, event } = validate(z.object({ name: BoardName, event: EventId.default(DEFAULT_EVENT) }), req.body);
-    const b = boards.create(req.user.id, name, event);
+    const { name, event, gameId } = validate(z.object({ name: BoardName, event: EventId.default(DEFAULT_EVENT), gameId: GameId.optional() }), req.body);
+    let b = boards.create(req.user.id, name, event);
+    if (gameId) b = await boards.update(b, req.user.id, { gameId });
     res.status(201).json({ board: await summary(b, 'admin') });
   });
 
@@ -123,7 +138,7 @@ export function boardRoutes({ db, boards, tournament }) {
     const b = boards.requireAdmin(req.params.id, req.user.id);
     const l = await boards.isLocked(b);
     res.json({
-      board: { ...b, locked: l.locked, tipoff: l.tipoff },
+      board: { ...b, seasonLabel: await labelOf(b), locked: l.locked, tipoff: l.tipoff },
       admins: boards.admins(b.id),
       shareLinks: boards.listShareLinks(b.id),
       audit: boards.auditFor(b.id),
@@ -136,7 +151,7 @@ export function boardRoutes({ db, boards, tournament }) {
     const patch = validate(z.object({
       name: BoardName.optional(), grid: Grid.optional(),
       winDigits: Digits.optional(), loseDigits: Digits.optional(), payouts: Payouts.optional(),
-      event: EventId.optional(),
+      event: EventId.optional(), gameId: GameId.nullable().optional(),
     }).strict().refine(p => Object.keys(p).length > 0, 'Nothing to update'), req.body);
     const updated = await boards.update(b, req.user.id, patch);
     res.json({ board: updated });

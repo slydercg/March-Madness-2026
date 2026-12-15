@@ -91,6 +91,10 @@ export const MIGRATIONS = [
   `
   ALTER TABLE boards ADD COLUMN event TEXT NOT NULL DEFAULT 'ncaam';
   `,
+  // v3: single-game events (one CFP game) store which game; NULL = the event's final game.
+  `
+  ALTER TABLE boards ADD COLUMN game_id TEXT;
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,

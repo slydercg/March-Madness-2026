@@ -108,3 +108,18 @@ test('NCAA: a 12-game Opening Round (ESPN 2027 placeholders) changes the count, 
   assert.equal(unitsFor('ncaam', opening.slice(0, 4))[0].label, 'First Four');
   assert.equal(eventDef('ncaam', 2027, {}, opening).rounds[0], 'Opening Round');
 });
+
+test('single CFP game: default pick is the National Championship; options list every playoff game', async () => {
+  const { EVENTS, pickGame, gameOption, projectedCfpFinal } = await import('../src/services/events.js');
+  const { readFileSync } = await import('node:fs');
+  const data = JSON.parse(readFileSync(new URL('./fixtures/espn-cfp-2026.json', import.meta.url)));
+  const ev = EVENTS.cfpgame;
+  const games = ev.parse(data, 2026);
+  assert.equal(games.length, 11);
+  const def = pickGame(games);
+  assert.equal(def.round, 4);
+  assert.equal(gameOption(ev, def).roundLabel, 'National Championship');
+  assert.equal(pickGame(games, games[0].id).id, games[0].id);
+  assert.equal(pickGame(games, 'gone').round, 4, 'a game ESPN dropped falls back to the final');
+  assert.equal(projectedCfpFinal(2026), '2027-01-12T00:30:00.000Z');
+});

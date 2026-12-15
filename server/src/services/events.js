@@ -56,6 +56,36 @@ export function cfpRound(headline) {
   return null;
 }
 
+/** Second Monday of January after the season at 00:30Z next day (7:30 PM ET kickoff). */
+export function projectedCfpFinal(season) {
+  const jan1 = new Date(Date.UTC(season + 1, 0, 1));
+  const firstMonday = 1 + ((8 - jan1.getUTCDay()) % 7);
+  return new Date(Date.UTC(season + 1, 0, firstMonday + 7 + 1, 0, 30)).toISOString();
+}
+
+/**
+ * The game a single-game board covers: the chosen one if ESPN still lists it, otherwise
+ * the event's last round (the National Championship), otherwise the latest game.
+ */
+export function pickGame(games, gameId) {
+  if (gameId) {
+    const g = games.find(x => x.id === gameId);
+    if (g) return g;
+  }
+  const maxRound = Math.max(...games.map(g => g.round ?? -1));
+  return games.filter(g => g.round === maxRound).at(-1) || games.at(-1) || null;
+}
+
+/** Short description of a game for pickers: "Semifinal · Ohio State vs Texas · Jan 9". */
+export function gameOption(event, g) {
+  const teams = g.home.name === 'TBD' && g.away.name === 'TBD' ? 'Teams TBD' : `${g.away.short} at ${g.home.short}`;
+  const side = (t) => ({ name: t.name, short: t.short, abbr: t.abbr });
+  return {
+    id: g.id, round: g.round, roundLabel: event.rounds[g.round] || '', teams, date: g.date, timeValid: g.timeValid,
+    status: g.status, home: side(g.home), away: side(g.away),
+  };
+}
+
 // ── NFL playoffs / Super Bowl ───────────────────────────────────────────────
 const NFL_ROUNDS = { 1: 'Wild Card', 2: 'Divisional', 3: 'Conference Championships', 4: 'Super Bowl' };
 const NFL_UNITS = [
@@ -97,6 +127,22 @@ export const EVENTS = {
     currentSeason: (d) => footballSeason(d, 1, 10), // until Feb 10: last fall's playoff
     seasonLabel: (s) => `${s}–${String(s + 1).slice(2)} College Football Playoff`,
     projectedTipoff: (s) => `${s}-12-19T17:00:00.000Z`,
+    endpoint: 'college-football scoreboard (postseason)',
+    requests: (s) => [{ url: `${ESPN}/football/college-football/scoreboard?seasontype=3&dates=${s}&groups=80&limit=300` }],
+    parse: (data, s) => parseFootball(data, s, ev => cfpRound(headlineOf(ev))),
+  },
+  // One CFP game (any round, National Championship by default), paid by quarter.
+  // Shares the CFP scoreboard request, so it adds no ESPN traffic.
+  cfpgame: {
+    id: 'cfpgame', name: 'CFP · single game', short: 'CFP game', sport: 'football',
+    axis: 'home-away', scoring: 'quarters', startWord: 'kickoff', singleGame: true,
+    rounds: CFP_ROUNDS, payoutUnits: SB_UNITS.map(({ period, ...u }) => u),
+    defaultPayouts: payoutDefaults(SB_UNITS, [200, 200, 200, 400]), // $1,000
+    placeholderUtc: '00:30:00.000Z', // 7:30 PM ET the evening before (UTC date rolls over)
+    currentSeason: (d) => footballSeason(d, 1, 10),
+    seasonLabel: (s) => `${s}–${String(s + 1).slice(2)} CFP · single game`,
+    // Before ESPN lists the title game: the second Monday of January, 7:30 PM ET.
+    projectedTipoff: (s) => projectedCfpFinal(s),
     endpoint: 'college-football scoreboard (postseason)',
     requests: (s) => [{ url: `${ESPN}/football/college-football/scoreboard?seasontype=3&dates=${s}&groups=80&limit=300` }],
     parse: (data, s) => parseFootball(data, s, ev => cfpRound(headlineOf(ev))),
@@ -162,7 +208,7 @@ export function eventDef(id, season, extra = {}, games) {
   const rounds = id === 'ncaam' && units[0].label !== e.payoutUnits[0].label ? { ...e.rounds, 0: units[0].label } : e.rounds;
   return {
     id: e.id, name: e.name, short: e.short, sport: e.sport,
-    axis: e.axis, scoring: e.scoring, startWord: e.startWord,
+    axis: e.axis, scoring: e.scoring, startWord: e.startWord, singleGame: e.singleGame === true,
     axisLabels: e.axis === 'home-away' ? { col: 'Home', row: 'Away' } : { col: 'Winner', row: 'Loser' },
     rounds, payoutUnits: units, defaultPayouts: e.defaultPayouts,
     season, seasonLabel: e.seasonLabel(season),

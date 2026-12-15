@@ -21,7 +21,15 @@ let imported = null; // { cells:Set, confidence, notes }
 let dirty = false;
 let feed = { event: null, data: null, error: null, busy: false }; // GET /admin/feeds/:event
 
-const ev = () => boardEvent({ board: data.board });
+// The catalog's event, narrowed to this board's game for single-game events (axes, lock).
+const ev = () => {
+  const e = boardEvent({ board: data.board });
+  if (!e.singleGame) return e;
+  const g = chosenGame(e);
+  const named = g && g.home && g.away && g.home.name !== 'TBD' && g.away.name !== 'TBD';
+  return { ...e, game: g, matchup: named ? { home: g.home, away: g.away } : null };
+};
+const chosenGame = (e) => (e.gameOptions || []).find((g) => g.id === data.board.gameId) || e.game || null;
 const units = () => ev().payoutUnits || [];
 const sw = () => ev().startWord || 'start';
 
@@ -113,11 +121,47 @@ function feedCard() {
       <h2 class="card-title">Game &amp; score feed</h2>
       ${hasEvents ? html`
         <label class="field"><span>Event</span>${eventSelect({ id: 'board-event', selected: e.id, disabled: locked(), action: 'event' })}</label>
+        ${e.singleGame ? gameField(e) : ''}
         ${locked() ? html`<p class="hint">The event can’t change after the board locks.</p>`
           : html`<p class="hint">Changing the event resets payouts to its defaults. Names and numbers stay.</p>`}`
         : html`<p class="list-title">${eventLine(e.id, b.seasonLabel || e.seasonLabel) || e.name}</p>`}
       <div id="feed-panel" class="feed-panel" aria-live="polite">${feedPanel()}</div>
     </div>`;
+}
+
+// Single-game events: which game this board follows. Games that have kicked off can't be picked.
+function gameField(e) {
+  const opts = e.gameOptions || [];
+  const cur = chosenGame(e);
+  if (!opts.length) {
+    return html`<p class="hint">ESPN hasn’t listed the playoff games yet. This board follows the National Championship until you pick another game.</p>`;
+  }
+  const label = (g) => `${g.roundLabel || 'Game'} · ${g.teams} · ${fmtWhen(g.date, { dateOnly: g.timeValid === false })}`;
+  return html`<label class="field"><span>Game</span>
+    <select class="select" id="board-game" data-action-change="game" ${locked() ? 'disabled' : ''}>
+      ${opts.map((g) => html`<option value="${g.id}" ${cur && g.id === cur.id ? 'selected' : ''} ${g.status !== 'pre' && !(cur && g.id === cur.id) ? 'disabled' : ''}>${label(g)}${g.status !== 'pre' ? ' (started)' : ''}</option>`)}
+    </select></label>`;
+}
+
+async function changeGame(sel) {
+  const e = ev();
+  const prev = chosenGame(e);
+  const next = (e.gameOptions || []).find((g) => g.id === sel.value);
+  if (!next || (prev && next.id === prev.id)) return;
+  if (dirty && !(await confirmDialog('Switch games? Unsaved changes in the editor are discarded.', { ok: 'Switch game' }))) {
+    sel.value = prev ? prev.id : ''; return;
+  }
+  sel.disabled = true;
+  try {
+    await api(`/admin/boards/${data.board.id}`, { method: 'PATCH', body: { gameId: next.id } });
+  } catch (err) {
+    sel.value = prev ? prev.id : ''; sel.disabled = locked();
+    toast(err.code === 'locked' ? 'That game has already kicked off. Pick one that hasn’t started.' : errorText(err), 'error');
+    return;
+  }
+  await load(data.board.id);
+  repaint();
+  toast(`Board now follows ${next.roundLabel}: ${next.teams}.`);
 }
 
 function feedPanel() {
@@ -136,14 +180,15 @@ function feedPanel() {
   const [label, cls] = FEED_STATUS[d.status] || FEED_STATUS.error;
   const teams = (g) => `${(g.away && (g.away.short || g.away.name)) || 'TBD'} at ${(g.home && (g.home.short || g.home.name)) || 'TBD'}`;
   const score = (g) => `${(g.away && (g.away.short || g.away.name)) || ''} ${g.away?.score ?? ''}, ${(g.home && (g.home.short || g.home.name)) || ''} ${g.home?.score ?? ''}`;
-  const lockAt = d.tipoff || data.board.tipoff;
+  // A single-game board locks at its own game's kickoff, not the event's first game.
+  const lockAt = ev().singleGame ? data.board.tipoff : d.tipoff || data.board.tipoff;
   return html`
     <div class="feed-status"><span class="pill ${cls}">${label}</span>${d.message ? html`<span class="feed-msg">${d.message}</span>` : ''}</div>
     <dl class="facts">
       <div><dt>Games found</dt><dd class="num">${d.gamesFound ?? 0}</dd></div>
       ${d.nextGame ? html`<div><dt>Next game</dt><dd>${teams(d.nextGame)} · ${fmtWhen(d.nextGame.date, { dateOnly: d.nextGame.timeValid === false })}</dd></div>`
         : d.lastFinal ? html`<div><dt>Last final</dt><dd>${score(d.lastFinal)}</dd></div>` : ''}
-      ${lockAt ? html`<div><dt>Start</dt><dd>${(d.locked ?? locked()) ? `Locked at ${sw()}` : `Locks at ${sw()}`} ${fmtWhen(lockAt)}</dd></div>` : ''}
+      ${lockAt ? html`<div><dt>Start</dt><dd>${(ev().singleGame ? locked() : d.locked ?? locked()) ? `Locked at ${sw()}` : `Locks at ${sw()}`} ${fmtWhen(lockAt)}</dd></div>` : ''}
     </dl>
     <div class="feed-foot"><span class="muted">Last checked ${relTime(d.checkedAt || d.updatedAt || new Date().toISOString())}</span>${checkBtn}</div>`;
 }
@@ -404,6 +449,8 @@ export async function onChange(t, ctx) {
     markDirty(); repaint();
   } else if (t.dataset.actionChange === 'event') {
     await changeEvent(t);
+  } else if (t.dataset.actionChange === 'game') {
+    await changeGame(t);
   } else if (t.dataset.actionChange === 'import' && t.files && t.files[0]) {
     await importPhoto(t.files[0]);
     t.value = '';

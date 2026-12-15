@@ -21,6 +21,7 @@ export const Digits = z.array(z.number().int().min(0).max(9)).length(10)
   .refine(a => new Set(a).size === 10, 'Each digit 0–9 must appear exactly once').nullable();
 const RoundCfg = z.object({ enabled: z.boolean(), amount: z.number().int().min(0).max(100000) });
 export const EventId = z.enum(EVENT_IDS);
+export const GameId = z.string().regex(/^[0-9]{1,20}$/, 'Pick a game from the list.');
 /** Payouts for one event: exactly that event's payout-unit keys. */
 export function payoutsFor(eventId) {
   return z.object({
@@ -37,6 +38,7 @@ function hydrate(row) {
     name: row.name,
     season: row.season,
     event: row.event || DEFAULT_EVENT,
+    gameId: row.game_id || null,
     seasonLabel: getEvent(row.event || DEFAULT_EVENT).seasonLabel(row.season),
     grid: JSON.parse(row.grid),
     winDigits: row.win_digits ? JSON.parse(row.win_digits) : null,
@@ -73,7 +75,7 @@ export function createBoardStore(db, tournament) {
   }
 
   async function isLocked(board) {
-    const t = await tournament.tipoff(board.event, board.season);
+    const t = await tournament.tipoff(board.event, board.season, board.gameId);
     return { locked: now().getTime() >= Date.parse(t), tipoff: t };
   }
 
@@ -110,16 +112,17 @@ export function createBoardStore(db, tournament) {
         .map(r => ({ ...hydrate(r), role: r.role }));
     },
 
-    create(userId, name, eventId = DEFAULT_EVENT) {
+    create(userId, name, eventId = DEFAULT_EVENT, gameId = null) {
       const event = getEvent(eventId);
       const season = event.currentSeason(now());
       return tx(db, () => {
         assertNameFree([userId], name);
         const id = uuid();
         const t = now().toISOString();
-        db.prepare(`INSERT INTO boards (id, name, season, event, grid, win_digits, lose_digits, payouts, created_by, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?)`)
-          .run(id, name, season, event.id, JSON.stringify(emptyGrid()), JSON.stringify(event.defaultPayouts), userId, t, t);
+        db.prepare(`INSERT INTO boards (id, name, season, event, game_id, grid, win_digits, lose_digits, payouts, created_by, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?)`)
+          .run(id, name, season, event.id, event.singleGame ? gameId : null, JSON.stringify(emptyGrid()),
+            JSON.stringify(event.defaultPayouts), userId, t, t);
         db.prepare('INSERT INTO board_admins (board_id, user_id, added_at) VALUES (?, ?, ?)').run(id, userId, t);
         audit(id, userId, 'board.create', { name, event: event.id });
         return this.get(id);
@@ -138,11 +141,27 @@ export function createBoardStore(db, tournament) {
           throw locked(`${ev.name} has already started (${new Date(t).toUTCString()}). Pick an event that hasn't begun.`);
         }
         if (patch.payouts === undefined) patch.payouts = ev.defaultPayouts;
+        if (patch.gameId === undefined) patch.gameId = null;
         action = 'board.event_changed';
       } else {
         delete patch.event;
       }
       const eventId = patch.event ?? board.event;
+      if (patch.gameId !== undefined) {
+        // Only single-game events pick a game; it must be one ESPN lists and not yet started.
+        const ev = getEvent(eventId);
+        if (!ev.singleGame) {
+          patch.gameId = null;
+        } else if (patch.gameId !== null) {
+          const season = patch.season ?? board.season;
+          const t = await tournament.forBoard(eventId, season, patch.gameId);
+          if (!t.game || t.game.id !== patch.gameId) {
+            throw bad('That game is not in the schedule.', { gameId: 'Pick a game from the list.' });
+          }
+          if (t.locked) throw locked('That game has already kicked off. Pick one that hasn\'t started.');
+        }
+        if (patch.gameId !== board.gameId && action === 'board.update') action = 'board.game_changed';
+      }
       if (patch.payouts !== undefined) {
         const r = payoutsFor(eventId).safeParse(patch.payouts);
         if (!r.success) {
@@ -155,8 +174,8 @@ export function createBoardStore(db, tournament) {
         if (patch.name !== undefined && patch.name !== board.name) {
           assertNameFree(this.admins(board.id).map(a => a.id), patch.name, board.id);
         }
-        db.prepare(`UPDATE boards SET name = ?, event = ?, season = ?, grid = ?, win_digits = ?, lose_digits = ?, payouts = ?, updated_at = ? WHERE id = ?`)
-          .run(next.name, next.event, next.season, JSON.stringify(next.grid),
+        db.prepare(`UPDATE boards SET name = ?, event = ?, season = ?, game_id = ?, grid = ?, win_digits = ?, lose_digits = ?, payouts = ?, updated_at = ? WHERE id = ?`)
+          .run(next.name, next.event, next.season, next.gameId ?? null, JSON.stringify(next.grid),
             next.winDigits ? JSON.stringify(next.winDigits) : null,
             next.loseDigits ? JSON.stringify(next.loseDigits) : null,
             JSON.stringify(next.payouts), now().toISOString(), board.id);
