@@ -1,0 +1,57 @@
+// Thin fetch wrapper for /api. Same-origin cookie on web, bearer token on native.
+
+let bearer = null;
+
+export function isNative() {
+  return !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+}
+
+// API origin: empty = same-origin (web). The iOS build sets
+// <meta name="api-base" content="https://your-domain"> so calls leave capacitor://.
+function apiBase() {
+  const meta = document.querySelector('meta[name="api-base"]');
+  const v = (meta && meta.content.trim()) || window.__API_BASE__ || '';
+  return v.replace(/\/+$/, '');
+}
+
+// Lazily register an npm Capacitor plugin by name (no bundler in web/).
+const pluginCache = {};
+export function nativePlugin(name) {
+  if (!isNative() || typeof window.Capacitor.registerPlugin !== 'function') return null;
+  return (pluginCache[name] ||= window.Capacitor.registerPlugin(name));
+}
+export function setBearer(t) { bearer = t || null; }
+export function getBearer() { return bearer; }
+
+export class ApiError extends Error {
+  constructor(status, body) {
+    super((body && body.message) || `Request failed (${status})`);
+    this.status = status;
+    this.code = (body && body.error) || 'server';
+    this.fields = (body && body.fields) || null;
+  }
+}
+
+export async function api(path, { method = 'GET', body, shareToken, form } = {}) {
+  const headers = { 'X-Requested-With': 'fetch', Accept: 'application/json' };
+  if (bearer) headers.Authorization = `Bearer ${bearer}`;
+  if (shareToken) headers['X-Share-Token'] = shareToken;
+  let payload;
+  if (form) payload = form; // multipart — browser sets the boundary
+  else if (body !== undefined) { headers['Content-Type'] = 'application/json'; payload = JSON.stringify(body); }
+
+  let res;
+  try {
+    // Native: bearer token only, never cookies. Web: same-origin session cookie.
+    res = await fetch(apiBase() + '/api' + path, { method, headers, body: payload, credentials: isNative() ? 'omit' : 'same-origin' });
+  } catch {
+    throw new ApiError(0, { error: 'network', message: 'Can’t reach the server. Check your connection and try again.' });
+  }
+  let data = null;
+  const ct = res.headers.get('content-type') || '';
+  if (ct.includes('application/json')) { try { data = await res.json(); } catch { data = null; } }
+  if (!res.ok) throw new ApiError(res.status, data);
+  return data;
+}
+
+export const client = () => (isNative() ? 'native' : 'web');
