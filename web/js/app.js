@@ -50,7 +50,7 @@ function renderChrome() {
     <div class="topbar-inner">
       <div class="topbar-left">
         ${back ? html`<a class="icon-btn" href="#${back}" aria-label="Back">${backIcon()}</a>`
-               : html`<a class="brand" href="#${signedIn ? '/boards' : '/'}"><img src="assets/icon.svg" alt="" width="28" height="28"><span class="brand-name">Squares</span></a>`}
+               : html`<a class="brand" href="#${signedIn ? '/boards' : '/'}"><img src="assets/icon.svg" alt="" width="28" height="28"><span class="brand-name">Squares Pool</span></a>`}
       </div>
       <div class="topbar-title" aria-live="polite">${back ? title : ''}</div>
       <nav class="topbar-right" aria-label="Account">

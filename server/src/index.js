@@ -6,7 +6,7 @@ const db = openDb();
 const app = createApp({ db });
 
 const server = app.listen(config.port, () => {
-  console.log(`Squares pool server on :${config.port} (${config.isProd ? 'production' : 'development'})`);
+  console.log(`Squares Pool server on :${config.port} (${config.isProd ? 'production' : 'development'})`);
 });
 
 // Housekeeping: purge expired sessions and stale WebAuthn flows hourly.

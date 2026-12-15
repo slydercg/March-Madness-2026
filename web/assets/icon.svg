@@ -13,7 +13,7 @@
   <path d="M256 80 Q200 240 256 400" fill="none" stroke="#1a0a00" stroke-width="5" stroke-linecap="round"/>
   <path d="M256 80 Q312 240 256 400" fill="none" stroke="#1a0a00" stroke-width="5" stroke-linecap="round"/>
 
-  <!-- March Madness text banner -->
+  <!-- App name banner -->
   <rect x="60" y="410" width="392" height="60" rx="12" fill="#1a5c38"/>
-  <text x="256" y="450" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="36" fill="#f0c832" letter-spacing="2">MARCH MADNESS</text>
+  <text x="256" y="450" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="36" fill="#f0c832" letter-spacing="2">SQUARES POOL</text>
 </svg>

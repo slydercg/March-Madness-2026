@@ -4,7 +4,8 @@
 
 1. **"March Madness" is an NCAA registered trademark.** Apple rejects apps that use
    third-party marks in the name, icon or screenshots without permission (Guideline 5.2.1).
-   Use a neutral name ("Squares Pool", "Hornets Squares"), don't use NCAA logos, and describe
+   **Decided: the app is named "Squares Pool"** (name, icon, page title, passkey prompt).
+   Keep NCAA logos and "March Madness" out of screenshots and the listing too, and describe
    it as tracking "the college basketball tournament". The repo name can stay.
 2. **Real-money gaming (Guideline 5.3).** A squares pool with cash payouts can be read as
    gambling. Keep the app a *tracker*: no in-app payments, deposits or prize handling; copy
