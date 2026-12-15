@@ -12,3 +12,4 @@ ios/App/App/public/
 worker/.wrangler/
 worker/dist/
 .dev.vars
+worker/src/web-files.js

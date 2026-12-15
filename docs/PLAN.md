@@ -43,7 +43,7 @@ web/  (ES-module SPA, no build step, strict CSP)  ──►  server/ (Node 22 + 
 | 12 | Configurable payouts | Per-round enable + amount; pool total computed | Done + tested |
 | 14 | Other events: Super Bowl, College Football Playoff, NFL playoffs | `services/events.js` registry; each board picks an event; per-event ESPN feed, rounds, payouts and lock time; Super Bowl pays per quarter on home/away axes; admin "Game & score feed" panel with live feed health and "Check now" | Done; server tested against live ESPN data, web UI browser-tested |
 | 13 | UI research + less "AI-made" look | `docs/research/user-research.md`; redesigned UI | See that doc |
-| 15 | Host on Cloudflare (consistent with other apps) | `worker/`: Worker + one SQLite Durable Object running the same Express app; Workers Assets for `web/`; see docs/CLOUDFLARE.md | Built; verified under `wrangler dev` (16-step smoke + browser). Needs your Cloudflare account to deploy |
+| 15 | Host on Cloudflare (consistent with other apps) | `worker/`: Worker + one SQLite Durable Object running the same Express app; Workers Assets for `web/`; see docs/CLOUDFLARE.md | Live at playsquarespool.com (registered 2026-12-15); 16-step smoke passes in production |
 
 ## ESPN format change found for 2027
 ESPN's 2027 placeholders list **12 "Opening Round" games** (a 76-team field) instead of the
@@ -52,7 +52,7 @@ total and round names follow whatever the NCAA does. No code change is needed if
 
 ## Launch checklist (owner: you)
 1. Name: Squares Pool (decided; see APP_STORE.md).
-2. Register playsquarespool.com in Cloudflare and deploy `worker/` (docs/CLOUDFLARE.md go-live checklist).
+2. ~~Register playsquarespool.com and deploy~~: done. Remaining: auto-renew, www redirect, secrets (docs/CLOUDFLARE.md).
 3. Skip the 2026 legacy boards: they are past-season, and `npm run seed:legacy` only targets the
    Node/SQLite build.
 4. On a Mac: `npm ci && npx cap add ios`, add `ios-plugin/PasskeyPlugin.swift`, Associated

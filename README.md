@@ -4,8 +4,7 @@ Squares pool tracker for big sporting events: web app + iOS app (Capacitor).
 Each board is tied to one event, and scores load automatically from ESPN:
 the NCAA men's basketball tournament, the College Football Playoff, the NFL playoffs, or the
 Super Bowl (paid by quarter). Admins run boards; participants follow along read-only from a
-link sent by text. Hosted on Cloudflare (Worker + SQLite Durable Object) at playsquarespool.com
-once the domain is registered.
+link sent by text. Live at https://playsquarespool.com on Cloudflare (Worker + SQLite Durable Object).
 
 - **Plan & requirement status:** [docs/PLAN.md](docs/PLAN.md)
 - **API contract:** [docs/API.md](docs/API.md)

@@ -4,14 +4,10 @@
   "main": "src/index.js",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
-  "workers_dev": true,
-  // Uncomment once playsquarespool.com is on this Cloudflare account.
-  // "routes": [{ "pattern": "playsquarespool.com", "custom_domain": true }],
-  "assets": {
-    "directory": "../web",
-    "binding": "ASSETS",
-    "run_worker_first": true
-  },
+  "workers_dev": false,
+  "preview_urls": false,
+  "account_id": "b0c7e415d56aaeeac6c7fb50ec2fdd75",
+  "routes": [{ "pattern": "playsquarespool.com", "custom_domain": true }],
   "durable_objects": {
     "bindings": [{ "name": "POOL_DB", "class_name": "PoolDB" }]
   },

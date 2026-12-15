@@ -1,5 +1,5 @@
-// Cloudflare entry point. The Worker serves the static client from Workers Assets and
-// sends API traffic to one SQLite-backed Durable Object, which runs the same Express
+// Cloudflare entry point. The Worker serves the static client (web/, embedded at build
+// time by scripts/embed-web.mjs) and sends API traffic to one SQLite-backed Durable Object, which runs the same Express
 // app as the Node server against Durable Object storage.
 import { DurableObject } from 'cloudflare:workers';
 import { handleAsNodeRequest } from 'cloudflare:node';
@@ -8,6 +8,7 @@ import { createApp } from '../../server/src/app.js';
 import { createFeedService } from '../../server/src/services/feeds.js';
 import { staticHeaders } from '../../server/src/security/headers.js';
 import { DoDatabase, migrate } from './do-sqlite.js';
+import WEB_FILES from './web-files.js';
 
 const APP_PORT = 8787;
 const HOUSEKEEPING_MS = 3600e3;
@@ -54,11 +55,26 @@ export default {
       // One database for the whole app. Boards are isolated by id inside it, exactly as on Node.
       return env.POOL_DB.get(env.POOL_DB.idFromName('main')).fetch(request);
     }
-    const asset = await env.ASSETS.fetch(request);
-    const res = new Response(asset.body, asset);
-    for (const [k, v] of Object.entries(staticHeaders())) res.headers.set(k, v);
-    const path = url.pathname;
-    res.headers.set('Cache-Control', path === '/' || path.endsWith('.html') ? 'no-cache' : 'public, max-age=300');
-    return res;
+    return serveStatic(request, url.pathname);
   },
 };
+
+const decoded = new Map();
+
+// Serves the embedded client with the same security headers the Node server sends.
+function serveStatic(request, path) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
+  const key = path === '/' ? '/index.html' : path;
+  const file = WEB_FILES[key];
+  const headers = new Headers(staticHeaders());
+  if (!file) {
+    headers.set('Content-Type', 'text/plain; charset=utf-8');
+    return new Response('Not found', { status: 404, headers });
+  }
+  headers.set('Content-Type', file.type);
+  headers.set('ETag', file.etag);
+  headers.set('Cache-Control', key.endsWith('.html') ? 'no-cache' : 'public, max-age=300');
+  if (request.headers.get('If-None-Match') === file.etag) return new Response(null, { status: 304, headers });
+  if (!decoded.has(key)) decoded.set(key, Uint8Array.from(atob(file.b64), c => c.charCodeAt(0)));
+  return new Response(request.method === 'HEAD' ? null : decoded.get(key), { headers });
+}

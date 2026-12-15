@@ -4,8 +4,8 @@ Goal: run Squares Pool on Cloudflare like our other apps. Domain, DNS, TLS, web 
 and database all live in one Cloudflare account.
 
 ## Domain: playsquarespool.com
-- **Registrar:** register it with **Cloudflare Registrar**. It charges the registry's price with no markup, and DNS, TLS and the domain end up in one place.
-- **Buying it:** new registrations happen in the dashboard (Domain Registration → Register Domains). Our tooling here can't buy through Cloudflare, and I haven't bought it anywhere.
+- **Registered** on 2026-12-15 through the Cloudflare Registrar API, at $11.17/year with no markup (renews at the same price). Auto-renew is **off** by default: turn it on in the dashboard (Domain Registration → Manage Domains) so the domain can't lapse.
+- **Live:** https://playsquarespool.com serves the app (Worker `squares-pool`, attached as a custom domain).
 - **Hostnames:**
 
 | Hostname | Serves |
@@ -22,8 +22,9 @@ and database all live in one Cloudflare account.
 playsquarespool.com ──► Worker  worker/src/index.js
                           ├─ /api/*, /healthz, /.well-known/* ──► Durable Object "PoolDB"
                           │     runs the same Express app as server/, on Durable Object SQLite
-                          └─ everything else ──► Workers static assets (web/), plus the CSP
-                                and security headers from server/src/security/headers.js
+                          └─ everything else ──► the client files (web/), embedded in the Worker at
+                                build time, with the CSP and security headers from
+                                server/src/security/headers.js
 ```
 
 Why a Durable Object rather than D1:
@@ -39,7 +40,7 @@ The routes and services were not rewritten. The Worker runs the existing Express
 | Database | `node:sqlite` file (`server/src/db.js`) | `worker/src/do-sqlite.js`: the same `prepare().get/all/run` and `exec` API over `ctx.storage.sql` |
 | Schema | `server/src/schema.js` migrations, version in `PRAGMA user_version` | Same migrations; version in a `_schema` table, because DO SQL has no `user_version` |
 | Transactions | `BEGIN IMMEDIATE` … `COMMIT` | `ctx.storage.transactionSync` (DO SQL rejects `BEGIN`); `tx()` picks one |
-| Static client + headers | `express.static` + helmet | Workers Assets; the Worker adds the same CSP from `security/headers.js` |
+| Static client + headers | `express.static` + helmet | `worker/scripts/embed-web.mjs` bundles web/ (~280 KB) into the Worker, which serves it with ETags and the same CSP from `security/headers.js`. Not Workers Assets: their upload step uses a short-lived key that a proxy injecting the API token overwrites, so embedding keeps deploys working from any environment |
 | Client IP for rate limits | `trust proxy` | `CF-Connecting-IP`, which the edge sets and clients cannot override |
 | Rate limiting | `express-rate-limit`, in memory | Same, in the one Durable Object (so effectively global). Created lazily, since Workers forbid timers at import time |
 | Hourly cleanup | `setInterval` | Durable Object alarm |
@@ -84,14 +85,15 @@ cd worker && npm run smoke
 - **Workers Paid:** $5/month. It includes requests, Durable Objects and storage far beyond this app's needs.
 - **Domain:** about $10–11/year at cost.
 
-## Go-live checklist
-1. **Register the domain** in Cloudflare: you, in the dashboard (Domain Registration → Register Domains).
-2. **First deploy:** run `npx wrangler login` then `npm run deploy` in `worker/`. Or add the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets and run the **Deploy to Cloudflare** workflow, which is manual-only. This gives a `squares-pool.<account>.workers.dev` URL.
-3. **Smoke-test the preview:** run `BASE=https://squares-pool.<account>.workers.dev npm run smoke`. CSRF checks the Origin against `ALLOWED_ORIGINS`, so add the workers.dev origin there for that run, or test after step 4.
-4. **Attach the domain:** uncomment the `routes` entry in `wrangler.jsonc` and deploy again. Cloudflare creates the DNS record and certificate. Add a redirect rule from `www` to the apex.
-5. **iOS:** set the app's `api-base` to `https://playsquarespool.com`, and set `APPLE_APP_ID`.
-6. **Before real traffic:**
-   - turn on Bot Fight Mode
-   - add a WAF rate-limit rule on `/api/auth/*`, a second layer on top of the in-app limits
+## Go-live status
+1. ~~Register the domain~~: done 2026-12-15.
+2. ~~Deploy~~: done. `npm run deploy` in `worker/` (embeds web/, then `wrangler deploy`). The **Deploy to Cloudflare** GitHub workflow can do the same once the repository has `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets.
+3. ~~Smoke-test production~~: `BASE=https://playsquarespool.com npm run smoke` passed all 16 steps.
+4. **Still to do:**
+   - turn on auto-renew for the domain
+   - add `www` → apex redirect (a DNS record plus a redirect rule)
+   - `wrangler secret put ANTHROPIC_API_KEY` (photo import) and `APPLE_APP_ID` (iOS passkeys)
+   - point the iOS build's `api-base` at `https://playsquarespool.com`
+   - turn on Bot Fight Mode and add a WAF rate-limit rule on `/api/auth/*`
 
-There is no data to migrate: nothing has run in production yet. The Node server stays as the local and test runtime.
+There was no data to migrate. The Node server stays as the local and test runtime.
