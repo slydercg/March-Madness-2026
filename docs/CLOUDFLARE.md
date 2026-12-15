@@ -89,7 +89,10 @@ cd worker && npm run smoke
 3. ~~Smoke-test production~~: `BASE=https://playsquarespool.com npm run smoke` passed all 16 steps.
 4. ~~Secrets~~: done. `ANTHROPIC_API_KEY` is set as a Worker secret (photo import reports enabled) and `APPLE_APP_ID` serves the association file.
 5. ~~Auto-renew and `www`~~: done. Auto-renew is on. `www.playsquarespool.com` is a second custom domain on the Worker, which sends a 301 to the apex and keeps the path and query.
-6. **Still to do:**
+6. ~~Bot protection and sign-in rate limit~~: done in the dashboard on 2026-12-15.
+   - **Rate limit:** one rule for paths that start with `/api/auth/`, 10 requests per 10 seconds per IP, blocks for 10 seconds. Tested: past the limit, Cloudflare answers `429` with `error code: 1015` and `Retry-After`. Other paths stay `200`, and the block lifts after about 10 seconds. The app's own per-IP limits (auth 20/15 min) still sit behind it.
+   - **Bot Fight Mode:** on. It adds an inline JS-detection script (`/cdn-cgi/challenge-platform/...`) to HTML pages, and Cloudflare Web Analytics adds its `beacon.min.js`. The strict CSP (`script-src 'self'`) blocks both, so the browser logs two CSP errors. The app works normally, but Cloudflare's JS detections can't run.
+7. **Still to do:**
    - point the iOS build's `api-base` at `https://playsquarespool.com`
    - turn on Bot Fight Mode and add a WAF rate-limit rule on `/api/auth/*`
 
