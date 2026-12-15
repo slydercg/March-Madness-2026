@@ -31,10 +31,10 @@ await step('static client served with CSP', async () => {
   assert.match(await r.text(), /Squares Pool/);
 });
 await step('healthz', async () => assert.deepEqual((await call('GET', '/healthz')).json, { ok: true }));
-await step('events list (4 events)', async () => {
+await step('events list (5 events)', async () => {
   const r = await call('GET', '/api/events');
   assert.equal(r.status, 200);
-  assert.deepEqual(r.json.events.map(e => e.id).sort(), ['cfp', 'ncaam', 'nfl', 'superbowl']);
+  assert.deepEqual(r.json.events.map(e => e.id).sort(), ['cfp', 'cfpgame', 'ncaam', 'nfl', 'superbowl']);
 });
 await step('signup admin with CFP first board (scrypt + transaction)', async () => {
   const r = await call('POST', '/api/auth/signup', { body: { email, password: 'correct horse battery', displayName: 'Smoke', client: 'native', firstBoard: { name: `Smoke ${tag}`, event: 'cfp' } } });
