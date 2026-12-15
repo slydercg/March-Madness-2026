@@ -52,7 +52,7 @@ total and round names follow whatever the NCAA does. No code change is needed if
 
 ## Launch checklist (owner: you)
 1. Name: Squares Pool (decided; see APP_STORE.md).
-2. ~~Register playsquarespool.com and deploy~~: done. Remaining: auto-renew, www redirect, secrets (docs/CLOUDFLARE.md).
+2. ~~Register playsquarespool.com and deploy~~: done. Auto-renew and the www redirect are done; secrets remain (docs/CLOUDFLARE.md).
 3. Skip the 2026 legacy boards: they are past-season, and `npm run seed:legacy` only targets the
    Node/SQLite build.
 4. On a Mac: `npm ci && npx cap add ios`, add `ios-plugin/PasskeyPlugin.swift`, Associated

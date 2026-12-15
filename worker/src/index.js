@@ -51,6 +51,12 @@ export class PoolDB extends DurableObject {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // www.playsquarespool.com → playsquarespool.com, same path and query, permanently.
+    if (url.hostname.startsWith('www.')) {
+      url.hostname = url.hostname.slice(4);
+      url.protocol = 'https:';
+      return Response.redirect(url.toString(), 301);
+    }
     if (DYNAMIC.test(url.pathname)) {
       // One database for the whole app. Boards are isolated by id inside it, exactly as on Node.
       return env.POOL_DB.get(env.POOL_DB.idFromName('main')).fetch(request);

@@ -4,7 +4,7 @@ Goal: run Squares Pool on Cloudflare like our other apps. Domain, DNS, TLS, web 
 and database all live in one Cloudflare account.
 
 ## Domain: playsquarespool.com
-- **Registered** on 2026-12-15 through the Cloudflare Registrar API, at $11.17/year with no markup (renews at the same price). Auto-renew is **off** by default: turn it on in the dashboard (Domain Registration → Manage Domains) so the domain can't lapse.
+- **Registered** on 2026-12-15 through the Cloudflare Registrar API, at $11.17/year with no markup (renews at the same price). Auto-renew is **on** (set through the Registrar API on 2026-12-15), so it renews in Dec 2027 at the at-cost price.
 - **Live:** https://playsquarespool.com serves the app (Worker `squares-pool`, attached as a custom domain).
 - **Hostnames:**
 
@@ -89,9 +89,8 @@ cd worker && npm run smoke
 1. ~~Register the domain~~: done 2026-12-15.
 2. ~~Deploy~~: done. `npm run deploy` in `worker/` (embeds web/, then `wrangler deploy`). The **Deploy to Cloudflare** GitHub workflow can do the same once the repository has `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets.
 3. ~~Smoke-test production~~: `BASE=https://playsquarespool.com npm run smoke` passed all 16 steps.
-4. **Still to do:**
-   - turn on auto-renew for the domain
-   - add `www` → apex redirect (a DNS record plus a redirect rule)
+4. ~~Auto-renew and `www`~~: done. Auto-renew is on. `www.playsquarespool.com` is a second custom domain on the Worker, which sends a 301 to the apex and keeps the path and query.
+5. **Still to do:**
    - `wrangler secret put ANTHROPIC_API_KEY` (photo import) and `APPLE_APP_ID` (iOS passkeys)
    - point the iOS build's `api-base` at `https://playsquarespool.com`
    - turn on Bot Fight Mode and add a WAF rate-limit rule on `/api/auth/*`

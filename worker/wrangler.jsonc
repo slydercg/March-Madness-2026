@@ -7,7 +7,10 @@
   "workers_dev": false,
   "preview_urls": false,
   "account_id": "b0c7e415d56aaeeac6c7fb50ec2fdd75",
-  "routes": [{ "pattern": "playsquarespool.com", "custom_domain": true }],
+  "routes": [
+    { "pattern": "playsquarespool.com", "custom_domain": true },
+    { "pattern": "www.playsquarespool.com", "custom_domain": true }
+  ],
   "durable_objects": {
     "bindings": [{ "name": "POOL_DB", "class_name": "PoolDB" }]
   },
