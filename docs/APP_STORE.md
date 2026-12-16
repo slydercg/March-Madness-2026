@@ -27,6 +27,7 @@
 | Privacy "nutrition label" | Contact info (email, name) — linked to user, not used for tracking. Photos: uploaded photos go to Anthropic for transcription, aren't stored by us |
 | Face ID usage string | Add `NSFaceIDUsageDescription` = "Use Face ID to sign in to your pools." |
 | Camera usage string | Add `NSCameraUsageDescription` = "Take a photo of a paper board to import names." |
+| App-bound domains | `capacitor.config.json` sets `limitsNavigationsToAppBoundDomains`, so add `WKAppBoundDomains` = `playsquarespool.com`, `challenges.cloudflare.com` (the sign-up CAPTCHA iframe) |
 | Export compliance | Uses only standard HTTPS/OS crypto → `ITSAppUsesNonExemptEncryption = NO` |
 
 ## Build steps (on a Mac with Xcode 16+)
@@ -44,11 +45,13 @@ In Xcode:
    `override open func capacitorDidLoad() { bridge?.registerPluginInstance(PasskeyPlugin()) }`,
    then set it as the storyboard's view controller class.
 3. Add the Info.plist strings above.
-4. In `web/index.html`, set `<meta name="api-base" content="https://your-server">` for the
-   iOS build (web builds leave it empty → same origin).
+4. API origin: nothing to do. In the app, `web/js/api.js` calls `https://playsquarespool.com`
+   (the web build stays same-origin). Set `<meta name="api-base">` only to point a build at another server.
 5. Server env: `APPLE_APP_ID=2GS9NJVMV8.org.highlandhornets.squarespool` (set in `worker/wrangler.jsonc`),
    `ALLOWED_ORIGINS` includes `capacitor://localhost`.
-6. Archive → TestFlight → test passkeys + Face ID on a real device → submit.
+6. Sign-up CAPTCHA: the page runs at `capacitor://localhost`, so the Turnstile widget's hostnames
+   must include `localhost` (see docs/CLOUDFLARE.md). Check that sign-up works on a real device.
+7. Archive → TestFlight → test passkeys + Face ID on a real device → submit.
 
 The Swift plugin was written without access to Xcode and has **not been compiled yet**. Budget
 time to build and fix it on device.

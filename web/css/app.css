@@ -162,6 +162,7 @@ button, input, select { font: inherit; color: inherit; }
 /* ── Forms ───────────────────────────────────────────────────────────── */
 .form { display: grid; gap: var(--s3); }
 .field { display: grid; gap: 6px; font-size: 14px; font-weight: 500; color: var(--ink-2); }
+.captcha:empty { display: none; }
 input[type="email"], input[type="password"], input[type="text"], input[type="search"], input[type="number"], input:not([type]) {
   width: 100%; min-height: 44px; padding: 10px 12px; border-radius: var(--radius-sm);
   border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: 16px; font-weight: 400;

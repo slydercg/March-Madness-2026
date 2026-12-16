@@ -1,15 +1,14 @@
 // Native (iOS/Capacitor) integrations: Face ID-protected session storage and
 // the system share sheet. Every function degrades gracefully on the web.
 
-import { isNative, nativePlugin } from './api.js';
+import { isNative, nativePlugin, apiBase } from './api.js';
 
 // Keychain items are keyed by the API host. The flag in localStorage only says
 // "something is stored" (not secret) so we don't prompt Face ID needlessly.
 const FLAG = 'faceid:on';
 const bio = () => nativePlugin('NativeBiometric');
 function apiHost() {
-  const meta = document.querySelector('meta[name="api-base"]');
-  try { return new URL((meta && meta.content) || location.origin).host; } catch { return 'squares'; }
+  try { return new URL(apiBase() || location.origin).host; } catch { return 'squares'; }
 }
 
 export async function biometricAvailable() {

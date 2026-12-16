@@ -28,6 +28,9 @@ export const config = {
   // On Cloudflare there is no proxy hop to trust: the client IP comes from CF-Connecting-IP.
   trustProxy: onCloudflare ? false : env.TRUST_PROXY || (isProd ? '1' : 'loopback'),
   anthropicModel: env.ANTHROPIC_MODEL || 'claude-opus-5-5',
+  // Cloudflare Turnstile on sign-up; both must be set to turn it on.
+  turnstileSiteKey: env.TURNSTILE_SITE_KEY || null,
+  turnstileSecret: env.TURNSTILE_SECRET_KEY || null,
   importEnabled: Boolean(env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN),
   // Optional override for the tournament year (testing only).
   seasonOverride: env.SEASON_OVERRIDE ? Number(env.SEASON_OVERRIDE) : null,

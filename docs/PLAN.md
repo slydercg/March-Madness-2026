@@ -56,5 +56,6 @@ total and round names follow whatever the NCAA does. No code change is needed if
 3. Skip the 2026 legacy boards: they are past-season, and `npm run seed:legacy` only targets the
    Node/SQLite build.
 4. On a Mac: `npm ci && npx cap add ios`, add `ios-plugin/PasskeyPlugin.swift` and `ios-plugin/App.entitlements`
-   (Team 2GS9NJVMV8), set `<meta name="api-base">` to `https://playsquarespool.com`, build, TestFlight.
+   (Team 2GS9NJVMV8), add `WKAppBoundDomains`, build, test sign-up on a device, TestFlight. The app
+   already calls https://playsquarespool.com.
 5. Before Selection Sunday 2027 (Mar 14): admins create boards, draw numbers, share links.

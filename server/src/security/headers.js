@@ -4,7 +4,9 @@ import { config } from '../config.js';
 
 export const CSP_DIRECTIVES = {
   defaultSrc: ["'self'"],
-  scriptSrc: ["'self'"],
+  // Turnstile (sign-up CAPTCHA) loads its script and iframe from challenges.cloudflare.com.
+  scriptSrc: ["'self'", 'https://challenges.cloudflare.com'],
+  frameSrc: ['https://challenges.cloudflare.com'],
   styleSrc: ["'self'"],
   imgSrc: ["'self'", 'data:', 'blob:', 'https://a.espncdn.com'],
   connectSrc: ["'self'"],

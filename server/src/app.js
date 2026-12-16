@@ -4,13 +4,14 @@ import { config } from './config.js';
 import { authenticate, csrfGuard, errorHandler, limiters, HttpError } from './security/middleware.js';
 import { CSP_DIRECTIVES, PERMISSIONS_POLICY } from './security/headers.js';
 import { authRoutes } from './routes/auth.js';
+import { createCaptcha } from './security/captcha.js';
 import { boardRoutes } from './routes/boards.js';
 import { createBoardStore } from './services/boards.js';
 import { createFeedService } from './services/feeds.js';
 
 // webRoot: directory of the static client. Pass null on Cloudflare, where Workers
 // Assets serves web/ and this app only handles /api, /healthz and /.well-known.
-export function createApp({ db, tournament = createFeedService(), webRoot }) {
+export function createApp({ db, tournament = createFeedService(), webRoot, captcha = createCaptcha() }) {
   const app = express();
   const boards = createBoardStore(db, tournament);
 
@@ -62,7 +63,7 @@ export function createApp({ db, tournament = createFeedService(), webRoot }) {
   });
 
   app.use('/api', limiters.api, express.json({ limit: '64kb' }), authenticate(db), csrfGuard);
-  app.use('/api/auth', authRoutes({ db, boards }));
+  app.use('/api/auth', authRoutes({ db, boards, captcha }));
   app.use('/api', boardRoutes({ db, boards, tournament }));
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'not_found', 'Not found.')));
 

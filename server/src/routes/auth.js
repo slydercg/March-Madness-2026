@@ -23,7 +23,7 @@ const Client = z.enum(['web', 'native']).default('web');
 const LOCK_AFTER = 8;            // failed attempts
 const LOCK_MINUTES = 15;
 
-export function authRoutes({ db, boards }) {
+export function authRoutes({ db, boards, captcha }) {
   const r = express.Router();
 
   const publicUser = u => ({
@@ -38,6 +38,9 @@ export function authRoutes({ db, boards }) {
     return { user: publicUser(user) };
   }
 
+  // Public: the sign-up form asks whether to show the Turnstile check.
+  r.get('/captcha', (_req, res) => res.json({ siteKey: captcha.siteKey }));
+
   r.post('/signup', limiters.auth, async (req, res) => {
     const body = validate(z.object({
       email: Email,
@@ -45,7 +48,11 @@ export function authRoutes({ db, boards }) {
       displayName: z.string().trim().min(1, 'Enter your name').max(60),
       client: Client,
       firstBoard: z.object({ name: BoardName, event: EventId.default(DEFAULT_EVENT) }).optional(),
+      captchaToken: z.string().max(2048).optional(),
     }), req.body);
+    if (!(await captcha.verify(body.captchaToken, req.ip))) {
+      throw new HttpError(400, 'captcha', 'Please complete the human check and try again.');
+    }
     const passwordHash = await hashPassword(body.password);
     const user = tx(db, () => {
       if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(body.email)) {

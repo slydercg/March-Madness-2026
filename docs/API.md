@@ -14,7 +14,8 @@ Base path: `/api`. JSON in/out. All timestamps ISO-8601 UTC. Money is integer **
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| POST | `/auth/signup` | `{email, password, displayName, client:"web"\|"native", firstBoard?: {name}}` | `{user, token?}` (token only when client=native) |
+| GET | `/auth/captcha` | — | `{siteKey}`: the Turnstile site key, or `null` when the check is off |
+| POST | `/auth/signup` | `{email, password, displayName, client:"web"\|"native", firstBoard?: {name}, captchaToken?}` (`captchaToken` is required when the check is on; otherwise `400 captcha`) | `{user, token?}` (token only when client=native) |
 | POST | `/auth/login` | `{email, password, client}` | `{user, token?}` |
 | POST | `/auth/logout` | – | `{ok:true}` |
 | POST | `/auth/logout-all` | – | `{ok:true}` |

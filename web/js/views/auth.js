@@ -4,6 +4,7 @@ import { openSheet, closeSheet, toast } from '../ui.js';
 import { eventList, eventSelect, rememberEvent } from '../events.js';
 import { getPasskey, passkeysSupported } from '../passkeys.js';
 import { biometricAvailable, storeSession } from '../native.js';
+import { mountCaptcha, unmountCaptcha, resetCaptcha, captchaToken } from '../captcha.js';
 
 export const name = 'auth';
 let signupRole = 'join';
@@ -73,11 +74,19 @@ function signupTpl() {
             <small class="hint">Must be different from your other board names.</small></label>
           ${eventList().length ? html`<label class="field"><span>Event</span>${eventSelect({ id: 'signup-event' })}
             <small class="hint">Scores, rounds and payouts follow this event.</small></label>` : ''}` : ''}
+        <div class="captcha" id="signup-captcha"></div>
         <button class="btn btn-primary btn-block" type="submit">Create account</button>
       </form>
       <p class="fine">Already have an account? <a href="#/signin">Sign in</a></p>
     </section>`;
 }
+
+export function mounted({ params }) {
+  if (params.mode === 'signup') mountCaptcha(document.getElementById('signup-captcha'));
+  else unmountCaptcha();
+}
+
+export function unmount() { unmountCaptcha(); }
 
 export async function onAction(action, el, ctx) {
   if (action === 'role') { signupRole = el.dataset.role; ctx.rerender(); return; }
@@ -114,7 +123,11 @@ export async function onSubmit(form, el, ctx) {
       body.firstBoard = { name: f.boardName.trim() };
       if (f.event) { body.firstBoard.event = f.event; rememberEvent(f.event); }
     }
-    const res = await api('/auth/signup', { method: 'POST', body });
+    const captcha = await captchaToken();
+    if (captcha !== undefined) body.captchaToken = captcha || undefined;
+    let res;
+    try { res = await api('/auth/signup', { method: 'POST', body }); }
+    catch (err) { resetCaptcha(); throw err; }
     await finishLogin(res, ctx, body.email);
   }
 }

@@ -36,6 +36,25 @@ await step('events list (5 events)', async () => {
   assert.equal(r.status, 200);
   assert.deepEqual(r.json.events.map(e => e.id).sort(), ['cfp', 'cfpgame', 'ncaam', 'nfl', 'superbowl']);
 });
+let captchaOn = false;
+await step('sign-up CAPTCHA config', async () => {
+  const r = await call('GET', '/api/auth/captcha');
+  assert.equal(r.status, 200);
+  captchaOn = Boolean(r.json.siteKey);
+  if (captchaOn) {
+    const s = await call('POST', '/api/auth/signup', { body: { email, password: 'correct horse battery', displayName: 'Smoke' } });
+    assert.equal(s.status, 400, 'signup without a Turnstile token must be refused');
+    assert.equal(s.json.error, 'captcha');
+  }
+  steps.push(`    turnstile: ${captchaOn ? 'on, tokenless signup refused' : 'off'}`);
+});
+if (captchaOn) {
+  // Turnstile tokens only come from a real browser, so the account steps can't run here.
+  // They are covered by the server tests and by wrangler dev, where the check is off.
+  console.log(steps.join('\n'));
+  console.log(`\nAll ${steps.filter(s => s.startsWith('ok')).length} steps passed against ${base} (account steps skipped: CAPTCHA is on)`);
+  process.exit(0);
+}
 await step('signup admin with CFP first board (scrypt + transaction)', async () => {
   const r = await call('POST', '/api/auth/signup', { body: { email, password: 'correct horse battery', displayName: 'Smoke', client: 'native', firstBoard: { name: `Smoke ${tag}`, event: 'cfp' } } });
   assert.equal(r.status, 201, JSON.stringify(r.json));

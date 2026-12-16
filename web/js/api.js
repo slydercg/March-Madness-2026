@@ -6,11 +6,13 @@ export function isNative() {
   return !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 }
 
-// API origin: empty = same-origin (web). The iOS build sets
-// <meta name="api-base" content="https://your-domain"> so calls leave capacitor://.
-function apiBase() {
+// API origin: empty = same-origin (web). The iOS app runs from capacitor://localhost,
+// so it calls the production API unless <meta name="api-base"> points somewhere else
+// (for example a staging server or a Mac on the local network).
+export const NATIVE_API_BASE = 'https://playsquarespool.com';
+export function apiBase() {
   const meta = document.querySelector('meta[name="api-base"]');
-  const v = (meta && meta.content.trim()) || window.__API_BASE__ || '';
+  const v = (meta && meta.content.trim()) || window.__API_BASE__ || (isNative() ? NATIVE_API_BASE : '');
   return v.replace(/\/+$/, '');
 }
 
