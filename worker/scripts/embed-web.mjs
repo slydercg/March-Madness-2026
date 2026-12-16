@@ -12,13 +12,14 @@ const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
   '.json': 'application/json', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json',
+  '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
 };
 
 const files = {};
 (function walk(dir) {
   for (const name of readdirSync(dir)) {
     const full = join(dir, name);
-    if (name.startsWith('.')) continue;
+    if (name.startsWith('.') || name === 'package.json') continue;
     if (statSync(full).isDirectory()) { walk(full); continue; }
     const type = TYPES[extname(name)];
     if (!type) continue;

@@ -1,0 +1,26 @@
+/* Style guide page only. */
+.sg { max-width: 1080px; margin: 0 auto; padding: var(--s5) var(--s4) var(--s7); display: grid; gap: var(--s6); }
+.sg-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--s4); }
+.sg-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
+.sg-controls input[type="color"] { width: 44px; height: 44px; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); }
+.sg section { display: grid; gap: var(--s3); }
+.sg h2 { font: 700 var(--fs-xl)/1.1 var(--font-display); border-bottom: 1px solid var(--line); padding-bottom: var(--s2); }
+.sg-row { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
+.sg-cols { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); align-items: start; }
+.sg-swatches { display: grid; gap: var(--s2); grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+.sw { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; font-size: var(--fs-xs); background: var(--surface); }
+.sw::before { content: ""; display: block; height: 48px; }
+.sw span { display: block; padding: 6px 8px; color: var(--ink-2); }
+.sw-bg::before { background: var(--bg); } .sw-surface::before { background: var(--surface); } .sw-surface-2::before { background: var(--surface-2); }
+.sw-ink::before { background: var(--ink); } .sw-ink-2::before { background: var(--ink-2); } .sw-ink-3::before { background: var(--ink-3); }
+.sw-line::before { background: var(--line-strong); } .sw-accent::before { background: var(--accent); } .sw-accent-soft::before { background: var(--accent-soft); }
+.sw-money::before { background: var(--money); } .sw-hit::before { background: var(--hit); } .sw-live::before { background: var(--live); }
+.sw-win-1::before { background: var(--win-1); } .sw-win-2::before { background: var(--win-2); } .sw-warn::before { background: var(--warn); }
+.sg-type > * + * { margin-top: var(--s2); }
+.t-3xl { font: 700 var(--fs-3xl)/1 var(--font-display); } .t-2xl { font: 700 var(--fs-2xl)/1.05 var(--font-display); }
+.t-xl { font: 700 var(--fs-xl)/1.1 var(--font-display); } .t-lg { font-size: var(--fs-lg); font-weight: 600; }
+.t-num { font: 700 var(--fs-2xl)/1 var(--font-num); color: var(--money); }
+.sg-sheet { position: relative; border: 1px dashed var(--line-strong); border-radius: var(--radius); height: 260px; overflow: hidden; }
+.sg-sheet .sheet { position: absolute; animation: none; }
+.sg-sheet .sheet { left: 0; right: 0; bottom: 0; top: auto; width: auto; transform: none; border-radius: 14px 14px 0 0; }
+.sg-toast { position: static; padding: 0; }

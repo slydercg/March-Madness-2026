@@ -135,6 +135,20 @@ led).
 Each phase ends with study D (5 users), and the phase ships only when its target is met.
 
 ### Phase 0: Foundations (3–4 days)
+**Status: done (Dec 16).** Direction: Paper with per-board team color; the tokens make Scoreboard
+or Clubhouse a one-file swap if study C prefers them.
+- `web/css/tokens.css`: Barlow and Barlow Condensed self-hosted (`web/fonts`, SIL OFL), type
+  scale, spacing, radius, shadows, light and dark themes. The theme follows the device, and
+  `<html data-theme>` can force one.
+- `web/js/color.js`: any team color is made readable in both themes. Text and links get an
+  adjusted shade; filled buttons keep the true color when a label reads on it.
+- All existing components restyled onto the tokens: condensed numerals for scores, money and
+  grid digits; sentence-case labels; underline tabs; money in green; your squares outlined.
+- New components for Phase 1: game strip, hero stat, sponsor slot.
+- Style guide: `/styleguide.html` (noindex), with a theme switch and a team-color picker.
+- `server/test/contrast.test.js`: every token text pair meets WCAG AA in both themes, and so
+  does any team color.
+
 - Design tokens: colors including per-board team color with automatic accessible contrast;
   type scale; spacing; radius; elevation.
 - Self-host the chosen fonts and keep `font-src 'self'`.

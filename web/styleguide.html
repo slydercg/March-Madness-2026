@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="light dark">
+  <title>Squares Pool · Style guide</title>
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/styleguide.css">
+  <script type="module" src="js/styleguide.js"></script>
+</head>
+<body>
+<main class="sg">
+  <header class="sg-head">
+    <div>
+      <p class="brand"><img src="assets/icon.svg" alt="" width="28" height="28"><span class="brand-name">Squares Pool</span></p>
+      <h1 class="page-title">Style guide</h1>
+      <p class="page-sub">Phase 0 foundations. Every component, in both themes. Source: css/tokens.css and css/app.css.</p>
+    </div>
+    <div class="sg-controls">
+      <label class="field"><span>Theme</span>
+        <select id="sg-theme" class="select"><option value="system">Device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+      <label class="field"><span>Team color</span><input id="sg-team" type="color" value="#1f3a5f"></label>
+      <div id="sg-presets" class="btn-row tight">
+        <button class="btn btn-secondary btn-sm" data-hex="">Default</button>
+        <button class="btn btn-secondary btn-sm" data-hex="#ffc72c">Hornets gold</button>
+        <button class="btn btn-secondary btn-sm" data-hex="#c8102e">Red</button>
+        <button class="btn btn-secondary btn-sm" data-hex="#00843d">Green</button>
+        <button class="btn btn-secondary btn-sm" data-hex="#e6e6e6">Near white</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="sg-board" class="sg">
+
+  <section>
+    <h2>Color</h2>
+    <div class="sg-swatches">
+      <div class="sw sw-bg"><span>bg · page</span></div>
+      <div class="sw sw-surface"><span>surface</span></div>
+      <div class="sw sw-surface-2"><span>surface-2</span></div>
+      <div class="sw sw-line"><span>line-strong</span></div>
+      <div class="sw sw-ink"><span>ink</span></div>
+      <div class="sw sw-ink-2"><span>ink-2</span></div>
+      <div class="sw sw-ink-3"><span>ink-3 · muted</span></div>
+      <div class="sw sw-accent"><span>accent · team</span></div>
+      <div class="sw sw-accent-soft"><span>accent-soft</span></div>
+      <div class="sw sw-money"><span>money</span></div>
+      <div class="sw sw-hit"><span>hit · your squares</span></div>
+      <div class="sw sw-win-1"><span>win-1</span></div>
+      <div class="sw sw-win-2"><span>win-2</span></div>
+      <div class="sw sw-live"><span>live</span></div>
+      <div class="sw sw-warn"><span>warn</span></div>
+    </div>
+    <p class="fine">Every text pair meets WCAG AA (4.5:1) in both themes; server/test/contrast.test.js checks it. Team colors are adjusted automatically until they do too.</p>
+  </section>
+
+  <section class="sg-type">
+    <h2>Type</h2>
+    <p class="t-3xl">Wild Card Weekend</p>
+    <p class="t-2xl">Hornets 11U · Board 1</p>
+    <p class="t-xl">Your squares</p>
+    <p class="t-lg">Section heading in Barlow</p>
+    <p>Body text in Barlow. Numbers drawn Saturday at noon. Payouts go to the square matching the last digit of each team’s score at the end of every game.</p>
+    <p class="fine">Fine print · Locks at kickoff, Saturday, January 16, 12:00 PM</p>
+    <p class="t-num">$1,250 · 7 – 3 · 0 1 2 3 4 5 6 7 8 9</p>
+  </section>
+
+  <section>
+    <h2>Buttons</h2>
+    <div class="sg-row">
+      <button class="btn btn-primary">Draw numbers</button>
+      <button class="btn btn-secondary">Share board</button>
+      <button class="btn btn-ghost">Edit</button>
+      <button class="btn btn-danger">Delete board</button>
+      <button class="btn btn-primary btn-sm">Small</button>
+      <button class="btn btn-primary" disabled>Disabled</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Forms</h2>
+    <div class="sg-cols">
+      <form class="form" novalidate>
+        <label class="field"><span>Your name</span><input value="Jamie Ortiz"></label>
+        <label class="field"><span>Email</span><input type="email" aria-invalid="true" value="jamie@"><small class="form-error">Enter a valid email</small></label>
+        <label class="field"><span>Event</span><select class="select"><option>NFL playoffs</option><option>Super Bowl</option></select></label>
+      </form>
+      <div class="stack">
+        <div class="segmented" role="tablist"><button class="seg is-on" role="tab" aria-selected="true">Board</button><button class="seg" role="tab" aria-selected="false">Games</button><button class="seg" role="tab" aria-selected="false">Money</button></div>
+        <label class="switch switch-row"><input type="checkbox" checked><span class="switch-ui"></span><span>Pay the Wild Card round</span></label>
+        <label class="switch switch-row"><input type="checkbox"><span class="switch-ui"></span><span>Reverse squares</span></label>
+        <div class="sg-row"><span class="pill is-ok">Live feed OK</span><span class="pill is-wait">Waiting</span><span class="pill is-warn">Stale</span><span class="pill is-bad">Error</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Board pieces</h2>
+    <div class="sg-cols">
+      <div class="stack">
+        <div class="hero-stat"><span class="hero-stat-val">$400</span><span class="hero-stat-label">You’ve won so far · 3 squares</span></div>
+        <div class="gamestrip">
+          <div class="gamestrip-teams">
+            <div class="gamestrip-team"><span class="logo logo-blank"></span>Bills<span class="score">17</span></div>
+            <div class="gamestrip-team"><span class="logo logo-blank"></span>Chiefs<span class="score">24</span></div>
+          </div>
+          <div class="gamestrip-side"><span class="live"><span class="live-dot"></span>Q3 4:12</span><span>If it ends now</span><b>Jamie Ortiz</b></div>
+        </div>
+        <div class="mystrip"><span class="mystrip-name">Jamie Ortiz</span><span class="mystrip-stat"><b class="num">3</b> squares</span><span class="mystrip-stat"><b class="num">1</b> win</span><span class="mystrip-stat"><b class="num">$400</b> won</span></div>
+        <div class="stats">
+          <div class="stat"><span class="stat-val num">$750</span><span class="stat-label">Paid out</span></div>
+          <div class="stat"><span class="stat-val num">$1,250</span><span class="stat-label">Still to play for</span></div>
+          <div class="stat"><span class="stat-val num">3</span><span class="stat-label">Games final</span></div>
+        </div>
+      </div>
+      <ul class="games games-one">
+        <li class="game is-live">
+          <div class="game-top"><span class="game-region">Wild Card · $25 a game</span><span class="live"><span class="live-dot"></span>Q3 4:12</span></div>
+          <div class="team"><span class="seed">2</span><span class="logo logo-blank"></span><span class="team-name">Buffalo Bills</span><span class="score num">1<span class="lastdigit">7</span></span></div>
+          <div class="team"><span class="seed">3</span><span class="logo logo-blank"></span><span class="team-name">Kansas City Chiefs</span><span class="score num">2<span class="lastdigit">4</span></span></div>
+          <div class="game-foot is-live"><span>Leading square <span class="num">7–4</span></span><b class="holder">Jamie Ortiz</b></div>
+        </li>
+        <li class="game">
+          <div class="game-top"><span class="game-region">Wild Card · Final</span><span class="status-text">Final</span></div>
+          <div class="team is-winner"><span class="seed">1</span><span class="logo logo-blank"></span><span class="team-name">Detroit Lions</span><span class="score num">3<span class="lastdigit">1</span></span></div>
+          <div class="team is-loser"><span class="seed">4</span><span class="logo logo-blank"></span><span class="team-name">Green Bay Packers</span><span class="score num">2<span class="lastdigit">0</span></span></div>
+          <div class="game-foot"><span>Square <span class="num">1–0</span></span><b class="holder">Pat Lee</b><span class="prize num">+$25</span></div>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>Grid</h2>
+    <div class="grid-scroll">
+      <table class="pool">
+        <thead><tr><th class="corner"><span class="axis-w">Bills →</span><span class="axis-l">Chiefs ↓</span></th><th>7</th><th>2</th><th>0</th><th>4</th></tr></thead>
+        <tbody>
+          <tr><th>4</th>
+            <td class="cell is-hit is-live"><button class="cell-btn"><span class="cell-name">Jamie Ortiz</span><span class="cell-live-dot"></span></button></td>
+            <td class="cell"><button class="cell-btn"><span class="cell-name">Sam Chen</span></button></td>
+            <td class="cell has-win"><button class="cell-btn"><span class="cell-name">Pat Lee</span><span class="cell-amt">$25</span></button></td>
+            <td class="cell is-dim"><button class="cell-btn"><span class="cell-name">Open</span></button></td></tr>
+          <tr><th>1</th>
+            <td class="cell"><button class="cell-btn"><span class="cell-name">Riley Brooks</span></button></td>
+            <td class="cell is-hit has-win"><button class="cell-btn"><span class="cell-name">Jamie Ortiz</span><span class="cell-amt">$375</span></button></td>
+            <td class="cell"><button class="cell-btn"><span class="cell-name">The Hendersons</span></button></td>
+            <td class="cell"><button class="cell-btn"><span class="cell-name">Coach Dee</span></button></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="fine">Highlighted with an outline: your squares. Green: won. Red ring and dot: winning right now.</p>
+  </section>
+
+  <section>
+    <h2>Lists, cards and feed</h2>
+    <div class="sg-cols">
+      <ul class="list">
+        <li><a class="list-row" href="#"><span class="rank">1</span><span class="list-main"><span class="list-title">Jamie Ortiz</span><span class="list-meta">3 squares · 2 wins</span></span><span class="prize">$400</span></a></li>
+        <li><a class="list-row" href="#"><span class="rank">2</span><span class="list-main"><span class="list-title">Pat Lee</span><span class="list-meta">2 squares · 1 win</span></span><span class="prize">$25</span></a></li>
+        <li><span class="list-row static"><span class="rank">3</span><span class="list-main"><span class="list-title">Sam Chen</span><span class="list-meta">4 squares</span></span><span class="amount">$0</span></span></li>
+      </ul>
+      <div class="card">
+        <div class="card-head"><h3 class="card-title">Share this board</h3><button class="btn btn-ghost btn-sm">Copy</button></div>
+        <div class="linkbox">https://playsquarespool.com/#/s/7f3a9c</div>
+        <div class="total-row"><span>Pot</span><span class="amount">$2,000</span></div>
+      </div>
+      <ul class="feed">
+        <li class="feed-item feed-result"><span class="feed-marker"></span><span class="feed-body"><span class="feed-text">Pat Lee won $25 · Lions 31, Packers 20</span><span class="feed-time">Sat 4:41 PM</span></span></li>
+        <li class="feed-item feed-live"><span class="feed-marker"></span><span class="feed-body"><span class="feed-text">Bills at Chiefs is live</span><span class="feed-time">Sat 8:15 PM</span></span></li>
+        <li class="feed-item feed-locked"><span class="feed-marker"></span><span class="feed-body"><span class="feed-text">Board locked and numbers drawn</span><span class="feed-time">Sat 12:00 PM</span></span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>Messages and states</h2>
+    <div class="sg-cols">
+      <div class="stack">
+        <div class="banner">Numbers are drawn when the board locks at kickoff.</div>
+        <div class="banner banner-strong">You’re winning the current game.</div>
+        <div class="toast-root sg-toast"><div class="toast" role="status">Link copied</div></div>
+        <div class="toast-root sg-toast"><div class="toast toast-error" role="status">Couldn’t save. Try again.</div></div>
+        <div class="loading" role="status"><span class="spinner" aria-hidden="true"></span>Loading</div>
+      </div>
+      <div class="empty"><h2>No boards yet</h2><p>Create a board for your team, add names, and share one link with everyone.</p><button class="btn btn-primary">Create a board</button></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Sponsor slot</h2>
+    <a class="sponsor" href="#"><span class="sponsor-logo"></span><span><span class="sponsor-label">Presented by</span><br><span class="sponsor-name">Highland Pizza Co.</span></span></a>
+  </section>
+
+  <section>
+    <h2>Sheet</h2>
+    <div class="sg-sheet">
+      <div class="sheet" role="dialog" aria-label="Sample sheet">
+        <div class="sheet-grip" aria-hidden="true"></div>
+        <div class="sheet-head"><h2 class="sheet-title">Use Face ID next time?</h2></div>
+        <div class="sheet-body"><p class="sheet-text">Your session is stored in this iPhone’s Keychain and only unlocks with Face ID.</p>
+          <div class="btn-row"><button class="btn btn-secondary">Not now</button><button class="btn btn-primary">Use Face ID</button></div></div>
+      </div>
+    </div>
+  </section>
+
+  </div>
+</main>
+</body>
+</html>
