@@ -170,6 +170,11 @@ or Clubhouse a one-file swap if study C prefers them.
 - Before kickoff: a countdown, "numbers drawn ✓ / not yet", and how payouts work, in place of
   TBD cards.
 - **Target:** task 2 under 10 s, tasks 2–5 at 90% success, SUS of at least 80.
+- **Status: built and deployed (Dec 16).** Your-board hero with numbers as tappable chips,
+  "Which name is yours?" with name suggestions, Now/Next game strip with "If it ends now",
+  pre-kickoff countdown and checklist, three tabs (old tab links still work), Activity under
+  Money with "Show all". Pinch-to-zoom on the grid is not done yet; the grid scrolls sideways.
+  The usability targets need Study D to measure.
 
 ### Phase 2: Organizer flow, about 1 week
 - **Setup checklist** on the board: 1) Event and game, 2) Price and payouts, 3) Names (paste

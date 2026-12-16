@@ -413,6 +413,41 @@ button.list-row:disabled { cursor: default; color: var(--ink-3); }
 .sponsor-name { font-weight: 600; color: var(--ink); }
 .sponsor-logo { width: 36px; height: 36px; border-radius: var(--radius-sm); object-fit: contain; background: var(--surface-2); flex: none; }
 
+/* ── Board tab (Phase 1): you, now, the grid ──────────────────────────── */
+.you { display: grid; gap: var(--s3); padding: var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.you.is-asking { border-color: var(--accent); background: var(--accent-soft); }
+.you-title { font: 700 var(--fs-xl)/1.1 var(--font-display); }
+.you-none { color: var(--ink-2); }
+.you-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s4); flex-wrap: wrap; }
+.hero-stat-label b { color: var(--ink); font-weight: 600; }
+.you-facts { display: flex; gap: var(--s5); margin: 0; }
+.you-facts div { display: grid; gap: 0; text-align: right; }
+.you-facts dt { font-size: var(--fs-xs); color: var(--ink-3); order: 2; }
+.you-facts dd { margin: 0; font: 700 var(--fs-xl)/1 var(--font-num); }
+.numchips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.numchips-label { font-size: var(--fs-sm); color: var(--ink-3); margin-right: var(--s1); }
+.numchip {
+  min-height: 36px; min-width: 52px; padding: 0 var(--s3); border-radius: 999px; cursor: pointer;
+  border: 2px solid var(--accent); background: var(--hit); color: var(--ink); font: 700 18px/1 var(--font-num);
+}
+@media (pointer: coarse) { .numchip { min-height: 44px; } }
+.numchips-more { font-size: var(--fs-sm); color: var(--ink-3); }
+.banner-win { background: var(--win-1); color: var(--ink); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.hero-stat-val.is-ink { color: var(--ink); }
+
+.prestart { display: grid; gap: var(--s3); padding: var(--s4); border-top: 3px solid var(--accent); background: var(--surface); border-radius: 0 0 var(--radius) var(--radius); box-shadow: var(--shadow-1); }
+.checks { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.checks li { display: flex; align-items: center; gap: var(--s2); color: var(--ink-2); }
+.checks li::before { content: ""; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line-strong); flex: none; box-sizing: border-box; }
+.checks li.is-done { color: var(--ink); }
+.checks li.is-done::before { border-color: var(--money); background: var(--money); box-shadow: inset 0 0 0 3px var(--surface); }
+.checks li.is-info::before { border-style: dotted; }
+@media (min-width: 760px) { .prestart { grid-template-columns: auto 1fr; align-items: center; column-gap: var(--s6); } }
+
+.gamestrip.is-live { border-color: color-mix(in srgb, var(--live) 45%, var(--line)); }
+.gamestrip-team .team-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gamestrip-side .prize { font-size: 20px; }
+
 /* The hidden attribute must win over display rules such as .toast-root's flex. */
 [hidden] { display: none !important; }
 
