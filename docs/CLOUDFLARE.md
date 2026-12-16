@@ -96,9 +96,9 @@ cd worker && npm run smoke
 8. ~~Sign-up CAPTCHA (Cloudflare Turnstile)~~: on since 2026-12-16.
    - Widget "Squares Pool sign-up", mode Managed, hostnames `playsquarespool.com` and `localhost` (the iOS app's page runs at `capacitor://localhost`). Site key `0x4AAAAAAGyu7RFGBjyjgWm0` is in `worker/wrangler.jsonc` as `TURNSTILE_SITE_KEY`; it must live there because `wrangler deploy` replaces dashboard variables with the file's. The secret is the Worker secret `TURNSTILE_SECRET_KEY` and survives deploys.
    - The server checks each token with Cloudflare's siteverify (action `signup`) and refuses sign-up if the check fails or can't be reached. The widget is invisible unless Cloudflare needs a click. Both keys must be set for the check to run; without them, sign-up works without it (local development and tests).
-   - Verified in production: sign-up with no token or a forged token returns `400 captcha`.
+   - Verified in production: a real browser sign-up passes the check, and sign-up with no token or a forged token returns `400 captcha`.
    - `npm run smoke` against production now checks that and skips the account steps, because only a browser can get a token. The server tests and `wrangler dev` (check off) cover those steps.
    - Deploys that change API code take a few minutes to reach the Durable Object. Wait before deciding a change didn't ship.
-9. **Still to do:** a real sign-up in a browser, and one in the iOS app on a device.
+9. **Still to do:** a sign-up in the iOS app on a device.
 
 There was no data to migrate. The Node server stays as the local and test runtime.
