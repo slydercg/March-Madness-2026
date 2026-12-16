@@ -325,8 +325,14 @@ button.list-row:disabled { cursor: default; color: var(--ink-3); }
 
 /* ── Editor ──────────────────────────────────────────────────────────── */
 .editor .grid-scroll { margin: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); }
-.pool-edit td { min-width: 104px; }
-.pool-edit thead th { min-width: 104px; padding: 3px; }
+.pool-edit td { min-width: 76px; }
+.pool-edit thead th { min-width: 76px; padding: 3px; }
+/* Wide screens: the ten columns share the card's width, so the grid never scrolls sideways. */
+@media (min-width: 760px) {
+  .pool-edit { table-layout: fixed; width: 100%; min-width: 0; }
+  .pool-edit td, .pool-edit thead th { min-width: 0; width: auto; }
+  .pool-edit input.name-in { width: 100%; min-width: 0; padding: 6px 6px; text-overflow: ellipsis; }
+}
 .pool-edit tbody th { padding: 3px; }
 .pool-edit .corner { min-width: 44px; width: 44px; }
 .pool-edit input.digit {

@@ -478,7 +478,7 @@ function tpl() {
             <tbody>
               ${draft.grid.map((row, r) => html`<tr>
                 <th class="rv rv-${r + 10}"><input class="digit num" data-axis="lose" data-i="${r}" value="${draft.loseDigits[r]}" inputmode="numeric" maxlength="1" aria-label="${ax.row} digit, row ${r + 1}" ${dis}></th>
-                ${row.map((nm, c) => html`<td class="${imported && imported.cells.has(r + ':' + c) ? 'is-imported' : ''}"><input class="name-in" list="grid-names" autocomplete="off" data-r="${r}" data-c="${c}" value="${nm}" maxlength="40" aria-label="Square row ${r + 1} column ${c + 1}" ${dis}></td>`)}
+                ${row.map((nm, c) => html`<td class="${imported && imported.cells.has(r + ':' + c) ? 'is-imported' : ''}"><input class="name-in" list="grid-names" autocomplete="off" data-r="${r}" data-c="${c}" value="${nm}" title="${nm}" maxlength="40" aria-label="Square row ${r + 1} column ${c + 1}" ${dis}></td>`)}
               </tr>`)}
             </tbody>
           </table>
