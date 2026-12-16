@@ -119,7 +119,9 @@ function panel() {
 
 // ── Board: you, the game that matters now, the grid ───────────────────────
 function boardTab() {
-  return html`${youSection()}${now()}${gridTab()}`;
+  const noNames = !view.board.grid.flat().some((n) => n && n.trim());
+  const waiting = noNames ? html`<div class="empty"><h2>Names aren’t in yet</h2><p>Your organizer is still filling the board. This page updates by itself, so you can leave it open.</p></div>` : '';
+  return html`${waiting}${youSection()}${now()}${noNames ? '' : gridTab()}`;
 }
 
 const myQuery = () => findName.trim().toLowerCase();

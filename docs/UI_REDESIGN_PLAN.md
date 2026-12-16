@@ -210,6 +210,20 @@ or Clubhouse a one-file swap if study C prefers them.
 - Sign-up and sign-in: shorter, passkey-first, the invisible CAPTCHA already in place.
 - "My boards" as a clean list showing status (setup, live, final) and your winnings per board.
 - Every empty, error and offline state written and designed.
+- **Status: built and deployed (Dec 16).**
+  - Landing: one-line pitch, an example live board built in HTML, "Run a pool" (straight to
+    `#/signup/run`) and "I got a link" (paste a link to open it), three-step how-it-works, and
+    the events covered.
+  - Sign-up: one form per role (`#/signup/run` creates the account and first board;
+    `#/signup/join` is account only), shorter copy. Sign-in is unchanged (passkey first).
+  - My boards: each board shows a status (setting up with sold count, ready with kickoff,
+    live now, next game, final) and either your winnings (from the name you picked on that
+    board) or, for organizers, paid out of the pool. Anyone can start a board from here.
+  - Empty and error states: no boards (paste a link or set one up), board with no names yet,
+    dead share link, missing board, offline (with a banner and automatic reload when back
+    online), rate-limited and server errors, each with one next step and a Try again button.
+  - Logo: four sport-neutral options were drawn for review; the current basketball mark stays
+    until one is chosen (it is one file, `web/assets/icon.svg`, plus `icon.png`).
 
 ### Phase 4: Polish and iOS (3–4 days, needs the Mac build)
 - Safe areas, haptics on a win and on the draw, native share sheet, Face ID flow.

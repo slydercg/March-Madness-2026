@@ -20,6 +20,7 @@ const ROUTES = [
   { re: /^\/?$/, view: authView, params: () => ({ mode: 'landing' }), public: true },
   { re: /^\/signin$/, view: authView, params: () => ({ mode: 'signin' }), public: true },
   { re: /^\/signup$/, view: authView, params: () => ({ mode: 'signup' }), public: true },
+  { re: /^\/signup\/(run|join)$/, view: authView, params: (m) => ({ mode: 'signup', role: m[1] }), public: true },
   { re: /^\/boards$/, view: boardsView },
   { re: /^\/b\/([\w-]+)$/, view: boardView, params: (m) => ({ id: m[1] }) },
   { re: /^\/s\/([\w-]+)$/, view: boardView, params: (m) => ({ shareToken: m[1] }), public: true },
@@ -72,7 +73,7 @@ export async function route() {
 
   if (!match.public && !state.user) { sessionStorage.setItem('afterLogin', path); go('/signin'); return; }
   if (match.admin && !state.user.isAdmin) { go('/boards'); return; }
-  if (match.view === authView && state.user && path !== '/signup') { go('/boards'); return; }
+  if (match.view === authView && state.user && !path.startsWith('/signup')) { go('/boards'); return; }
 
   closeSheet();
   if (state.view && state.view.unmount) state.view.unmount();
@@ -94,9 +95,57 @@ export async function route() {
   } catch (err) {
     if (seq !== routeSeq) return;
     if (err.status === 401 && !match.public) { state.user = null; go('/signin'); return; }
-    mount(main, html`<div class="empty"><h2>Can’t open this page</h2><p>${errorText(err)}</p><a class="btn btn-secondary" href="#/boards">Back to my boards</a></div>`);
+    mount(main, errorPage(err, path));
   }
 }
+
+// A page that failed to load: say what happened in plain words and offer the one useful next step.
+function errorPage(err, path) {
+  const home = state.user ? html`<a class="btn btn-secondary" href="#/boards">My boards</a>` : html`<a class="btn btn-secondary" href="#/">Home</a>`;
+  const retry = html`<button class="btn btn-primary" data-action="retry">Try again</button>`;
+  let title = 'Something went wrong', body = errorText(err), actions = html`${retry}${home}`;
+  if (err.status === 0 || err.code === 'network' || !navigator.onLine) {
+    title = 'You’re offline';
+    body = 'We couldn’t reach Squares Pool. Check your Wi-Fi or cell signal, then try again.';
+  } else if (err.status === 404 && path.startsWith('/s/')) {
+    title = 'This link doesn’t work anymore';
+    body = 'The organizer may have turned it off or sent a new one. Ask them for the current link.';
+    actions = home;
+  } else if (err.status === 404) {
+    title = 'We can’t find that board';
+    body = 'It may have been deleted, or you may not have access to it.';
+    actions = home;
+  } else if (err.status === 429 || err.code === 'rate_limited') {
+    title = 'Slow down a moment';
+    body = 'Too many requests from this device. Wait a minute, then try again.';
+  } else if (err.status >= 500) {
+    title = 'Our side hiccupped';
+    body = 'The server had a problem loading this page. It’s usually fixed by trying again in a moment.';
+  }
+  return html`<div class="empty is-error" role="alert"><h2>${title}</h2><p>${body}</p><div class="btn-row center">${actions}</div></div>`;
+}
+
+// ── Offline banner: shown while the device has no connection ─────────────
+function setOffline(off) {
+  let bar = document.getElementById('offline-bar');
+  if (off && !bar) {
+    bar = document.createElement('p');
+    bar.id = 'offline-bar';
+    bar.className = 'offline-bar';
+    bar.setAttribute('role', 'status');
+    bar.textContent = 'You’re offline. Scores and names may be out of date until you reconnect.';
+    document.getElementById('topbar').after(bar);
+  } else if (!off && bar) {
+    bar.remove();
+  }
+}
+window.addEventListener('offline', () => setOffline(true));
+window.addEventListener('online', () => {
+  setOffline(false);
+  // A page that failed while offline loads again by itself.
+  if (document.querySelector('#view .is-error')) route(); else toast('Back online.');
+});
+if (!navigator.onLine) setOffline(true);
 
 // Re-render the current view in place (keeps route).
 export async function rerender() {
@@ -116,6 +165,7 @@ document.addEventListener('click', async (e) => {
   if (!el) return;
   const action = el.dataset.action;
   if (action === 'close-sheet') { e.preventDefault(); closeSheet(); return; }
+  if (action === 'retry') { e.preventDefault(); route(); return; }
   if (state.view && state.view.onAction) {
     e.preventDefault();
     try { await state.view.onAction(action, el, ctx(), e); } catch (err) { toast(errorText(err), 'error'); }
