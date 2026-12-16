@@ -40,7 +40,7 @@
 npm ci
 npx cap add ios
 cp ios-plugin/PasskeyPlugin.swift ios-plugin/App.entitlements ios/App/App/
-npx cap sync ios
+npx cap sync ios   # also installs the Share, Haptics and NativeBiometric plugins
 npx cap open ios
 ```
 In Xcode:

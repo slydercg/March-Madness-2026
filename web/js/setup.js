@@ -2,7 +2,12 @@
 // reading a pasted list of names, placing names in open squares, spotting
 // near-duplicate spellings, and drawing a QR code as SVG markup.
 
-import qrcode from './vendor/qrcode.js';
+// The QR encoder (~56 KB) is only needed in the share sheet, so it loads on demand.
+let qrcode = null;
+export async function loadQr() {
+  if (!qrcode) qrcode = (await import('./vendor/qrcode.js')).default;
+  return qrcode;
+}
 
 export const MAX_NAME = 40;
 
@@ -101,6 +106,7 @@ export function mergeSpellings(grid, key, name) {
 
 /** A QR code as a standalone SVG string, built only from the code's own modules. */
 export function qrSvg(text, { margin = 4, title = 'QR code' } = {}) {
+  if (!qrcode) throw new Error('Call loadQr() before qrSvg()');
   const qr = qrcode(0, 'M');
   qr.addData(String(text));
   qr.make();

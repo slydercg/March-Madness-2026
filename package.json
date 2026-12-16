@@ -2,7 +2,7 @@
   "name": "squares-pool",
   "version": "1.0.0",
   "private": true,
-  "description": "Squares pool tracker for the NCAA men's tournament — web + iOS (Capacitor)",
+  "description": "Squares pool tracker for the NCAA men's tournament \u2014 web + iOS (Capacitor)",
   "scripts": {
     "server": "npm --prefix server start",
     "test": "npm --prefix server test",
@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@capacitor/core": "^9.2.0",
+    "@capacitor/haptics": "^9.0.0",
     "@capacitor/ios": "^9.2.0",
     "@capacitor/share": "^9.0.2",
     "@capgo/capacitor-native-biometric": "^9.0.1"

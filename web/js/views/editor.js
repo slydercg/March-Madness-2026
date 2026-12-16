@@ -8,10 +8,10 @@ import {
   confirmDialog, errorText,
 } from '../ui.js';
 import { boardEvent, eventSelect, eventList, eventLine, findEvent, rememberEvent } from '../events.js';
-import { shareLink, copyText } from '../native.js';
+import { shareLink, copyText, haptic } from '../native.js';
 import { refreshUser } from '../app.js';
 import { applyTeamColor } from '../color.js';
-import { parseNameList, placeNames, findDuplicates, mergeSpellings, filledCount, qrSvg, shareMessage } from '../setup.js';
+import { parseNameList, placeNames, findDuplicates, mergeSpellings, filledCount, qrSvg, loadQr, shareMessage } from '../setup.js';
 
 export const name = 'editor';
 export const back = () => '/admin';
@@ -359,7 +359,8 @@ function paintLook() {
 }
 
 // ── Share sheet: link, group text, QR code ────────────────────────────────
-function shareSheet() {
+async function shareSheet() {
+  await loadQr();
   const { url, message } = lastLink;
   openSheet('Share your board', html`
     <p class="sheet-text">Send the link to your group. Anyone with it can view the board but not change it.</p>
@@ -751,6 +752,7 @@ export async function onAction(action, el, ctx) {
     if (keep && b.winDigits) { keep.winDigits = b.winDigits.map(String); keep.loseDigits = b.loseDigits.map(String); draft = keep; dirty = true; }
     drawAnim = true;
     repaint();
+    haptic('draw');
     document.querySelector('.edit-scroll')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     setTimeout(() => { drawAnim = false; }, 4000);
     toast('Numbers drawn.');

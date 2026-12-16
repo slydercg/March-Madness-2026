@@ -54,6 +54,21 @@ export async function shareLink({ title, text, url }) {
   return 'fallback';
 }
 
+// Haptics: a light tap of feedback on the iPhone (Taptic Engine), a short buzz on
+// Android browsers, nothing elsewhere. kind: 'success' (a win) | 'draw' (numbers in).
+export async function haptic(kind = 'success') {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const h = nativePlugin('Haptics');
+  if (h) {
+    try {
+      if (kind === 'success') await h.notification({ type: 'SUCCESS' });
+      else await h.impact({ style: 'MEDIUM' });
+    } catch { /* plugin missing in this build */ }
+    return;
+  }
+  if (navigator.vibrate) navigator.vibrate(kind === 'success' ? [30, 60, 30] : 20);
+}
+
 export function smsHref(text, url) {
   // `sms:?&body=` works on iOS and Android.
   return 'sms:?&body=' + encodeURIComponent(`${text} ${url}`);

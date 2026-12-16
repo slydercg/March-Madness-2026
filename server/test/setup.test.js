@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseNameList, placeNames, findDuplicates, mergeSpellings, qrSvg, filledCount } from '../../web/js/setup.js';
+import { parseNameList, placeNames, findDuplicates, mergeSpellings, qrSvg, loadQr, filledCount } from '../../web/js/setup.js';
 
 const empty = () => Array.from({ length: 10 }, () => Array(10).fill(''));
 
@@ -44,7 +44,8 @@ test('findDuplicates groups spellings of the same name; mergeSpellings unifies t
   assert.equal(findDuplicates(m).length, 1);
 });
 
-test('qrSvg returns a self-contained SVG with no markup from its input', () => {
+test('qrSvg returns a self-contained SVG with no markup from its input', async () => {
+  await loadQr();
   const svg = qrSvg('https://playsquarespool.com/#/s/abc', { title: 'Board <script>' });
   assert.match(svg, /^<svg [^>]*viewBox="0 0 \d+ \d+"/);
   assert.doesNotMatch(svg, /<script/);

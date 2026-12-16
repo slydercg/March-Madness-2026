@@ -230,6 +230,20 @@ or Clubhouse a one-file swap if study C prefers them.
 - App Store screenshots taken from the new design.
 - Performance budget: first paint under 1 s on a mid-range phone, no layout shift on the grid.
 
+**Status (web side done):**
+- Safe areas: notch and home-indicator insets on the top bar, tab bar, sheets, toasts and sticky save bar.
+- Haptics: a success tap when your name wins a game and a medium tap when the numbers are drawn
+  (the board watcher and the organizer). `@capacitor/haptics` on iOS, a short vibration on Android
+  browsers, nothing with Reduce Motion on.
+- Share: the system share sheet on iOS (`@capacitor/share`) and on phones (`navigator.share`).
+- Face ID: sign-in token in the Keychain behind Face ID (`@capgo/capacitor-native-biometric`).
+- Performance, measured on a Pixel 5 profile with 4x CPU slowdown: every module is preloaded in
+  parallel (was a four-level import waterfall), the QR encoder loads only with the share sheet,
+  and the top bar's height is reserved so the page doesn't jump. Landing page layout shift went
+  from 0.072 to 0.0001; the board shows 0. First paint is about 0.46 s locally; on production
+  it was 1.9 s before this change, and gets measured again after deploy.
+- Still to do on the Mac: the iOS build, screenshots, and testing on a device.
+
 ### Timeline
 
 | Week | Research | Build |

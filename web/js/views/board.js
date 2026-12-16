@@ -10,6 +10,8 @@ import {
 } from '../ui.js';
 import { boardEvent } from '../events.js';
 import { applyTeamColor } from '../color.js';
+import { winningsFor } from '../status.js';
+import { haptic } from '../native.js';
 
 export const name = 'board';
 export const back = (p) => (p.shareToken ? null : '/boards');
@@ -702,9 +704,16 @@ export function mounted(ctx) {
     if (document.hidden || !polling) return;
     try {
       const wasDrawn = drawn();
+      const before = winningsFor(view, findName);
       view = await load(ctx.params);
+      const after = winningsFor(view, findName);
+      if (before && after && after.wins > before.wins) {
+        haptic('success');
+        toast(`${findName.trim()} just won ${money(after.total - before.total)}!`);
+      }
       if (!wasDrawn && drawn()) {
         revealDraw = true; tab = 'board';
+        haptic('draw');
         toast('The numbers are in!');
         repaint(ctx);
         document.querySelector('.grid-scroll')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
