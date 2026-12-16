@@ -222,8 +222,8 @@ or Clubhouse a one-file swap if study C prefers them.
   - Empty and error states: no boards (paste a link or set one up), board with no names yet,
     dead share link, missing board, offline (with a banner and automatic reload when back
     online), rate-limited and server errors, each with one next step and a Try again button.
-  - Logo: four sport-neutral options were drawn for review; the current basketball mark stays
-    until one is chosen (it is one file, `web/assets/icon.svg`, plus `icon.png`).
+  - Logo: four sport-neutral options were reviewed; logo D ("Bold grid") replaced the
+    basketball mark in `web/assets/icon.svg` and `icon.png`.
 
 ### Phase 4: Polish and iOS (3–4 days, needs the Mac build)
 - Safe areas, haptics on a win and on the draw, native share sheet, Face ID flow.

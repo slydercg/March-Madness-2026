@@ -5,6 +5,11 @@
 1. **"March Madness" is an NCAA registered trademark.** Apple rejects apps that use
    third-party marks in the name, icon or screenshots without permission (Guideline 5.2.1).
    **Decided: the app is named "Squares Pool"** (name, icon, page title, passkey prompt).
+   **App icon:** logo D ("Bold grid": white grid, gold winning square, navy). Source is
+   `web/assets/icon.png` (1024 × 1024, square corners, no transparency, as Apple requires);
+   in Xcode, drop it into `App/Assets.xcassets/AppIcon` as the single 1024 size. The rounded
+   `web/assets/icon.svg` is the web favicon and top-bar mark. The old hornet and basketball
+   files at the repository root are unused.
    Keep NCAA logos and "March Madness" out of screenshots and the listing too, and describe
    it as tracking "the college basketball tournament". The repo name can stay.
 2. **Real-money gaming (Guideline 5.3).** A squares pool with cash payouts can be read as
