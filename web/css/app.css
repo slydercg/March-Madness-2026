@@ -440,6 +440,9 @@ button.list-row:disabled { cursor: default; color: var(--ink-3); }
 .unit-side .holder { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .unit-side .holder.is-leading { font-weight: 500; color: var(--ink-2); }
 
+/* The hidden attribute must win over display rules such as .toast-root's flex. */
+[hidden] { display: none !important; }
+
 /* ── Sheet, toast ────────────────────────────────────────────────────── */
 #sheet-root { position: fixed; inset: 0; z-index: 50; }
 .sheet-backdrop { position: absolute; inset: 0; background: rgb(0 0 0 / 0.35); }
