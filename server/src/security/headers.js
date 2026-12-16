@@ -20,9 +20,23 @@ export const PERMISSIONS_POLICY = 'camera=(self), geolocation=(), microphone=(),
 
 const kebab = s => s.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
 
-// Plain header map for responses that do not pass through helmet.
-export function staticHeaders() {
-  const csp = Object.entries(CSP_DIRECTIVES)
+// Cloudflare adds two scripts to HTML pages on the edge: the Bot Fight Mode JS detection
+// loader (inline, then /cdn-cgi/challenge-platform/... on our own origin) and the Web
+// Analytics beacon. Cloudflare copies the nonce from our CSP header onto the scripts it
+// injects, so a fresh nonce per HTML response lets them run without 'unsafe-inline'.
+const EDGE_SCRIPT_SRC = ['https://static.cloudflareinsights.com'];
+const EDGE_CONNECT_SRC = ['https://cloudflareinsights.com'];
+
+// Plain header map for responses that do not pass through helmet. Pass a nonce for HTML.
+export function staticHeaders({ nonce } = {}) {
+  const directives = nonce
+    ? {
+        ...CSP_DIRECTIVES,
+        scriptSrc: [...CSP_DIRECTIVES.scriptSrc, `'nonce-${nonce}'`, ...EDGE_SCRIPT_SRC],
+        connectSrc: [...CSP_DIRECTIVES.connectSrc, ...EDGE_CONNECT_SRC],
+      }
+    : CSP_DIRECTIVES;
+  const csp = Object.entries(directives)
     .map(([k, v]) => [kebab(k), ...v].join(' '))
     .join('; ');
   return {

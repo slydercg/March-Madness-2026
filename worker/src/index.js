@@ -67,20 +67,32 @@ export default {
 
 const decoded = new Map();
 
+function newNonce() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return btoa(String.fromCharCode(...bytes));
+}
+
 // Serves the embedded client with the same security headers the Node server sends.
 function serveStatic(request, path) {
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
   const key = path === '/' ? '/index.html' : path;
   const file = WEB_FILES[key];
-  const headers = new Headers(staticHeaders());
+  const isHtml = key.endsWith('.html');
+  // HTML gets a fresh CSP nonce on every response (see headers.js), so it is never cached
+  // or revalidated: a 304 would pair a new nonce with an old body and block the scripts.
+  const headers = new Headers(staticHeaders(isHtml ? { nonce: newNonce() } : {}));
   if (!file) {
     headers.set('Content-Type', 'text/plain; charset=utf-8');
     return new Response('Not found', { status: 404, headers });
   }
   headers.set('Content-Type', file.type);
-  headers.set('ETag', file.etag);
-  headers.set('Cache-Control', key.endsWith('.html') ? 'no-cache' : 'public, max-age=300');
-  if (request.headers.get('If-None-Match') === file.etag) return new Response(null, { status: 304, headers });
+  if (isHtml) {
+    headers.set('Cache-Control', 'no-store');
+  } else {
+    headers.set('ETag', file.etag);
+    headers.set('Cache-Control', 'public, max-age=300');
+    if (request.headers.get('If-None-Match') === file.etag) return new Response(null, { status: 304, headers });
+  }
   if (!decoded.has(key)) decoded.set(key, Uint8Array.from(atob(file.b64), c => c.charCodeAt(0)));
   return new Response(request.method === 'HEAD' ? null : decoded.get(key), { headers });
 }
