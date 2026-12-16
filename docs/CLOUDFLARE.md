@@ -93,12 +93,12 @@ cd worker && npm run smoke
    - **Rate limit:** one rule for paths that start with `/api/auth/`, 10 requests per 10 seconds per IP, blocks for 10 seconds. Tested: past the limit, Cloudflare answers `429` with `error code: 1015` and `Retry-After`. Other paths stay `200`, and the block lifts after about 10 seconds. The app's own per-IP limits (auth 20/15 min) still sit behind it.
    - **Bot Fight Mode:** on. Cloudflare adds an inline JS-detection script (`/cdn-cgi/challenge-platform/...`) and the Web Analytics `beacon.min.js` to HTML pages. The Worker sends a fresh CSP nonce with every HTML response (`script-src 'self' 'nonce-…' https://static.cloudflareinsights.com`), and Cloudflare copies it onto the scripts it injects, so both run without `'unsafe-inline'`. HTML is served `Cache-Control: no-store` with no ETag, because a 304 would pair a new nonce with an old body. Other files keep their ETag and 5-minute cache. Verified in a browser: no CSP errors, and the detection script loads and reports.
 7. **iOS API origin:** done. The app calls `https://playsquarespool.com` by default (`web/js/api.js`); the web build stays same-origin.
-8. **Sign-up CAPTCHA (Cloudflare Turnstile):** the code is live. It turns on when both keys exist; until then sign-up works without it.
-   1. Dashboard → Turnstile → Add widget: name "Squares Pool sign-up", hostnames `playsquarespool.com` and `localhost` (the iOS app's page runs at `capacitor://localhost`), mode **Managed**.
-   2. Put the **site key** (public) in `worker/wrangler.jsonc` as `TURNSTILE_SITE_KEY`. It must live there: `wrangler deploy` replaces dashboard variables with the file's.
-   3. Add the **secret key** as a Worker secret named `TURNSTILE_SECRET_KEY` (Workers & Pages → squares-pool → Settings → Variables and Secrets, type Secret). Secrets survive deploys.
-   - The server checks each token with Cloudflare's siteverify (action `signup`) and refuses sign-up if the check fails or can't be reached. The widget is invisible unless Cloudflare needs a click.
-   - With the check on, `npm run smoke` against production confirms tokenless sign-up is refused and skips the account steps, because only a browser can get a token. The server tests and `wrangler dev` (check off) cover those steps.
-9. **Still to do:** create the Turnstile widget (step 8) and test iOS sign-up on a device.
+8. ~~Sign-up CAPTCHA (Cloudflare Turnstile)~~: on since 2026-12-16.
+   - Widget "Squares Pool sign-up", mode Managed, hostnames `playsquarespool.com` and `localhost` (the iOS app's page runs at `capacitor://localhost`). Site key `0x4AAAAAAGyu7RFGBjyjgWm0` is in `worker/wrangler.jsonc` as `TURNSTILE_SITE_KEY`; it must live there because `wrangler deploy` replaces dashboard variables with the file's. The secret is the Worker secret `TURNSTILE_SECRET_KEY` and survives deploys.
+   - The server checks each token with Cloudflare's siteverify (action `signup`) and refuses sign-up if the check fails or can't be reached. The widget is invisible unless Cloudflare needs a click. Both keys must be set for the check to run; without them, sign-up works without it (local development and tests).
+   - Verified in production: sign-up with no token or a forged token returns `400 captcha`.
+   - `npm run smoke` against production now checks that and skips the account steps, because only a browser can get a token. The server tests and `wrangler dev` (check off) cover those steps.
+   - Deploys that change API code take a few minutes to reach the Durable Object. Wait before deciding a change didn't ship.
+9. **Still to do:** a real sign-up in a browser, and one in the iOS app on a device.
 
 There was no data to migrate. The Node server stays as the local and test runtime.
