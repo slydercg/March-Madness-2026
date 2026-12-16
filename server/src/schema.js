@@ -95,6 +95,12 @@ export const MIGRATIONS = [
   `
   ALTER TABLE boards ADD COLUMN game_id TEXT;
   `,
+  // v4: a board's look. Team color (#rrggbb) and an optional "Presented by" sponsor.
+  `
+  ALTER TABLE boards ADD COLUMN team_color TEXT;
+  ALTER TABLE boards ADD COLUMN sponsor_name TEXT;
+  ALTER TABLE boards ADD COLUMN sponsor_url TEXT;
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,

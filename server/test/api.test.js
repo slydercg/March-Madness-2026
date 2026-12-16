@@ -279,6 +279,32 @@ test('tipoff lock: content edits return 423 after tipoff; viewing still works', 
   tipoff = '2099-03-16T22:40:00.000Z';
 });
 
+test('board look: team color and sponsor validate, survive the lock, and reach the view with the draw time', async () => {
+  const look = (body, token = adminA) => call('PATCH', `/api/admin/boards/${boardId}/look`, { token, body });
+  assert.equal((await look({ teamColor: 'gold' })).status, 400);
+  assert.equal((await look({ sponsor: { name: 'Pizza Co', url: 'javascript:alert(1)' } })).status, 400);
+  assert.equal((await look({ sponsor: { name: 'Pizza Co', url: 'http://pizza.example' } })).status, 400);
+  assert.equal((await look({ teamColor: '#123456' }, viewer)).status, 404);
+  const ok = await look({ teamColor: '#FFC72C', sponsor: { name: '  Tony’s <b>Pizza</b> ', url: 'https://pizza.example/' } });
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  assert.equal(ok.json.board.teamColor, '#ffc72c');
+  assert.equal(ok.json.board.sponsor.url, 'https://pizza.example/');
+  assert.equal(ok.json.board.sponsor.name, 'Tony’s <b>Pizza</b>'); // stored as text; the client escapes on output
+
+  assert.equal((await call('POST', `/api/admin/boards/${boardId}/randomize-digits`, { token: adminA })).status, 200);
+  tipoff = new Date(Date.now() - 1000).toISOString();
+  assert.equal((await look({ sponsor: null })).status, 200, 'look can change after lock');
+  const v = await call('GET', `/api/boards/${boardId}/view`, { token: viewer });
+  assert.equal(v.json.board.teamColor, '#ffc72c');
+  assert.equal(v.json.board.sponsor, null);
+  assert.ok(Date.parse(v.json.board.drawnAt) > 0, 'drawnAt is the draw time');
+  tipoff = '2099-03-16T22:40:00.000Z';
+  // Typing digits in by hand clears the "drawn" record.
+  const d = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  await call('PATCH', `/api/admin/boards/${boardId}`, { token: adminA, body: { winDigits: d, loseDigits: d } });
+  assert.equal((await call('GET', `/api/boards/${boardId}/view`, { token: viewer })).json.board.drawnAt, null);
+});
+
 test('import-image rejects non-images by content sniffing (not Content-Type)', async () => {
   const fd = new FormData();
   fd.append('image', new Blob(['<?php echo 1; ?>'], { type: 'image/png' }), 'board.png');

@@ -29,6 +29,14 @@ export function payoutsFor(eventId) {
   }).strict();
 }
 // Shape check only; the keys are checked against the board's event in update().
+// The board's look is cosmetic, so it can change after the board locks.
+export const TeamColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a color like #ffc72c.').transform(s => s.toLowerCase()).nullable();
+const SponsorUrl = z.string().trim().max(200).url('Use a full web address, like https://example.com.')
+  .refine(u => /^https:\/\//i.test(u), 'Use an address that starts with https://.');
+export const Sponsor = z.object({
+  name: z.string().max(80).transform(cleanName).pipe(z.string().min(2, 'Use at least 2 characters').max(40)),
+  url: SponsorUrl.nullable().optional(),
+}).strict().nullable();
 export const Payouts = z.object({ rounds: z.record(z.string().max(8), RoundCfg) }).strict();
 
 function hydrate(row) {
@@ -44,6 +52,8 @@ function hydrate(row) {
     winDigits: row.win_digits ? JSON.parse(row.win_digits) : null,
     loseDigits: row.lose_digits ? JSON.parse(row.lose_digits) : null,
     payouts: JSON.parse(row.payouts),
+    teamColor: row.team_color || null,
+    sponsor: row.sponsor_name ? { name: row.sponsor_name, url: row.sponsor_url || null } : null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -182,6 +192,18 @@ export function createBoardStore(db, tournament) {
         audit(board.id, userId, action, { fields: Object.keys(patch) });
         return this.get(board.id);
       });
+    },
+
+    updateLook(board, userId, look) {
+      const next = {
+        teamColor: look.teamColor !== undefined ? look.teamColor : board.teamColor,
+        sponsor: look.sponsor !== undefined ? look.sponsor : board.sponsor,
+      };
+      db.prepare('UPDATE boards SET team_color = ?, sponsor_name = ?, sponsor_url = ?, updated_at = ? WHERE id = ?')
+        .run(next.teamColor, next.sponsor ? next.sponsor.name : null, next.sponsor ? next.sponsor.url || null : null,
+          now().toISOString(), board.id);
+      audit(board.id, userId, 'board.look_changed', { fields: Object.keys(look) });
+      return this.get(board.id);
     },
 
     remove(board, userId) {

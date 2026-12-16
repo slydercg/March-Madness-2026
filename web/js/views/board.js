@@ -9,6 +9,7 @@ import {
   tabIcons, liveDot, errorText,
 } from '../ui.js';
 import { boardEvent } from '../events.js';
+import { applyTeamColor } from '../color.js';
 
 export const name = 'board';
 export const back = (p) => (p.shareToken ? null : '/boards');
@@ -27,6 +28,7 @@ let showAllActivity = false;
 let selectedDay = null;
 let findName = '';
 let pollTimer = null;
+let revealDraw = false;    // the numbers just appeared while this page was open: animate them in
 
 const ev = () => boardEvent(view);
 const quarters = () => ev().scoring === 'quarters';
@@ -75,6 +77,7 @@ function shell(state) {
         ${view.role === 'admin' ? html`<a class="btn btn-secondary btn-sm" href="#/admin/b/${b.id}">Edit</a>` : ''}
         ${canSave ? html`<button class="btn btn-primary btn-sm" data-action="follow">Save to my boards</button>` : ''}
       </header>
+      ${sponsorSlot(b)}
       ${view.role === 'link' && !state.user ? html`
         <p class="banner">You’re viewing a read-only link. <a href="#/signup">Create an account</a> to keep this board in one place.</p>` : ''}
       <div class="segmented tabs-wide" role="tablist" aria-label="Board sections">
@@ -87,6 +90,25 @@ function shell(state) {
             ${TAB_ICON[k]()}<span>${label}</span></button>`)}
       </nav>
     </section>`;
+}
+
+// One "Presented by" line per board. The link opens in a new tab and passes no referrer.
+function sponsorSlot(b) {
+  const sp = b.sponsor;
+  if (!sp) return '';
+  const inner = html`<span class="sponsor-label">Presented by</span><span class="sponsor-name">${sp.name}</span>`;
+  return sp.url
+    ? html`<a class="sponsor" href="${sp.url}" target="_blank" rel="sponsored noopener noreferrer">${inner}</a>`
+    : html`<p class="sponsor">${inner}</p>`;
+}
+
+// How the numbers got there, so everyone can see the draw was fair.
+function drawRecord() {
+  const b = view.board;
+  if (!drawn()) return '';
+  return b.drawnAt
+    ? `Numbers drawn at random by Squares Pool, ${fmtDayLong(b.drawnAt)} at ${fmtTime(b.drawnAt)}.`
+    : 'Numbers entered by the organizer.';
 }
 
 function panel() {
@@ -210,7 +232,9 @@ function preStart() {
         <span class="hero-stat-label">until ${e.startWord || 'the start'} · ${fmtDayLong(b.tipoff)}, ${fmtTime(b.tipoff)}</span>
       </div>
       <ul class="checks">
-        <li class="${drawn() ? 'is-done' : ''}">${drawn() ? 'Numbers drawn' : 'Numbers not drawn yet'}</li>
+        <li class="${drawn() ? 'is-done' : ''}">${drawn()
+          ? (b.drawnAt ? html`<span>Numbers drawn ${fmtDayLong(b.drawnAt)}, ${fmtTime(b.drawnAt)}</span>` : 'Numbers set by the organizer')
+          : 'Numbers not drawn yet. Keep this page open to watch the draw.'}</li>
         <li class="${filled === 100 ? 'is-done' : ''}"><span><span class="num">${filled}</span> of 100 squares filled</span></li>
         <li class="is-info">Pays ${pays}</li>
       </ul>
@@ -445,15 +469,15 @@ function gridTab() {
     <h2 class="list-label">The board${q ? html` <span class="label-aside">Your squares are outlined</span>` : ''}</h2>
     ${(!W || !L) && b.locked ? html`<p class="banner">Numbers not drawn yet. Your organizer draws them before ${sw}; they show here as soon as they do.</p>` : ''}
     <div class="grid-scroll" tabindex="0" aria-label="Pool grid. Columns are ${ax.colWho}’s last digit; rows are ${ax.rowWho}’s last digit.">
-      <table class="pool">
+      <table class="pool${revealDraw ? ' is-revealing' : ''}">
         <caption class="sr-only">Pool grid</caption>
         <thead>
           <tr><th class="corner" scope="col"><span class="axis-w">${ax.colShort}</span><span class="axis-l">${ax.rowShort}</span></th>
-            ${Array.from({ length: 10 }, (_, c) => html`<th scope="col" class="num">${W ? W[c] : '–'}</th>`)}</tr>
+            ${Array.from({ length: 10 }, (_, c) => html`<th scope="col" class="num rv rv-${c}">${W ? W[c] : '–'}</th>`)}</tr>
         </thead>
         <tbody>
           ${b.grid.map((row, ri) => html`
-            <tr><th scope="row" class="num">${L ? L[ri] : '–'}</th>
+            <tr><th scope="row" class="num rv rv-${ri + 10}">${L ? L[ri] : '–'}</th>
               ${row.map((nm, ci) => {
                 const w = wins[ri + ':' + ci];
                 const hit = q && nm && nm.toLowerCase().includes(q);
@@ -468,7 +492,7 @@ function gridTab() {
         </tbody>
       </table>
     </div>
-    <p class="fine">${gridHint(ax)}</p>`;
+    <p class="fine">${gridHint(ax)}${drawn() ? html` ${drawRecord()}` : ''}</p>`;
 }
 
 function gridHint(ax) {
@@ -617,6 +641,7 @@ function repaint(ctx) {
   const scroll = main.querySelector('.grid-scroll');
   const sx = scroll ? scroll.scrollLeft : 0;
   mount(main, shell(ctx.state));
+  applyTeamColor(document.documentElement, view.board.teamColor);
   const s2 = main.querySelector('.grid-scroll');
   if (s2) s2.scrollLeft = sx;
 }
@@ -661,23 +686,42 @@ function setFind(v) {
   else localStorage.removeItem('find:' + view.board.id);
 }
 
-// ── Polling (every 60s while visible) ─────────────────────────────────────
+// ── Polling: every minute while visible; every 15 seconds while the board waits for its
+// numbers, so people can watch the draw happen. ──────────────────────────────
+let polling = false;
 export function mounted(ctx) {
   stopPolling();
-  const tick = async () => {
-    if (document.hidden) return;
-    try {
-      view = await load(ctx.params);
-      if (!document.querySelector('.sheet') && document.activeElement?.id !== 'find-name') repaint(ctx);
-    } catch (err) { if (err.status === 401 || err.status === 403 || err.status === 404) { stopPolling(); toast(errorText(err), 'error'); } }
+  polling = true;
+  const schedule = () => {
+    clearTimeout(pollTimer);
+    if (polling && !document.hidden) pollTimer = setTimeout(tick, !drawn() && !view.board.locked ? 15_000 : 60_000);
   };
-  pollTimer = setInterval(tick, 60_000);
-  document.addEventListener('visibilitychange', onVis);
+  async function tick() {
+    if (document.hidden || !polling) return;
+    try {
+      const wasDrawn = drawn();
+      view = await load(ctx.params);
+      if (!wasDrawn && drawn()) {
+        revealDraw = true; tab = 'board';
+        toast('The numbers are in!');
+        repaint(ctx);
+        document.querySelector('.grid-scroll')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => { revealDraw = false; }, 4000);
+      } else if (!document.querySelector('.sheet') && document.activeElement?.id !== 'find-name') repaint(ctx);
+    } catch (err) {
+      if (err.status === 401 || err.status === 403 || err.status === 404) { stopPolling(); toast(errorText(err), 'error'); return; }
+    }
+    schedule();
+  }
+  applyTeamColor(document.documentElement, view.board.teamColor);
+  schedule();
   function onVis() { if (!document.hidden) tick(); }
+  document.addEventListener('visibilitychange', onVis);
   mounted._onVis = onVis;
 }
 function stopPolling() {
-  clearInterval(pollTimer); pollTimer = null;
+  polling = false;
+  clearTimeout(pollTimer); pollTimer = null;
   if (mounted._onVis) document.removeEventListener('visibilitychange', mounted._onVis);
 }
-export function unmount() { stopPolling(); }
+export function unmount() { stopPolling(); applyTeamColor(document.documentElement, null); }

@@ -83,6 +83,7 @@ Games per round used for pool totals: `{0:4,1:32,2:16,3:8,4:4,5:2,6:1}`.
 | GET | `/admin/boards/:id` | – | full board + admins + shareLinks + audit (last 50) |
 | PATCH | `/admin/boards/:id` | any of `{name, grid, winDigits, loseDigits, payouts}` | 423 after tipoff |
 | POST | `/admin/boards/:id/randomize-digits` | – | server CSPRNG shuffle of both axes; 423 after tipoff |
+| PATCH | `/admin/boards/:id/look` | any of `{teamColor: "#rrggbb"\|null, sponsor: {name, url?: "https://…"\|null}\|null}` | `{board}`. Cosmetic, so allowed after tipoff. Sponsor URLs must be https. |
 | DELETE | `/admin/boards/:id` | – | 409 if this is the caller's only board |
 | POST | `/admin/boards/:id/admins` | `{email}` | add co-admin (existing account). Max 2 admins → 409 |
 | DELETE | `/admin/boards/:id/admins/:userId` | – | 409 if last admin, or if it would leave that user with 0 boards |
@@ -159,6 +160,7 @@ Same shape as before, plus `event` (id). Games now also carry:
   - `feed`: `{ source: "espn"|"projected", updatedAt, partial }`
   - each `results[]` item gains `payoutKey` (key into `payouts.rounds` and `event.payoutUnits`) and `unitLabel` (for example "Halftime" or "Wild Card"). Quarter-scored events produce up to 4 results for the one game.
   - `leaderboard[].byRound` is keyed by `payoutKey`.
+  - `board.teamColor` (`"#rrggbb"` or null), `board.sponsor` (`{name, url}` or null), and `board.drawnAt`: when the numbers now on the board were drawn by the server, or null if there are none or they were typed in by hand.
 
 ### `GET /api/admin/feeds/:event?refresh=1` (signed-in admins of any board)
 Score-feed health for the admin "Game & score feed" panel. `refresh=1` bypasses the cache, at most once per 30 s per event; extra refreshes get the cached result.

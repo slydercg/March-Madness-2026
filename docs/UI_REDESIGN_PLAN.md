@@ -186,6 +186,23 @@ or Clubhouse a one-file swap if study C prefers them.
 - Share sheet: a link, a QR code for printing, and a ready-to-send group-text message.
 - **Target:** a new organizer creates, fills (paste 100 names), draws and shares in under 5
   minutes, with no help.
+- **Status: built and deployed (Dec 16).**
+  - Setup checklist on the editor (event, payouts, names, draw, share), hidden once all five
+    are done. Each step jumps to its section.
+  - Names: "Paste a list" (one per line, `x3` for multiple squares, random or in-order
+    placement into open squares only), a live "87/100 sold" count, autocomplete from names
+    already on the board, and duplicate-spelling warnings with a one-tap fix.
+  - Draw: confirms first (warns if squares are still open), then the numbers animate in. The
+    draw time is recorded and shown to participants ("drawn at random by Squares Pool on…");
+    numbers typed by hand say so instead. Participant pages check every 15 seconds while
+    waiting for the numbers, so people can watch the draw arrive.
+  - Share sheet: link, an editable group text, a QR code (decoded and checked in testing), a
+    printable one-page sign, and a QR download.
+  - Team color (10 presets or any color, contrast-corrected) and a "Presented by" sponsor
+    line, both changeable after the lock. This settles decision 2 (any color).
+  - Changed from the plan: sharing is not blocked while the board is unfinished. The organizer
+    is told what is missing and can share anyway, because many pools share the link to sell
+    the squares. "Price" is not in this phase; boards have no per-square price yet.
 
 ### Phase 3: Front door and empty states (3–4 days)
 - Landing page: what it is in one sentence, a real board preview, and one call to action for

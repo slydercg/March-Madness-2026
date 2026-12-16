@@ -488,3 +488,78 @@ button.list-row:disabled { cursor: default; color: var(--ink-3); }
 #view { min-width: 0; }
 .savebar:not(.is-dirty) { display: none; }
 input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+
+/* ── Phase 2: organizer setup ───────────────────────────────────────────── */
+.setup { border-color: var(--accent); }
+.setup-steps { list-style: none; margin: var(--s3) 0 0; padding: 0; display: grid; gap: 2px; }
+.setup-btn { width: 100%; display: flex; align-items: center; gap: var(--s3); padding: var(--s2) 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-sm); }
+.setup-btn:hover .setup-label { text-decoration: underline; }
+.setup-mark { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--line-strong); color: var(--ink-2); font-family: var(--font-num); font-weight: 700; }
+.setup-step.is-done .setup-mark { border-color: var(--money); background: var(--money); color: var(--surface); }
+.setup-text { display: grid; gap: 1px; }
+.setup-label { font-weight: 600; color: var(--ink); }
+.setup-step.is-done .setup-label { color: var(--ink-2); }
+.setup-detail { font-size: var(--fs-sm); color: var(--ink-3); }
+.is-flash { animation: flash 1.2s ease-out; }
+@keyframes flash { 0%, 30% { box-shadow: 0 0 0 3px var(--focus); } 100% { box-shadow: 0 0 0 0 transparent; } }
+
+.sold { margin-left: var(--s2); font-family: var(--font-num); font-weight: 700; font-size: var(--fs-md); color: var(--ink-3); }
+.sold.is-full { color: var(--money); }
+.drawn-line { font-size: var(--fs-sm); color: var(--ink-2); margin: var(--s2) 0; }
+.dup-list { margin: var(--s2) 0 0; padding-left: var(--s4); display: grid; gap: var(--s1); }
+.dup-list .btn { margin-left: var(--s1); }
+.radios { border: 0; padding: 0; margin: 0; display: grid; gap: var(--s2); }
+.radio { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-sm); color: var(--ink); }
+textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--fs-md); padding: var(--s3); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); resize: vertical; }
+
+/* Team color and sponsor */
+.swatches { border: 0; padding: 0; margin: var(--s3) 0; display: flex; flex-wrap: wrap; gap: var(--s2); }
+.swatch { position: relative; display: inline-flex; align-items: center; gap: var(--s1); min-height: 40px; min-width: 40px; padding: 4px; border-radius: 999px; border: 2px solid transparent; cursor: pointer; font-size: var(--fs-sm); color: var(--ink-2); }
+.swatch input[type="radio"] { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.swatch:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.swatch.is-on { border-color: var(--ink); }
+.swatch.is-none, .swatch.is-custom { padding: 4px var(--s3); border-color: var(--line-strong); }
+.swatch.is-none.is-on, .swatch.is-custom.is-on { border-color: var(--ink); color: var(--ink); }
+.swatch-chip { width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
+.swatch input[type="color"] { width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
+.look-preview { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; padding: var(--s3); margin-bottom: var(--s3); border-radius: var(--radius); background: var(--bg); }
+.look-link { color: var(--accent); font-weight: 600; text-decoration: underline; }
+.cell-chip { padding: 2px var(--s2); border: 2px solid var(--accent); background: var(--hit); border-radius: var(--radius-sm); font-size: var(--fs-sm); color: var(--ink); }
+.board > .sponsor { margin: 0 0 var(--s4); }
+a.sponsor:hover .sponsor-name { text-decoration: underline; }
+
+/* Share sheet */
+.share textarea, #share-msg { min-height: 96px; }
+.qr-block { display: flex; gap: var(--s4); align-items: center; margin: var(--s4) 0; flex-wrap: wrap; }
+.qr { width: 160px; flex: none; border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--line); }
+.qr svg, .print-qr svg { display: block; width: 100%; height: auto; }
+.qr-side { flex: 1 1 180px; }
+.print-sign { display: none; }
+
+@media print {
+  body.printing-sign > *:not(.print-sign) { display: none !important; }
+  body.printing-sign { background: #fff; }
+  body.printing-sign .print-sign { display: block !important; text-align: center; color: #000; padding: 0.5in; font-family: var(--font); }
+  .print-kicker { font-size: 14pt; letter-spacing: 0.08em; text-transform: uppercase; margin: 0; }
+  .print-title { font-family: var(--font-display); font-size: 40pt; line-height: 1.05; margin: 8pt 0 4pt; }
+  .print-sub { font-size: 14pt; margin: 0 0 18pt; }
+  .print-qr { width: 4.5in; max-width: 100%; margin: 0 auto 18pt; }
+  .print-how { font-size: 16pt; max-width: 5.5in; margin: 0 auto 12pt; }
+  .print-sponsor { font-size: 13pt; }
+}
+
+/* The draw: numbers drop in one by one, across the top and then down the side. */
+.is-revealing .rv { animation: rv-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes rv-in {
+  0% { opacity: 0; transform: translateY(-10px) scale(0.6); }
+  60% { opacity: 1; transform: translateY(0) scale(1.12); background: var(--hit); }
+  100% { transform: none; }
+}
+.rv-1 { animation-delay: 0.12s; } .rv-2 { animation-delay: 0.24s; } .rv-3 { animation-delay: 0.36s; } .rv-4 { animation-delay: 0.48s; }
+.rv-5 { animation-delay: 0.6s; } .rv-6 { animation-delay: 0.72s; } .rv-7 { animation-delay: 0.84s; } .rv-8 { animation-delay: 0.96s; }
+.rv-9 { animation-delay: 1.08s; } .rv-10 { animation-delay: 1.3s; } .rv-11 { animation-delay: 1.42s; } .rv-12 { animation-delay: 1.54s; }
+.rv-13 { animation-delay: 1.66s; } .rv-14 { animation-delay: 1.78s; } .rv-15 { animation-delay: 1.9s; } .rv-16 { animation-delay: 2.02s; }
+.rv-17 { animation-delay: 2.14s; } .rv-18 { animation-delay: 2.26s; } .rv-19 { animation-delay: 2.38s; }
+@media (prefers-reduced-motion: reduce) {
+  .is-revealing .rv, .is-flash { animation: none; }
+}

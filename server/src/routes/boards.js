@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { config, now } from '../config.js';
 import { secureShuffle } from '../security/crypto.js';
 import { requireUser, validate, limiters, notFound, bad, HttpError } from '../security/middleware.js';
-import { BoardName, Grid, Digits, Payouts, EventId, GameId } from '../services/boards.js';
+import { BoardName, Grid, Digits, Payouts, EventId, GameId, TeamColor, Sponsor } from '../services/boards.js';
 import { computeBoardResults, buildActivity } from '../services/pool.js';
 import { EVENT_IDS, DEFAULT_EVENT, getEvent, gameOption } from '../services/events.js';
 import { importBoardImage, sniffImageType, ImportError } from '../services/boardImport.js';
@@ -42,12 +42,17 @@ export function boardRoutes({ db, boards, tournament }) {
     const event = await tournament.describe(board.event, board.season, board.gameId);
     const computed = computeBoardResults(board, t.games);
     const auditRows = db.prepare('SELECT action, at FROM audit_log WHERE board_id = ? ORDER BY id DESC LIMIT 100').all(board.id);
+    // When the numbers now on the board were drawn: the last draw, unless they were typed in since.
+    const lastDigits = db.prepare(`SELECT action, at FROM audit_log WHERE board_id = ? AND (action = 'board.digits_drawn'
+      OR (action = 'board.update' AND detail LIKE '%Digits%')) ORDER BY id DESC LIMIT 1`).get(board.id);
+    const drawnAt = board.winDigits && lastDigits && lastDigits.action === 'board.digits_drawn' ? lastDigits.at : null;
     return {
       board: {
         id: board.id, name: board.name, season: board.season, event: board.event,
         gameId: board.gameId, seasonLabel: await labelOf(board), locked, tipoff,
         grid: board.grid, winDigits: board.winDigits, loseDigits: board.loseDigits,
         payouts: board.payouts, updatedAt: board.updatedAt,
+        teamColor: board.teamColor, sponsor: board.sponsor, drawnAt,
       },
       role,
       ...computed,
@@ -155,6 +160,14 @@ export function boardRoutes({ db, boards, tournament }) {
     }).strict().refine(p => Object.keys(p).length > 0, 'Nothing to update'), req.body);
     const updated = await boards.update(b, req.user.id, patch);
     res.json({ board: updated });
+  });
+
+  // Team color and sponsor. Cosmetic, so allowed after the board locks.
+  admin.patch('/boards/:id/look', (req, res) => {
+    const b = boards.requireAdmin(req.params.id, req.user.id);
+    const look = validate(z.object({ teamColor: TeamColor.optional(), sponsor: Sponsor.optional() }).strict()
+      .refine(p => Object.keys(p).length > 0, 'Nothing to update'), req.body);
+    res.json({ board: boards.updateLook(b, req.user.id, look) });
   });
 
   // Score-feed health for the admin "Game & score feed" panel. Admins of any board only.

@@ -2,14 +2,16 @@
 // the event starts (423); the UI mirrors that by disabling inputs and saying why.
 
 import { api } from '../api.js';
-import { html, mount } from '../html.js';
+import { html, mount, raw } from '../html.js';
 import {
   money, axes, fmtDayLong, fmtTime, fmtDateTime, fmtWhen, relTime, openSheet, closeSheet, toast,
   confirmDialog, errorText,
 } from '../ui.js';
 import { boardEvent, eventSelect, eventList, eventLine, findEvent, rememberEvent } from '../events.js';
-import { shareLink, smsHref, copyText } from '../native.js';
+import { shareLink, copyText } from '../native.js';
 import { refreshUser } from '../app.js';
+import { applyTeamColor } from '../color.js';
+import { parseNameList, placeNames, findDuplicates, mergeSpellings, filledCount, qrSvg, shareMessage } from '../setup.js';
 
 export const name = 'editor';
 export const back = () => '/admin';
@@ -20,6 +22,14 @@ let draft = null;  // editable copy
 let imported = null; // { cells:Set, confidence, notes }
 let dirty = false;
 let feed = { event: null, data: null, error: null, busy: false }; // GET /admin/feeds/:event
+let drawAnim = false; // the numbers were just drawn: animate them in once
+let lastLink = null;  // { url, message } of the link made in this visit, for the share sheet
+
+// Team colors to start from; any color works, and it is made readable automatically.
+const PRESETS = [
+  ['#1f3a5f', 'Navy'], ['#ffc72c', 'Gold'], ['#c8102e', 'Red'], ['#0033a0', 'Royal blue'], ['#046a38', 'Green'],
+  ['#ff6720', 'Orange'], ['#4b2e83', 'Purple'], ['#7a0019', 'Maroon'], ['#00778b', 'Teal'], ['#111111', 'Black'],
+];
 
 // The catalog's event, narrowed to this board's game for single-game events (axes, lock).
 const ev = () => {
@@ -238,6 +248,180 @@ async function changeEvent(sel) {
   toast(`Board now follows ${next.name}.`);
 }
 
+// ── Setup checklist: what's left before the board is ready to share ───────
+function steps() {
+  const b = data.board;
+  const e = ev();
+  const filled = filledCount(b.grid || []);
+  const pool = savedPool();
+  const live = data.shareLinks.filter((l) => !l.revokedAt).length;
+  const game = e.singleGame && chosenGame(e);
+  return [
+    { id: 'event', label: 'Event and game', done: true,
+      detail: game ? `${game.roundLabel || 'Game'} · ${game.teams}` : (b.seasonLabel || e.name) },
+    { id: 'payouts', label: 'Payouts', done: pool > 0, detail: pool > 0 ? `${money(pool)} pool` : 'No payouts set' },
+    { id: 'names', label: 'Names', done: filled === 100, detail: `${filled}/100 sold` },
+    { id: 'draw', label: 'Draw numbers', done: !!b.winDigits, detail: b.winDigits ? (drawnAt() ? `Drawn ${fmtDateTime(drawnAt())}` : 'Entered by hand') : 'Not drawn yet' },
+    { id: 'share', label: 'Share', done: live > 0, detail: live ? `${live} link${live === 1 ? '' : 's'} out` : 'No links yet' },
+  ];
+}
+
+function savedPool() {
+  let t = 0;
+  const rounds = (data.board.payouts && data.board.payouts.rounds) || {};
+  for (const u of units()) { const c = rounds[u.key]; if (c && c.enabled) t += (Number(c.amount) || 0) * (u.count || 0); }
+  return t;
+}
+
+function setupCard() {
+  const list = steps();
+  const done = list.filter((s) => s.done).length;
+  if (done === list.length) return '';
+  return html`
+    <div class="card setup">
+      <div class="card-head"><h2 class="card-title">Get your board ready</h2><span class="muted num">${done} of ${list.length} done</span></div>
+      <ol class="setup-steps">
+        ${list.map((s, i) => html`<li class="setup-step ${s.done ? 'is-done' : ''}">
+          <button class="setup-btn" data-action="goto" data-target="step-${s.id}">
+            <span class="setup-mark num" aria-hidden="true">${s.done ? '✓' : i + 1}</span>
+            <span class="setup-text"><span class="setup-label">${s.label}</span><span class="setup-detail">${s.detail}</span></span>
+            <span class="sr-only">${s.done ? 'Done' : 'Not done'}</span>
+          </button></li>`)}
+      </ol>
+    </div>`;
+}
+
+// What's missing, in words, for the "share anyway?" question.
+function missing() {
+  return steps().filter((s) => !s.done && s.id !== 'share').map((s) => (s.id === 'names' ? `${100 - filledCount(data.board.grid)} squares are still open` : s.id === 'draw' ? 'the numbers aren’t drawn' : 'no payouts are set'));
+}
+
+const drawnAt = () => {
+  const a = data.audit.find((x) => x.action === 'board.digits_drawn' || (x.action === 'board.update' && (x.detail?.fields || []).some((f) => /Digits/.test(f))));
+  return a && a.action === 'board.digits_drawn' && data.board.winDigits ? a.at : null;
+};
+
+function drawnLine() {
+  if (!data.board.winDigits) return '';
+  const at = drawnAt();
+  return html`<p class="drawn-line">${at ? html`Drawn at random by Squares Pool on <b>${fmtDateTime(at)}</b>. Everyone on the board sees this time.` : 'Numbers were entered by hand.'}</p>`;
+}
+
+// ── Names: duplicate spellings ────────────────────────────────────────────
+function dupWarning() {
+  const d = findDuplicates(draft.grid);
+  if (!d.length) return '';
+  return html`<div class="banner banner-review" role="status">
+    <b>Possible duplicates.</b> These look like the same person. Use one spelling so their squares and wins add up.
+    <ul class="dup-list">${d.slice(0, 5).map((g) => html`<li>
+      ${g.spellings.map((sp, i) => html`${i ? ', ' : ''}“${sp.name}” <span class="muted">(${sp.count})</span>`)}
+      ${locked() ? '' : html`<button class="btn btn-ghost btn-sm" data-action="merge" data-key="${g.key}" data-name="${g.best}">Use “${g.best}”</button>`}
+    </li>`)}</ul></div>`;
+}
+
+// ── Look: team color and sponsor (allowed after the lock) ─────────────────
+function lookCard() {
+  const b = data.board;
+  const cur = b.teamColor || '';
+  const sp = b.sponsor || {};
+  return html`
+    <form class="card look" data-form="look" id="look-card" novalidate>
+      <h2 class="card-title">Team color and sponsor</h2>
+      <p class="hint">The color carries your board for everyone who opens it. Any color works; text is adjusted so it stays easy to read.</p>
+      <fieldset class="swatches"><legend class="sr-only">Team color</legend>
+        <label class="swatch is-none ${cur ? '' : 'is-on'}"><input type="radio" name="teamColor" value="" ${cur ? '' : 'checked'}><span>Default</span></label>
+        ${PRESETS.map(([hex, label]) => html`<label class="swatch ${cur === hex ? 'is-on' : ''}" title="${label}"><input type="radio" name="teamColor" value="${hex}" ${cur === hex ? 'checked' : ''}><span class="swatch-chip" data-swatch="${hex}"></span><span class="sr-only">${label}</span></label>`)}
+        <label class="swatch is-custom ${cur && !PRESETS.some(([h]) => h === cur) ? 'is-on' : ''}"><span>Custom</span>
+          <input type="color" name="customColor" value="${cur || '#1f3a5f'}" aria-label="Custom team color"></label>
+      </fieldset>
+      <div class="look-preview" id="look-preview" aria-hidden="true">
+        <span class="btn btn-primary btn-sm">Draw numbers</span><span class="look-link">Your squares</span><span class="cell-chip">Sam O.</span>
+      </div>
+      <label class="field"><span>Presented by (optional)</span>
+        <input name="sponsorName" maxlength="40" value="${sp.name || ''}" placeholder="e.g. Tony’s Pizza"></label>
+      <label class="field"><span>Sponsor website (optional)</span>
+        <input name="sponsorUrl" type="url" maxlength="200" value="${sp.url || ''}" placeholder="https://" inputmode="url"></label>
+      <p class="hint">Shown as one “Presented by” line at the top of the board. You can change this after the board locks.</p>
+      <button class="btn btn-secondary btn-sm" type="submit">Save color and sponsor</button>
+    </form>`;
+}
+
+let customPick = null;
+function lookColor(form) {
+  const r = form.querySelector('input[name="teamColor"]:checked');
+  return r ? r.value : (customPick || form.elements.customColor.value);
+}
+
+function paintLook() {
+  document.querySelectorAll('[data-swatch]').forEach((el) => { el.style.background = el.dataset.swatch; });
+  const form = document.getElementById('look-card');
+  if (form) applyTeamColor(document.getElementById('look-preview'), lookColor(form) || null);
+}
+
+// ── Share sheet: link, group text, QR code ────────────────────────────────
+function shareSheet() {
+  const { url, message } = lastLink;
+  openSheet('Share your board', html`
+    <p class="sheet-text">Send the link to your group. Anyone with it can view the board but not change it.</p>
+    <p class="linkbox" tabindex="0">${url}</p>
+    <div class="btn-row"><button class="btn btn-secondary" data-action="copy-link" data-url="${url}">Copy link</button></div>
+    <label class="field"><span>Group text</span>
+      <textarea id="share-msg" rows="4" maxlength="500">${message}</textarea></label>
+    <div class="btn-row">
+      <button class="btn btn-secondary" data-action="copy-msg">Copy message</button>
+      <button class="btn btn-primary" data-action="text-link" data-url="${url}">Text it</button>
+    </div>
+    <div class="qr-block">
+      <div class="qr">${raw(qrSvg(url, { title: `QR code for ${data.board.name}` }))}</div>
+      <div class="qr-side">
+        <p class="sheet-text">Print this for the bulletin board or a table at the game. Scanning it opens the board.</p>
+        <div class="btn-row">
+          <button class="btn btn-secondary btn-sm" data-action="print-qr">Print sign</button>
+          <a class="btn btn-ghost btn-sm" download="${data.board.name.replace(/[^\w-]+/g, '-')}-qr.svg" href="data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrSvg(url))}">Download QR</a>
+        </div>
+      </div>
+    </div>
+    <p class="hint">This link is shown only while you’re on this page. Copy it or print the QR now; you can always make a new link.</p>`);
+}
+
+// A one-page sign: board name, QR code, and how to use it. Only this prints.
+function printSign() {
+  const { url } = lastLink;
+  document.getElementById('print-sign')?.remove();
+  const el = document.createElement('div');
+  el.id = 'print-sign';
+  el.className = 'print-sign';
+  mount(el, html`
+    <p class="print-kicker">Squares pool</p>
+    <h1 class="print-title">${data.board.name}</h1>
+    <p class="print-sub">${data.board.seasonLabel || ev().seasonLabel || ''}</p>
+    <div class="print-qr">${raw(qrSvg(url, { title: `QR code for ${data.board.name}` }))}</div>
+    <p class="print-how">Scan with your phone camera, then pick your name to see your squares, your numbers and who’s winning.</p>
+    ${data.board.sponsor ? html`<p class="print-sponsor">Presented by ${data.board.sponsor.name}</p>` : ''}`);
+  document.body.appendChild(el);
+  document.body.classList.add('printing-sign');
+  const done = () => { document.body.classList.remove('printing-sign'); el.remove(); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  window.print();
+}
+
+function pasteSheet() {
+  const open = 100 - filledCount(draft.grid);
+  openSheet('Paste a list of names', html`
+    <form data-form="paste-list" class="form" novalidate>
+      <p class="sheet-text">One name per line, straight from a spreadsheet, a group text or your notes. Add <b>x3</b> after a name for someone who bought three squares. Only open squares are filled; names already on the board stay.</p>
+      <label class="field"><span class="sr-only">Names</span>
+        <textarea id="paste-names" name="names" rows="8" placeholder="Sam Ortiz&#10;Pat Kim x3&#10;Jordan Lee" required></textarea></label>
+      <p class="hint" id="paste-count" aria-live="polite">${open} open squares.</p>
+      <fieldset class="radios"><legend class="sr-only">Where names go</legend>
+        <label class="radio"><input type="radio" name="order" value="random" checked> Put names in random squares</label>
+        <label class="radio"><input type="radio" name="order" value="order"> Fill squares in order, left to right</label>
+      </fieldset>
+      <button class="btn btn-primary btn-block" type="submit">Add to board</button>
+    </form>`);
+  document.getElementById('paste-names')?.focus();
+}
+
 function tpl() {
   const b = data.board;
   const dis = locked() ? 'disabled' : '';
@@ -254,7 +438,9 @@ function tpl() {
         ? html`<p class="banner banner-strong">Locked at ${sw()}${b.tipoff ? ` (${fmtDayLong(b.tipoff)})` : ''}. Names, numbers and payouts can no longer change.</p>`
         : html`<p class="banner">You can edit until ${sw()}${b.tipoff ? html`: ${fmtDayLong(b.tipoff)}, ${fmtTime(b.tipoff)}` : ''}. After that the board locks for everyone, including admins.</p>`}
 
-      ${feedCard()}
+      ${locked() ? '' : setupCard()}
+
+      <div id="step-event">${feedCard()}</div>
 
       <form data-form="save" class="card" id="board-form" novalidate>
         <h2 class="card-title">Board name</h2>
@@ -262,15 +448,16 @@ function tpl() {
           <input name="boardName" value="${draft.name}" maxlength="60" required ${dis}></label>
       </form>
 
-      <div class="card">
+      <div class="card" id="step-names">
         <div class="card-head">
-          <h2 class="card-title">Names and numbers</h2>
+          <h2 class="card-title">Names and numbers <span class="sold num ${filledCount(draft.grid) === 100 ? 'is-full' : ''}">${filledCount(draft.grid)}/100 sold</span></h2>
           <div class="btn-row tight">
+            <button class="btn btn-secondary btn-sm" data-action="paste-list" ${dis}>Paste a list</button>
             ${data.importEnabled ? html`<label class="btn btn-secondary btn-sm ${locked() ? 'is-disabled' : ''}">
               Import from photo
               <input class="visually-hidden-file" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" data-action-change="import" ${dis}>
             </label>` : ''}
-            <button class="btn btn-secondary btn-sm" data-action="draw" ${dis}>Draw numbers</button>
+            <button class="btn ${draft.winDigits.every((d) => d === '') ? 'btn-primary' : 'btn-secondary'} btn-sm" id="step-draw" data-action="draw" ${dis}>Draw numbers</button>
           </div>
         </div>
         ${imported ? html`
@@ -278,16 +465,19 @@ function tpl() {
             <b>Review the imported board.</b> Highlighted squares came from the photo${imported.confidence != null ? html` (confidence ${Math.round(imported.confidence * 100)}%)` : ''}. Fix anything that looks wrong, then save.
             ${imported.notes ? html`<br><span class="muted">${imported.notes}</span>` : ''}
           </div>` : ''}
+        <div id="dup-box">${dupWarning()}</div>
         <p class="hint">${digitHint(ax)}</p>
+        ${drawnLine()}
+        <datalist id="grid-names">${[...new Set(draft.grid.flat().map((n) => n.trim()).filter(Boolean))].sort().map((n) => html`<option value="${n}"></option>`)}</datalist>
         <div class="grid-scroll edit-scroll">
-          <table class="pool pool-edit">
+          <table class="pool pool-edit${drawAnim ? ' is-revealing' : ''}">
             <thead><tr><th class="corner"><span class="axis-w">${ax.colShort}</span><span class="axis-l">${ax.rowShort}</span></th>
-              ${draft.winDigits.map((d, c) => html`<th><input class="digit num" data-axis="win" data-i="${c}" value="${d}" inputmode="numeric" maxlength="1" aria-label="${ax.col} digit, column ${c + 1}" ${dis}></th>`)}
+              ${draft.winDigits.map((d, c) => html`<th class="rv rv-${c}"><input class="digit num" data-axis="win" data-i="${c}" value="${d}" inputmode="numeric" maxlength="1" aria-label="${ax.col} digit, column ${c + 1}" ${dis}></th>`)}
             </tr></thead>
             <tbody>
               ${draft.grid.map((row, r) => html`<tr>
-                <th><input class="digit num" data-axis="lose" data-i="${r}" value="${draft.loseDigits[r]}" inputmode="numeric" maxlength="1" aria-label="${ax.row} digit, row ${r + 1}" ${dis}></th>
-                ${row.map((nm, c) => html`<td class="${imported && imported.cells.has(r + ':' + c) ? 'is-imported' : ''}"><input class="name-in" data-r="${r}" data-c="${c}" value="${nm}" maxlength="40" aria-label="Square row ${r + 1} column ${c + 1}" ${dis}></td>`)}
+                <th class="rv rv-${r + 10}"><input class="digit num" data-axis="lose" data-i="${r}" value="${draft.loseDigits[r]}" inputmode="numeric" maxlength="1" aria-label="${ax.row} digit, row ${r + 1}" ${dis}></th>
+                ${row.map((nm, c) => html`<td class="${imported && imported.cells.has(r + ':' + c) ? 'is-imported' : ''}"><input class="name-in" list="grid-names" autocomplete="off" data-r="${r}" data-c="${c}" value="${nm}" maxlength="40" aria-label="Square row ${r + 1} column ${c + 1}" ${dis}></td>`)}
               </tr>`)}
             </tbody>
           </table>
@@ -295,7 +485,7 @@ function tpl() {
         <p class="digit-error form-error" id="digit-error" hidden></p>
       </div>
 
-      <div class="card">
+      <div class="card" id="step-payouts">
         <h2 class="card-title">Payouts</h2>
         <p class="hint">${payoutHint()}</p>
         <ul class="payout-edit">
@@ -321,9 +511,10 @@ function tpl() {
           <button class="btn btn-primary btn-sm" data-action="save" ${dirty ? '' : 'disabled'}>Save</button>
         </div>` : ''}
 
-      <div class="card">
+      <div class="card" id="step-share">
         <div class="card-head"><h2 class="card-title">Share a read-only link</h2>
           <button class="btn btn-primary btn-sm" data-action="new-link">New link</button></div>
+        ${lastLink ? html`<p class="hint">Your newest link is ready. <button class="btn btn-ghost btn-sm" data-action="show-share">Show QR code and message</button></p>` : ''}
         <p class="hint">Anyone with the link can view this board only. They can’t edit it or see your other boards. Revoke a link at any time.</p>
         ${data.shareLinks.length ? html`<ul class="list">
           ${data.shareLinks.map((l) => html`<li class="list-row static">
@@ -332,6 +523,8 @@ function tpl() {
             ${l.revokedAt ? '' : html`<button class="btn btn-ghost btn-sm" data-action="revoke" data-id="${l.id}">Revoke</button>`}
           </li>`)}</ul>` : html`<p class="muted">No links yet.</p>`}
       </div>
+
+      ${lookCard()}
 
       <div class="card">
         <div class="card-head"><h2 class="card-title">Admins</h2><span class="muted">${data.admins.length} of 2</span></div>
@@ -422,12 +615,21 @@ function repaint() {
   mount(main, tpl());
   const s = main.querySelector('.edit-scroll'); if (s) s.scrollLeft = sx;
   window.scrollTo(0, sy);
+  paintLook();
 }
 
 export function onInput(t) {
   if (!draft) return;
+  if (t.id === 'paste-names') {
+    const n = parseNameList(t.value).reduce((s, e) => s + e.count, 0);
+    const open = 100 - filledCount(draft.grid);
+    const box = document.getElementById('paste-count');
+    if (box) box.textContent = `${n} square${n === 1 ? '' : 's'} in this list · ${open} open on the board${n > open ? ` · ${n - open} won’t fit` : ''}.`;
+    return;
+  }
+  if (t.closest && t.closest('#look-card')) { paintLook(); return; }
   if (t.name === 'boardName') { draft.name = t.value; markDirty(); }
-  else if (t.classList.contains('name-in')) { draft.grid[+t.dataset.r][+t.dataset.c] = t.value; markDirty(); }
+  else if (t.classList.contains('name-in')) { draft.grid[+t.dataset.r][+t.dataset.c] = t.value; markDirty(); updateSold(); }
   else if (t.classList.contains('digit')) {
     t.value = t.value.replace(/\D/g, '').slice(-1);
     (t.dataset.axis === 'win' ? draft.winDigits : draft.loseDigits)[+t.dataset.i] = t.value;
@@ -443,7 +645,29 @@ export function onInput(t) {
   }
 }
 
+function repaintDup() {
+  const box = document.getElementById('dup-box');
+  if (box) mount(box, dupWarning());
+}
+
+function updateSold() {
+  const el = document.querySelector('.sold');
+  if (!el) return;
+  const n = filledCount(draft.grid);
+  el.textContent = `${n}/100 sold`;
+  el.classList.toggle('is-full', n === 100);
+}
+
 export async function onChange(t, ctx) {
+  if (t.closest && t.closest('#look-card')) {
+    if (t.name === 'customColor') { const r = t.form.querySelector('input[name="teamColor"]:checked'); if (r) r.checked = false; }
+    t.form.querySelectorAll('.swatch').forEach((l) => l.classList.toggle('is-on', !!l.querySelector('input:checked') || (t.name === 'customColor' && l.classList.contains('is-custom'))));
+    if (t.name === 'customColor') customPick = t.value;
+    else customPick = null;
+    paintLook();
+    return;
+  }
+  if (t.classList && t.classList.contains('name-in')) { repaintDup(); return; }
   if (t.dataset.payEnabled) {
     draft.payouts.rounds[t.dataset.payEnabled].enabled = t.checked;
     markDirty(); repaint();
@@ -512,13 +736,42 @@ export async function onAction(action, el, ctx) {
   } else if (action === 'discard') {
     resetDraft(); repaint();
   } else if (action === 'draw') {
-    if (dirty && !(await confirmDialog('Drawing numbers saves the board’s numbers right away. Your other unsaved changes stay in the editor.', { ok: 'Draw numbers' }))) return;
-    if (!dirty && data.board.winDigits && !(await confirmDialog('This replaces the numbers already drawn for this board.', { ok: 'Draw again' }))) return;
+    const open = 100 - filledCount(draft.grid);
+    const notes = [
+      data.board.winDigits ? 'This replaces the numbers already drawn, and the new draw time is shown to everyone.' : '',
+      open ? `${open} square${open === 1 ? ' is' : 's are'} still open. Most pools draw once every square is sold.` : '',
+      dirty ? 'The numbers are saved right away; your other unsaved changes stay in the editor.' : '',
+      'Anyone with the board open will see the numbers appear.',
+    ].filter(Boolean).join(' ');
+    if (!(await confirmDialog(notes, { ok: data.board.winDigits ? 'Draw again' : 'Draw numbers' }))) return;
     const res = await api(`/admin/boards/${id}/randomize-digits`, { method: 'POST', body: {} });
     const b = res.board || res;
-    if (b.winDigits) { draft.winDigits = b.winDigits.map(String); draft.loseDigits = b.loseDigits.map(String); data.board.winDigits = b.winDigits; data.board.loseDigits = b.loseDigits; }
-    repaint(); toast('Numbers drawn.');
+    const keep = dirty ? draft : null;
+    await load(id);
+    if (keep && b.winDigits) { keep.winDigits = b.winDigits.map(String); keep.loseDigits = b.loseDigits.map(String); draft = keep; dirty = true; }
+    drawAnim = true;
+    repaint();
+    document.querySelector('.edit-scroll')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => { drawAnim = false; }, 4000);
+    toast('Numbers drawn.');
+  } else if (action === 'goto') {
+    const el2 = document.getElementById(el.dataset.target);
+    if (el2) { el2.scrollIntoView({ behavior: 'smooth', block: 'start' }); el2.classList.add('is-flash'); setTimeout(() => el2.classList.remove('is-flash'), 1200); }
+  } else if (action === 'paste-list') {
+    pasteSheet();
+  } else if (action === 'merge') {
+    draft.grid = mergeSpellings(draft.grid, el.dataset.key, el.dataset.name);
+    dirty = true; repaint(); toast(`Now all “${el.dataset.name}”. Save to keep it.`);
+  } else if (action === 'show-share') {
+    if (lastLink) shareSheet();
+  } else if (action === 'copy-msg') {
+    const msg = document.getElementById('share-msg')?.value || '';
+    toast((await copyText(msg)) ? 'Message copied.' : 'Couldn’t copy. Press and hold the text to copy it.');
+  } else if (action === 'print-qr') {
+    printSign();
   } else if (action === 'new-link') {
+    const gaps = missing();
+    if (gaps.length && !(await confirmDialog(`This board isn’t finished: ${gaps.join(', ')}. People can open it now and will see your changes as you make them. Share anyway?`, { ok: 'Share anyway' }))) return;
     openSheet('New read-only link', html`
       <form data-form="new-link" class="form" novalidate>
         <label class="field"><span>Label (for you)</span><input name="label" maxlength="40" placeholder="e.g. Team parents group text"></label>
@@ -526,9 +779,11 @@ export async function onAction(action, el, ctx) {
       </form>`);
   } else if (action === 'text-link') {
     const url = el.dataset.url;
-    const text = `Here’s the ${data.board.name} squares board:`;
-    const r = await shareLink({ title: data.board.name, text, url });
-    if (r === 'fallback') location.href = smsHref(text, url);
+    // The group text already ends with the link; send it as the whole message.
+    const msg = document.getElementById('share-msg')?.value || shareMessage({ boardName: data.board.name, eventName: ev().name, url });
+    const body = msg.includes(url) ? msg : `${msg} ${url}`;
+    const r = await shareLink({ title: data.board.name, text: body.replace(url, '').trim(), url });
+    if (r === 'fallback') location.href = 'sms:?&body=' + encodeURIComponent(body);
   } else if (action === 'copy-link') {
     toast((await copyText(el.dataset.url)) ? 'Link copied.' : 'Couldn’t copy. Press and hold the link to copy it.');
   } else if (action === 'revoke') {
@@ -560,18 +815,39 @@ export async function onSubmit(form, el) {
   if (form === 'save') return onAction('save', el, null);
   if (form === 'new-link') {
     const link = await api(`/admin/boards/${data.board.id}/share-links`, { method: 'POST', body: { label: (f.label || '').trim() } });
-    openSheet('Link ready', html`
-      <p class="sheet-text">This is the only time the full link is shown. Send it now, or create another later.</p>
-      <p class="linkbox" tabindex="0">${link.url}</p>
-      <div class="btn-row">
-        <button class="btn btn-secondary" data-action="copy-link" data-url="${link.url}">Copy</button>
-        <button class="btn btn-primary" data-action="text-link" data-url="${link.url}">Text it</button>
-      </div>`);
+    lastLink = { url: link.url, message: shareMessage({ boardName: data.board.name, eventName: ev().name, url: link.url }) };
+    shareSheet();
     const keep = dirty ? draft : null;
     await load(data.board.id);
     if (keep) { draft = keep; dirty = true; }
     // repaint underneath without closing the sheet
     const main = document.getElementById('view'); const sy = window.scrollY; mount(main, tpl()); window.scrollTo(0, sy);
+  }
+  if (form === 'paste-list') {
+    const entries = parseNameList(f.names);
+    if (!entries.length) { toast('Paste at least one name.', 'error'); return; }
+    const r = placeNames(draft.grid, entries, { random: f.order !== 'order' });
+    draft.grid = r.grid;
+    closeSheet();
+    dirty = true; repaint();
+    toast(r.left.length
+      ? `Added ${r.placed}. The board is full, so ${r.left.length} didn’t fit (starting with ${r.left[0]}). Save to keep it.`
+      : `Added ${r.placed} name${r.placed === 1 ? '' : 's'}. ${r.openAfter} open square${r.openAfter === 1 ? '' : 's'} left. Save to keep it.`);
+    return;
+  }
+  if (form === 'look') {
+    const color = lookColor(el);
+    const name = (f.sponsorName || '').trim();
+    const url = (f.sponsorUrl || '').trim();
+    if (url && !name) { toast('Add the sponsor’s name too, or clear the website.', 'error'); return; }
+    await api(`/admin/boards/${data.board.id}/look`, { method: 'PATCH', body: {
+      teamColor: color || null,
+      sponsor: name ? { name, url: url || null } : null,
+    } });
+    await reload();
+    applyTeamColor(document.documentElement, data.board.teamColor);
+    toast('Color and sponsor saved.');
+    return;
   }
   if (form === 'add-admin') {
     await api(`/admin/boards/${data.board.id}/admins`, { method: 'POST', body: { email: f.email.trim() } });
@@ -599,10 +875,14 @@ function beforeUnload(e) { if (dirty) { e.preventDefault(); e.returnValue = ''; 
 
 export function mounted() {
   loadFeed();
+  applyTeamColor(document.documentElement, data.board.teamColor);
+  paintLook();
   document.addEventListener('paste', onPaste);
   window.addEventListener('beforeunload', beforeUnload);
 }
 export function unmount() {
+  applyTeamColor(document.documentElement, null);
+  lastLink = null;
   document.removeEventListener('paste', onPaste);
   window.removeEventListener('beforeunload', beforeUnload);
 }
