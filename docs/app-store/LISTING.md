@@ -6,7 +6,7 @@ Paste-ready text for App Store Connect. Character limits are Apple's.
 
 | Field | Value |
 |---|---|
-| Name (30) | `Squares Pool` |
+| Name (30) | `Squares Pool: Live Scores` — the bare name "Squares Pool" is already taken in App Store Connect by another developer (Xcode's upload reported *The App Name you entered is already being used*). The home-screen name stays **Squares Pool** (CFBundleDisplayName). |
 | Subtitle (30) | `Live scores for your pool` |
 | Primary category | Sports |
 | Secondary category | Utilities |
@@ -124,4 +124,4 @@ Face ID sign-in and passkeys use the standard iOS APIs and the webcredentials as
 4. Games — *Every game, every quarter.*
 5. Money — *Who wins what, worked out for you.*
 
-Apple generates the 6.5" and 5.5" sets from the 6.9" upload. iPad screenshots are not required because the app is iPhone-only (check that **iPad** is unticked under Deployment Info in Xcode, or supply 13" iPad screenshots too).
+Apple generates the 6.5" and 5.5" sets from the 6.9" upload. The app is iPhone-only (TARGETED_DEVICE_FAMILY = 1), so no iPad screenshots are needed.
