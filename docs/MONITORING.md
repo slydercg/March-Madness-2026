@@ -32,5 +32,10 @@ and query-string values. Passwords, share tokens and board contents never leave 
 
 ## Alerts
 
-Once events flow, create one alert rule in Sentry: *a new issue is first seen* → email. During
-a live game day consider a second rule on `source: server` with a 5-minute window.
+Two issue alert rules exist on the project (Alerts → Alert Rules):
+
+- **New issue (email)**: fires when an issue is first seen, emails the Slyder Consulting Group team,
+  at most once per issue every 30 minutes. Added Dec 17, 2026.
+- **Send a notification for high priority issues**: Sentry's default rule.
+
+During a live game day consider a third rule on `source: server` with a 5-minute window.
