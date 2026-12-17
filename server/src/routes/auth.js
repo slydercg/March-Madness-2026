@@ -6,13 +6,14 @@ import {
 } from '@simplewebauthn/server';
 import { config, now } from '../config.js';
 import { tx } from '../schema.js';
-import { hashPassword, verifyPassword, dummyVerify, uuid, randomToken } from '../security/crypto.js';
+import { hashPassword, verifyPassword, dummyVerify, uuid, randomToken, sha256 } from '../security/crypto.js';
 import {
   createSession, destroySession, destroyAllSessions, setSessionCookie, clearSessionCookie,
 } from '../security/sessions.js';
 import { HttpError, requireUser, validate, limiters, notFound, conflict } from '../security/middleware.js';
 import { BoardName, EventId } from '../services/boards.js';
 import { DEFAULT_EVENT } from '../services/events.js';
+import { passwordResetMessage } from '../services/mail.js';
 
 const COMMON = new Set(['password123', 'password1234', 'qwertyuiop', '1234567890', 'iloveyou12', 'marchmadness', 'basketball1', 'letmein123']);
 const Password = z.string().min(10, 'Use at least 10 characters').max(200)
@@ -23,7 +24,7 @@ const Client = z.enum(['web', 'native']).default('web');
 const LOCK_AFTER = 8;            // failed attempts
 const LOCK_MINUTES = 15;
 
-export function authRoutes({ db, boards, captcha }) {
+export function authRoutes({ db, boards, captcha, mail }) {
   const r = express.Router();
 
   const publicUser = u => ({
@@ -85,6 +86,62 @@ export function authRoutes({ db, boards, captcha }) {
       throw generic;
     }
     db.prepare('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?').run(user.id);
+    res.json(startSession(res, user, body.client));
+  });
+
+  // ── Password reset ──────────────────────────────────────────────────────────
+  // Always 200, same timing shape, whether or not the address has an account: this
+  // endpoint must not say which emails exist. The token is random, stored hashed, good
+  // for one use within config.passwordResetMinutes, and the newest request replaces older ones.
+  const resetLink = token => `${config.publicOrigin}/#/reset/${token}`;
+
+  r.post('/forgot', limiters.forgot, async (req, res) => {
+    const { email } = validate(z.object({ email: Email }), req.body);
+    const user = db.prepare('SELECT id, email FROM users WHERE email = ?').get(email);
+    if (user) {
+      const token = randomToken(32);
+      const t = now();
+      tx(db, () => {
+        db.prepare('DELETE FROM password_resets WHERE user_id = ? OR expires_at < ?').run(user.id, t.toISOString());
+        db.prepare('INSERT INTO password_resets (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
+          .run(sha256(token), user.id, t.toISOString(), new Date(t.getTime() + config.passwordResetMinutes * 60e3).toISOString());
+      });
+      try {
+        await mail.send(passwordResetMessage({ to: user.email, link: resetLink(token), minutes: config.passwordResetMinutes }));
+      } catch (e) {
+        console.error('[mail] password reset send failed:', e?.message || e);
+      }
+    } else {
+      await dummyVerify(email); // keep the response time similar
+    }
+    res.json({ ok: true });
+  });
+
+  function liveReset(token) {
+    if (typeof token !== 'string' || token.length < 20 || token.length > 100) return null;
+    const row = db.prepare('SELECT * FROM password_resets WHERE token_hash = ?').get(sha256(token));
+    if (!row || row.used_at || Date.parse(row.expires_at) < now().getTime()) return null;
+    return row;
+  }
+
+  // Lets the reset page say "this link has expired" before asking for a new password.
+  r.get('/reset/:token', limiters.auth, (req, res) => {
+    res.json({ valid: Boolean(liveReset(req.params.token)) });
+  });
+
+  r.post('/reset', limiters.auth, async (req, res) => {
+    const body = validate(z.object({ token: z.string().max(100), password: Password, client: Client }), req.body);
+    const row = liveReset(body.token);
+    if (!row) throw new HttpError(400, 'reset_invalid', 'That reset link has expired or was already used. Request a new one.');
+    const passwordHash = await hashPassword(body.password);
+    const user = tx(db, () => {
+      db.prepare('UPDATE password_resets SET used_at = ? WHERE token_hash = ?').run(now().toISOString(), row.token_hash);
+      db.prepare('UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL WHERE id = ?').run(passwordHash, row.user_id);
+      destroyAllSessions(db, row.user_id); // whoever had the old password is signed out everywhere
+      db.prepare('INSERT INTO audit_log (board_id, user_id, action, detail, at) VALUES (NULL, ?, ?, NULL, ?)')
+        .run(row.user_id, 'account.password_reset', now().toISOString());
+      return db.prepare('SELECT * FROM users WHERE id = ?').get(row.user_id);
+    });
     res.json(startSession(res, user, body.client));
   });
 

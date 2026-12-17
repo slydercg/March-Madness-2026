@@ -15,8 +15,12 @@
     "bindings": [{ "name": "POOL_DB", "class_name": "PoolDB" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PoolDB"] }],
+  // Email Service (Email Sending): password-reset mail goes out through this binding.
+  // The domain must be onboarded under Compute → Email Service → Email Sending first.
+  "send_email": [{ "name": "EMAIL" }],
   "observability": { "enabled": true },
-  // Non-secret settings. Secrets: `wrangler secret put ANTHROPIC_API_KEY`.
+  // Non-secret settings. Secrets: `wrangler secret put ANTHROPIC_API_KEY`, and for push
+  // `APNS_TEAM_ID`, `APNS_KEY_ID`, `APNS_PRIVATE_KEY` (the .p8 contents) — see docs/PUSH.md.
   "vars": {
     "RUNTIME": "cloudflare",
     "NODE_ENV": "production",
@@ -25,6 +29,8 @@
     "WEBAUTHN_RP_ID": "playsquarespool.com",
     "WEBAUTHN_RP_NAME": "Squares Pool",
     "APPLE_APP_ID": "2GS9NJVMV8.com.playsquarespool.app",
-    "TURNSTILE_SITE_KEY": "0x4AAAAAAGyu7RFGBjyjgWm0"
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGyu7RFGBjyjgWm0",
+    "MAIL_FROM": "Squares Pool <no-reply@playsquarespool.com>",
+    "APNS_BUNDLE_ID": "com.playsquarespool.app"
   }
 }

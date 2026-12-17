@@ -1,0 +1,147 @@
+// Push notifications: device registry, an outbox, and the two events people care about
+// ("numbers are in" and "you won a square"). Enqueueing is cheap and synchronous; delivery
+// happens in flush(), run by the hourly housekeeping job and right after a draw.
+// Every message carries a dedupe key, so detecting the same win twice never sends twice.
+import { now } from '../config.js';
+import { tx } from '../schema.js';
+import { computeBoardResults } from './pool.js';
+import { createApnsSender } from './push-apns.js';
+
+const MAX_ATTEMPTS = 5;
+const TOKEN_RE = /^[0-9a-fA-F]{64}$|^[\w:.-]{20,512}$/; // APNs hex, or FCM/web ids later
+
+export function createPushService({ db, senders = [createApnsSender()], tournament = null, log = console } = {}) {
+  const byPlatform = new Map(senders.map(s => [s.platform, s]));
+  const q = {
+    upsert: db.prepare(`INSERT INTO push_devices (token, user_id, platform, created_at, last_seen_at, failed_at)
+                        VALUES (?, ?, ?, ?, ?, NULL)
+                        ON CONFLICT(token) DO UPDATE SET user_id = excluded.user_id, platform = excluded.platform,
+                          last_seen_at = excluded.last_seen_at, failed_at = NULL`),
+    remove: db.prepare('DELETE FROM push_devices WHERE token = ? AND user_id = ?'),
+    devicesOf: db.prepare('SELECT * FROM push_devices WHERE user_id = ? AND failed_at IS NULL'),
+    countOf: db.prepare('SELECT COUNT(*) AS n FROM push_devices WHERE user_id = ? AND failed_at IS NULL'),
+    enqueue: db.prepare(`INSERT OR IGNORE INTO push_outbox (user_id, board_id, kind, dedupe_key, title, body, url, created_at)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`),
+    pending: db.prepare(`SELECT * FROM push_outbox WHERE sent_at IS NULL AND attempts < ? ORDER BY created_at LIMIT ?`),
+    sent: db.prepare('UPDATE push_outbox SET sent_at = ?, attempts = attempts + 1, last_error = NULL WHERE id = ?'),
+    failed: db.prepare('UPDATE push_outbox SET attempts = attempts + 1, last_error = ? WHERE id = ?'),
+    deviceFailed: db.prepare('UPDATE push_devices SET failed_at = ? WHERE token = ?'),
+    audience: db.prepare(`SELECT user_id FROM board_admins WHERE board_id = ?
+                          UNION SELECT user_id FROM board_followers WHERE board_id = ?`),
+    users: db.prepare(`SELECT u.id, u.display_name FROM users u WHERE u.id IN
+                       (SELECT user_id FROM board_admins WHERE board_id = ? UNION SELECT user_id FROM board_followers WHERE board_id = ?)`),
+    boardsWithDevices: db.prepare(`SELECT DISTINCT b.* FROM boards b
+      JOIN (SELECT board_id, user_id FROM board_admins UNION SELECT board_id, user_id FROM board_followers) m ON m.board_id = b.id
+      JOIN push_devices d ON d.user_id = m.user_id AND d.failed_at IS NULL
+      WHERE b.win_digits IS NOT NULL`),
+    purgeSent: db.prepare("DELETE FROM push_outbox WHERE sent_at IS NOT NULL AND sent_at < ?"),
+  };
+
+  const boardUrl = (boardId) => `/#/b/${boardId}`;
+
+  function enqueue({ userId, boardId = null, kind, dedupeKey, title, body, url = null }) {
+    return q.enqueue.run(userId, boardId, kind, dedupeKey, title, body, url, now().toISOString()).changes > 0;
+  }
+
+  return {
+    enabled: senders.some(s => s.enabled),
+
+    registerDevice(userId, { token, platform }) {
+      if (!TOKEN_RE.test(token)) throw new Error('bad_token');
+      const t = now().toISOString();
+      q.upsert.run(token, userId, platform, t, t);
+    },
+    unregisterDevice(userId, token) { return q.remove.run(token, userId).changes > 0; },
+    deviceCount(userId) { return q.countOf.get(userId).n; },
+
+    /** Everyone on the board: "Numbers are in for <board>". Called after a draw. */
+    notifyDrawn(board) {
+      const key = `drawn:${board.id}:${board.updatedAt}`;
+      let n = 0;
+      for (const { user_id } of q.audience.all(board.id, board.id)) {
+        if (enqueue({ userId: user_id, boardId: board.id, kind: 'drawn', dedupeKey: `${key}:${user_id}`,
+          title: 'Numbers are in', body: `${board.name}: the digits were just drawn. See your squares.`, url: boardUrl(board.id) })) n++;
+      }
+      return n;
+    },
+
+    /**
+     * Find finished payout units whose winning square belongs to someone on the board (matched by
+     * display name, as the board page does) and queue "You won" for them. Idempotent per unit.
+     */
+    detectWins(board, games) {
+      const { results } = computeBoardResults(board, games);
+      const people = q.users.all(board.id, board.id);
+      let n = 0;
+      for (const r of results) {
+        if (r.status !== 'post' || !r.prize || !r.holder) continue;
+        const holder = String(r.holder).trim().toLowerCase();
+        for (const u of people) {
+          const name = String(u.display_name).trim().toLowerCase();
+          if (!name || !(holder === name || holder.includes(name) || name.includes(holder))) continue;
+          const money = `$${Number(r.prize).toLocaleString('en-US')}`;
+          if (enqueue({ userId: u.id, boardId: board.id, kind: 'won', dedupeKey: `won:${board.id}:${r.gameId}:${r.payoutKey}:${u.id}`,
+            title: `You won ${money}!`, body: `${board.name}: your square hit for the ${r.unitLabel || 'final'} (${r.winScore}–${r.loseScore}).`,
+            url: boardUrl(board.id) })) n++;
+        }
+      }
+      return n;
+    },
+
+    /** Scan every board that has a push-registered member; the housekeeping job calls this. */
+    async detectAllWins(hydrate) {
+      if (!tournament) return 0;
+      let n = 0;
+      for (const row of q.boardsWithDevices.all()) {
+        const board = hydrate(row);
+        try {
+          const t = await tournament.forBoard(board.event, board.season, board.gameId);
+          n += this.detectWins(board, t.games);
+        } catch (e) { log.warn?.(`[push] feed for board ${board.id}: ${e?.message || e}`); }
+      }
+      return n;
+    },
+
+    /** Deliver pending messages to each user's devices. Returns counts. */
+    async flush(limit = 200) {
+      const out = { sent: 0, failed: 0, skipped: 0 };
+      for (const m of q.pending.all(MAX_ATTEMPTS, limit)) {
+        const devices = q.devicesOf.all(m.user_id);
+        if (!devices.length) { q.sent.run(now().toISOString(), m.id); out.skipped++; continue; } // nobody to tell
+        let okAny = false, lastError = null;
+        for (const d of devices) {
+          const sender = byPlatform.get(d.platform);
+          if (!sender || !sender.enabled) { lastError = `no_sender:${d.platform}`; continue; }
+          const r = await sender.send(d, { title: m.title, body: m.body, url: m.url, collapseId: m.dedupe_key.split(':').slice(0, 2).join(':') });
+          if (r.ok) okAny = true;
+          else { lastError = r.error; if (r.invalidToken) q.deviceFailed.run(now().toISOString(), d.token); }
+        }
+        if (okAny) { q.sent.run(now().toISOString(), m.id); out.sent++; }
+        else { q.failed.run(lastError || 'unknown', m.id); out.failed++; }
+      }
+      q.purgeSent.run(new Date(now().getTime() - 30 * 86400e3).toISOString());
+      return out;
+    },
+
+    /** True when a push-registered board has a game in progress: housekeeping then runs more often. */
+    async anyLive(hydrate) {
+      if (!tournament) return false;
+      for (const row of q.boardsWithDevices.all()) {
+        const board = hydrate(row);
+        try {
+          const t = await tournament.forBoard(board.event, board.season, board.gameId);
+          if (t.games.some(g => g.status === 'in')) return true;
+        } catch { /* feed down: stay on the hourly schedule */ }
+      }
+      return false;
+    },
+
+    /** Full housekeeping pass: find new wins, then deliver everything pending. */
+    async run(hydrate) {
+      await this.detectAllWins(hydrate);
+      return this.flush();
+    },
+  };
+}
+
+export { tx };

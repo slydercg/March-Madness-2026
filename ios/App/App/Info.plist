@@ -28,6 +28,10 @@
 	<string>Take a photo of a paper board to import names.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Use Face ID to sign in to your pools.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

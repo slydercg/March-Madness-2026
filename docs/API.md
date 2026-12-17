@@ -30,6 +30,17 @@ Base path: `/api`. JSON in/out. All timestamps ISO-8601 UTC. Money is integer **
 
 `user` = `{ id, email, displayName, isAdmin, createdAt }` — `isAdmin` is true iff the user administers ≥1 board.
 
+### Password reset
+- `POST /api/auth/forgot` `{email}` → `200 {ok:true}` always (never reveals whether the email exists). Sends a one-time link `PUBLIC_ORIGIN/#/reset/<token>` valid for 30 minutes. Limit: 5 per IP per hour.
+- `GET /api/auth/reset/:token` → `{valid: boolean}` so the page can say "expired" up front.
+- `POST /api/auth/reset` `{token, password, client}` → same body as `/login` (`{user}` or `{user, token}`); `400 reset_invalid` when the link is expired, used or unknown. Ends all other sessions for the account.
+
+## Push devices (signed-in user)
+- `GET /api/push/devices` → `{enabled, devices}` (`enabled`: the server has a sender configured; `devices`: count registered to this account).
+- `POST /api/push/devices` `{token, platform?: 'ios'|'android'|'web'}` → `201 {ok:true}`; re-posting the same token moves it to the current account.
+- `DELETE /api/push/devices` `{token}` → `{ok:true}`.
+- Messages are composed server-side: `drawn` (numbers drawn, to every admin and follower) and `won` (a finished payout unit whose square matches the member's display name). Payload: `{aps:{alert:{title,body}}, url:'/#/b/<id>'}`.
+
 ## Tournament (public, cached server-side)
 
 `GET /tournament` →

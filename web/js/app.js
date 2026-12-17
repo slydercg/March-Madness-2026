@@ -6,6 +6,7 @@ import { html, mount } from './html.js';
 import { closeSheet, toast, errorText, backIcon } from './ui.js';
 import { loadEvents } from './events.js';
 import { hasStoredSession, unlockStoredSession, clearStoredSession } from './native.js';
+import { resumePush } from './push.js';
 
 import * as authView from './views/auth.js';
 import * as boardsView from './views/boards.js';
@@ -21,6 +22,8 @@ const ROUTES = [
   { re: /^\/signin$/, view: authView, params: () => ({ mode: 'signin' }), public: true },
   { re: /^\/signup$/, view: authView, params: () => ({ mode: 'signup' }), public: true },
   { re: /^\/signup\/(run|join)$/, view: authView, params: (m) => ({ mode: 'signup', role: m[1] }), public: true },
+  { re: /^\/forgot$/, view: authView, params: () => ({ mode: 'forgot' }), public: true },
+  { re: /^\/reset\/([\w-]+)$/, view: authView, params: (m) => ({ mode: 'reset', token: m[1] }), public: true },
   { re: /^\/boards$/, view: boardsView },
   { re: /^\/b\/([\w-]+)$/, view: boardView, params: (m) => ({ id: m[1] }) },
   { re: /^\/s\/([\w-]+)$/, view: boardView, params: (m) => ({ shareToken: m[1] }), public: true },
@@ -40,7 +43,11 @@ export async function refreshUser() {
   return state.user;
 }
 
-export function setUser(user) { state.user = user; renderChrome(); }
+export function setUser(user) {
+  state.user = user;
+  renderChrome();
+  if (user) resumePush(go); // re-register this iPhone if notifications were turned on before
+}
 
 function renderChrome() {
   const bar = document.getElementById('topbar');
@@ -73,7 +80,7 @@ export async function route() {
 
   if (!match.public && !state.user) { sessionStorage.setItem('afterLogin', path); go('/signin'); return; }
   if (match.admin && !state.user.isAdmin) { go('/boards'); return; }
-  if (match.view === authView && state.user && !path.startsWith('/signup')) { go('/boards'); return; }
+  if (match.view === authView && state.user && !path.startsWith('/signup') && !path.startsWith('/reset/')) { go('/boards'); return; }
 
   closeSheet();
   if (state.view && state.view.unmount) state.view.unmount();
@@ -204,7 +211,9 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet
 export function showFormError(form, err) {
   let box = form.querySelector('.form-error');
   if (!box) { box = document.createElement('p'); box.className = 'form-error'; box.setAttribute('role', 'alert'); form.prepend(box); }
-  box.textContent = errorText(err);
+  // A field-level message is more useful than "check the highlighted fields" on a one-field form.
+  const fieldMsgs = err && err.fields ? Object.values(err.fields).filter(Boolean) : [];
+  box.textContent = fieldMsgs.length && err.code === 'validation' ? fieldMsgs.join(' ') : errorText(err);
   if (err && err.fields) {
     for (const [name, msg] of Object.entries(err.fields)) {
       const input = form.querySelector(`[name="${CSS.escape(name)}"]`);

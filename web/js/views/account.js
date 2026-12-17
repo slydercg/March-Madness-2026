@@ -3,15 +3,17 @@ import { html } from '../html.js';
 import { fmtDateTime, toast, confirmDialog, openSheet, closeSheet } from '../ui.js';
 import { createPasskey, passkeysSupported } from '../passkeys.js';
 import { biometricAvailable, hasStoredSession, storeSession, clearStoredSession } from '../native.js';
+import { pushSupported, pushWanted, pushPermission, enablePush, disablePush } from '../push.js';
 
 export const name = 'account';
 export const title = 'Account';
 export const back = () => '/boards';
 
 export async function render({ state }) {
-  const [{ passkeys }, bioOk, bioOn] = await Promise.all([
-    api('/auth/passkeys'), biometricAvailable(), hasStoredSession(),
+  const [{ passkeys }, bioOk, bioOn, pushPerm] = await Promise.all([
+    api('/auth/passkeys'), biometricAvailable(), hasStoredSession(), pushPermission(),
   ]);
+  const pushOn = pushWanted() && pushPerm === 'granted';
   const u = state.user;
   return html`
     <section class="page">
@@ -36,6 +38,15 @@ export async function render({ state }) {
           <label class="switch switch-row"><span class="list-main"><span class="list-title">Use Face ID to sign in</span>
             <span class="list-meta">Keeps you signed in on this iPhone, unlocked only by Face ID.</span></span>
             <input type="checkbox" data-bio-toggle ${bioOn ? 'checked' : ''}><span class="switch-ui" aria-hidden="true"></span></label>
+        </div>` : ''}
+
+      ${pushSupported() ? html`
+        <div class="card">
+          <label class="switch switch-row"><span class="list-main"><span class="list-title">Notifications</span>
+            <span class="list-meta">${pushPerm === 'denied'
+              ? 'Turned off in iPhone Settings. Allow notifications for Squares Pool there to get them.'
+              : 'A heads-up when the numbers are drawn and when one of your squares wins.'}</span></span>
+            <input type="checkbox" data-push-toggle ${pushOn ? 'checked' : ''} ${pushPerm === 'denied' ? 'disabled' : ''}><span class="switch-ui" aria-hidden="true"></span></label>
         </div>` : ''}
 
       <div class="card">
@@ -101,6 +112,17 @@ export async function onSubmit(form, el, ctx) {
 }
 
 export async function onChange(t, ctx) {
+  if (t.hasAttribute('data-push-toggle')) {
+    if (t.checked) {
+      const on = await enablePush((path) => ctx.go(path));
+      if (!on) { t.checked = false; toast('Notifications weren’t allowed. You can turn them on in iPhone Settings.'); return; }
+      toast('Notifications are on.');
+    } else {
+      await disablePush();
+      toast('Notifications are off for this device.');
+    }
+    return;
+  }
   if (!t.hasAttribute('data-bio-toggle')) return;
   if (t.checked) {
     const token = getBearer();

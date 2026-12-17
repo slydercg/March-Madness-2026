@@ -68,6 +68,16 @@ Or add it in the dashboard: Workers & Pages → squares-pool → Settings → Va
 
 `APPLE_APP_ID` is `2GS9NJVMV8.com.playsquarespool.app` (Team ID plus bundle ID). It is public, so it lives in `wrangler.jsonc`, and it turns on `/.well-known/apple-app-site-association` for iOS passkeys. The matching `webcredentials:playsquarespool.com` entitlement is in `ios-plugin/App.entitlements`.
 
+### Email and push
+- `send_email` binding `EMAIL` (wrangler.jsonc) sends password-reset mail through Cloudflare Email
+  Service. The domain must be onboarded under *Compute → Email Service → Email Sending*, and
+  delivery to arbitrary addresses needs the Workers Paid plan. `MAIL_FROM` is a var.
+- Push secrets: `APNS_TEAM_ID`, `APNS_KEY_ID`, `APNS_PRIVATE_KEY` (the `.p8` contents) via
+  `wrangler secret put`; `APNS_BUNDLE_ID` is a var, `APNS_SANDBOX=1` only for development builds.
+  Setup and verification steps: `docs/PUSH.md`.
+- The Durable Object alarm now also drains the push outbox: hourly, or every 5 minutes while a
+  board with a push-registered member has a live game.
+
 ## Running it
 Local, on http://localhost:8787 (needs `npm ci` in both `server/` and `worker/`):
 

@@ -6,12 +6,17 @@ import { handleAsNodeRequest } from 'cloudflare:node';
 import { createServer } from 'node:http';
 import { createApp } from '../../server/src/app.js';
 import { createFeedService } from '../../server/src/services/feeds.js';
+import { createMailer } from '../../server/src/services/mail.js';
+import { createPushService } from '../../server/src/services/push.js';
+import { hydrate } from '../../server/src/services/boards.js';
 import { staticHeaders, FRAMEABLE_PAGES } from '../../server/src/security/headers.js';
 import { DoDatabase, migrate } from './do-sqlite.js';
 import WEB_FILES from './web-files.js';
 
 const APP_PORT = 8787;
 const HOUSEKEEPING_MS = 3600e3;
+// While games are live, wins should reach phones within minutes, not at the next hour.
+const LIVE_PUSH_MS = 5 * 60e3;
 const DYNAMIC = /^\/(api(\/|$)|healthz$|\.well-known\/)/;
 
 // The Node-compat HTTP server binds a virtual port once per isolate. A Durable Object
@@ -31,7 +36,10 @@ export class PoolDB extends DurableObject {
       if (!(await ctx.storage.getAlarm())) await ctx.storage.setAlarm(Date.now() + HOUSEKEEPING_MS);
     });
     feeds ??= createFeedService();
-    currentApp = createApp({ db: this.db, tournament: feeds, webRoot: null });
+    // Email Service binding (wrangler.jsonc "send_email"). Absent locally: the mailer then logs.
+    const mail = createMailer({ send: env.EMAIL ? (m) => env.EMAIL.send(m) : null });
+    this.push = createPushService({ db: this.db, tournament: feeds });
+    currentApp = createApp({ db: this.db, tournament: feeds, webRoot: null, mail, push: this.push });
     server ??= createServer((req, res) => currentApp(req, res)).listen(APP_PORT);
   }
 
@@ -39,12 +47,20 @@ export class PoolDB extends DurableObject {
     return handleAsNodeRequest(APP_PORT, request);
   }
 
-  // Hourly: purge expired sessions and stale WebAuthn flows (setInterval on Node).
+  // Housekeeping (setInterval on Node): purge expired sessions, WebAuthn flows and reset
+  // tokens, then detect wins and deliver push notifications. Runs every 5 minutes while any
+  // push-registered board has a game in progress, hourly otherwise.
   async alarm() {
     const t = new Date().toISOString();
     this.db.prepare('DELETE FROM sessions WHERE expires_at < ? OR absolute_expires_at < ?').run(t, t);
     this.db.prepare('DELETE FROM webauthn_flows WHERE expires_at < ?').run(t);
-    await this.ctx.storage.setAlarm(Date.now() + HOUSEKEEPING_MS);
+    this.db.prepare('DELETE FROM password_resets WHERE expires_at < ?').run(t);
+    let next = HOUSEKEEPING_MS;
+    try {
+      await this.push.run(hydrate);
+      if (await this.push.anyLive(hydrate)) next = LIVE_PUSH_MS;
+    } catch (e) { console.error('[push]', e?.message || e); }
+    await this.ctx.storage.setAlarm(Date.now() + next);
   }
 }
 
