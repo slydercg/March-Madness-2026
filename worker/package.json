@@ -11,5 +11,8 @@
   },
   "devDependencies": {
     "wrangler": "^4"
+  },
+  "dependencies": {
+    "@sentry/cloudflare": "^11.28.0"
   }
 }

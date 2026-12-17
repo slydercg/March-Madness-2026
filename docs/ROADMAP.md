@@ -14,7 +14,7 @@ need email and push plumbing that later phases reuse.
 | Password reset by email | 2 days | Built, gated | Live code; domain onboarded Dec 17. **Go-live gate:** Workers Paid ($5/mo), without it reset mail only reaches verified addresses. Decided to stay on Free until launch nears.  Cloudflare Email Sending via the `EMAIL` binding. Token hashed at rest, 30-minute expiry, single use, every session ends on reset. `/api/auth/forgot` always answers 200. |
 | Email verification | 1 day | Not started | Reuses the mailer and token table. Unverified accounts can still play; verification is required to run a board with a share link. |
 | Push notifications (iOS) | 4 days | In progress | Device tokens registered from the app, outbox table, Durable Object alarm sends "numbers drawn", "you won a square" and "game over" pushes. Sender transport is decided in `docs/PUSH.md`. |
-| Error monitoring | 1 day | Not started | Worker `observability` is on; add a Sentry project (Worker + browser SDK under the strict CSP) so client errors reach us. |
+| Error monitoring | 1 day | Live | Sentry on the Worker and Durable Object; client errors relayed through `/api/client-errors` so the CSP stays third-party free. Reporting to Sentry project `squares-pool` since Dec 17 (docs/MONITORING.md). |
 | Durable Object backups to R2 | 1 day | Not started | Nightly cron exports the SQLite tables as JSON to an R2 bucket; keep 30 days; document the restore. |
 
 ## Phase 2: organizer tools (February 2027, before the Super Bowl)

@@ -7,6 +7,9 @@ import { closeSheet, toast, errorText, backIcon } from './ui.js';
 import { loadEvents } from './events.js';
 import { hasStoredSession, unlockStoredSession, clearStoredSession } from './native.js';
 import { resumePush } from './push.js';
+import { installErrorReporting, reportError } from './errors.js';
+
+installErrorReporting();
 
 import * as authView from './views/auth.js';
 import * as boardsView from './views/boards.js';
@@ -102,6 +105,7 @@ export async function route() {
   } catch (err) {
     if (seq !== routeSeq) return;
     if (err.status === 401 && !match.public) { state.user = null; go('/signin'); return; }
+    reportError(err, { source: `render:${match.view.name}` });
     mount(main, errorPage(err, path));
   }
 }
@@ -173,7 +177,7 @@ export async function rerender() {
     mount(main, await state.view.render(ctx()));
     renderChrome();
     if (state.view.mounted) state.view.mounted(ctx());
-  } catch (err) { toast(errorText(err), 'error'); }
+  } catch (err) { reportError(err, { source: 'rerender' }); toast(errorText(err), 'error'); }
 }
 
 function ctx() { return { state, params: state.params, go, rerender, setUser, refreshUser }; }
@@ -187,7 +191,7 @@ document.addEventListener('click', async (e) => {
   if (action === 'retry') { e.preventDefault(); route(); return; }
   if (state.view && state.view.onAction) {
     e.preventDefault();
-    try { await state.view.onAction(action, el, ctx(), e); } catch (err) { toast(errorText(err), 'error'); }
+    try { await state.view.onAction(action, el, ctx(), e); } catch (err) { reportError(err, { source: `action:${action}` }); toast(errorText(err), 'error'); }
   }
 });
 document.addEventListener('submit', async (e) => {
@@ -197,7 +201,7 @@ document.addEventListener('submit', async (e) => {
   const btn = form.querySelector('[type="submit"]');
   if (btn) btn.disabled = true;
   try { await state.view.onSubmit(form.dataset.form, form, ctx()); }
-  catch (err) { showFormError(form, err); }
+  catch (err) { reportError(err, { source: `form:${form.dataset.form}` }); showFormError(form, err); }
   finally { if (btn && document.body.contains(btn)) btn.disabled = false; }
 });
 for (const type of ['input', 'change']) {

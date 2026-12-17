@@ -2,6 +2,7 @@
 // time by scripts/embed-web.mjs) and sends API traffic to one SQLite-backed Durable Object, which runs the same Express
 // app as the Node server against Durable Object storage.
 import { DurableObject } from 'cloudflare:workers';
+import * as Sentry from '@sentry/cloudflare';
 import { handleAsNodeRequest } from 'cloudflare:node';
 import { createServer } from 'node:http';
 import { createApp } from '../../server/src/app.js';
@@ -27,7 +28,32 @@ let currentApp = null;
 let server = null;
 let feeds = null;
 
-export class PoolDB extends DurableObject {
+// Error monitoring (Sentry). Off until SENTRY_DSN is set; errors only, no request bodies, no
+// user identity. Express swallows its own errors into 500 responses, so the app's `report`
+// hook forwards those (and client reports) to Sentry explicitly; the wrappers below catch
+// everything outside Express (static serving, alarms, startup).
+const sentryOptions = (env) => ({
+  dsn: env.SENTRY_DSN || undefined,
+  enabled: Boolean(env.SENTRY_DSN),
+  environment: env.NODE_ENV || 'production',
+  release: env.RELEASE || undefined,
+  tracesSampleRate: 0,
+  dataCollection: { userInfo: false, httpBodies: [], urlQueryParams: false },
+});
+
+function reportToSentry(err, context = {}) {
+  const { client, stack, message, ...rest } = context;
+  Sentry.withScope((scope) => {
+    scope.setTag('source', client ? 'client' : 'server');
+    if (client) scope.setTag('platform', rest.platform || 'web');
+    if (rest.userId) scope.setTag('signed_in', 'yes');
+    scope.setContext('request', Object.fromEntries(Object.entries(rest).filter(([k, v]) => v != null && k !== 'userId' && k !== 'userAgent')));
+    if (rest.userAgent) scope.setContext('browser', { userAgent: rest.userAgent });
+    Sentry.captureException(err);
+  });
+}
+
+class PoolDBBase extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.db = new DoDatabase(ctx.storage);
@@ -39,7 +65,7 @@ export class PoolDB extends DurableObject {
     // Email Service binding (wrangler.jsonc "send_email"). Absent locally: the mailer then logs.
     const mail = createMailer({ send: env.EMAIL ? (m) => env.EMAIL.send(m) : null });
     this.push = createPushService({ db: this.db, tournament: feeds });
-    currentApp = createApp({ db: this.db, tournament: feeds, webRoot: null, mail, push: this.push });
+    currentApp = createApp({ db: this.db, tournament: feeds, webRoot: null, mail, push: this.push, report: env.SENTRY_DSN ? reportToSentry : null });
     server ??= createServer((req, res) => currentApp(req, res)).listen(APP_PORT);
   }
 
@@ -64,7 +90,9 @@ export class PoolDB extends DurableObject {
   }
 }
 
-export default {
+export const PoolDB = Sentry.instrumentDurableObjectWithSentry(sentryOptions, PoolDBBase);
+
+export default Sentry.withSentry(sentryOptions, {
   async fetch(request, env) {
     const url = new URL(request.url);
     // www.playsquarespool.com → playsquarespool.com, same path and query, permanently.
@@ -82,7 +110,7 @@ export default {
     }
     return serveStatic(request, url.pathname);
   },
-};
+});
 
 const decoded = new Map();
 

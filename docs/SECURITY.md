@@ -54,6 +54,14 @@ rules, clears the lockout counter, **ends every existing session** for the accou
 the auth rate limiter; `/forgot` additionally allows 5 requests per IP per hour. Passkeys are
 untouched by a reset.
 
+## Error monitoring
+
+Sentry receives exceptions only: tracing is off and `dataCollection` turns off user info, request
+bodies and query values, so passwords, tokens and board contents never leave the Worker. The
+browser has no Sentry SDK (the CSP allows no third-party scripts); uncaught errors go to
+`POST /api/client-errors`, bounded and rate-limited, and the server forwards them. Expected
+errors (4xx) are not reported. See `docs/MONITORING.md`.
+
 ## Push notifications
 
 Device tokens are tied to the signed-in account and can only be added or removed by it. The
