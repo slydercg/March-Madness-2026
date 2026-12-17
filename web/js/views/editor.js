@@ -196,7 +196,7 @@ function feedPanel() {
     <div class="feed-status"><span class="pill ${cls}">${label}</span>${d.message ? html`<span class="feed-msg">${d.message}</span>` : ''}</div>
     <dl class="facts">
       <div><dt>Games found</dt><dd class="num">${d.gamesFound ?? 0}</dd></div>
-      ${ev().singleGame ? '' /* the event's next game is not this board's game; the Game picker above says which */
+      ${ev().singleGame ? (() => { const g = chosenGame(ev()); return g ? html`<div><dt>Your game</dt><dd>${g.roundLabel ? g.roundLabel + ' · ' : ''}${g.teams} · ${fmtWhen(g.date, { dateOnly: g.timeValid === false })}</dd></div>` : ''; })()
         : d.nextGame ? html`<div><dt>Next game</dt><dd>${teams(d.nextGame)} · ${fmtWhen(d.nextGame.date, { dateOnly: d.nextGame.timeValid === false })}</dd></div>`
         : d.lastFinal ? html`<div><dt>Last final</dt><dd>${score(d.lastFinal)}</dd></div>` : ''}
       ${lockAt ? html`<div><dt>${ev().singleGame ? 'This game' : 'First game'}</dt><dd>${(ev().singleGame ? locked() : d.locked ?? locked()) ? `Locked at ${sw()}` : `Locks at ${sw()}`} ${fmtWhen(lockAt)}</dd></div>` : ''}
