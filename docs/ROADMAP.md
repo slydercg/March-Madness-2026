@@ -11,7 +11,7 @@ need email and push plumbing that later phases reuse.
 
 | Item | Effort | Status | Notes |
 |---|---|---|---|
-| Password reset by email | 2 days | In progress | Cloudflare Email Sending via the `EMAIL` binding. Token hashed at rest, 30-minute expiry, single use, every session ends on reset. `/api/auth/forgot` always answers 200. |
+| Password reset by email | 2 days | Built, gated | Live code; domain onboarded Dec 17. **Go-live gate:** Workers Paid ($5/mo), without it reset mail only reaches verified addresses. Decided to stay on Free until launch nears.  Cloudflare Email Sending via the `EMAIL` binding. Token hashed at rest, 30-minute expiry, single use, every session ends on reset. `/api/auth/forgot` always answers 200. |
 | Email verification | 1 day | Not started | Reuses the mailer and token table. Unverified accounts can still play; verification is required to run a board with a share link. |
 | Push notifications (iOS) | 4 days | In progress | Device tokens registered from the app, outbox table, Durable Object alarm sends "numbers drawn", "you won a square" and "game over" pushes. Sender transport is decided in `docs/PUSH.md`. |
 | Error monitoring | 1 day | Not started | Worker `observability` is on; add a Sentry project (Worker + browser SDK under the strict CSP) so client errors reach us. |

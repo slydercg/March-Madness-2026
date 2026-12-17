@@ -88,5 +88,7 @@ Two owner steps in the Cloudflare dashboard:
 2. **Workers plan**: on the Free plan Email Sending only delivers to verified destination
    addresses, so real users would get nothing. Workers Paid ($5/month) removes that limit.
 
+Status Dec 17, 2026: step 1 done (domain Enabled, DNS Configured); step 2 deliberately deferred until launch nears, so reset mail currently reaches only verified addresses.
+
 Until both are done the Worker deploys fine (the binding exists, sends fail) and the forgot-password
 page still says "check your email" by design, so do them before announcing the feature.
