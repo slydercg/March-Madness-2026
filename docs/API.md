@@ -59,6 +59,8 @@ Base path: `/api`. JSON in/out. All timestamps ISO-8601 UTC. Money is integer **
 
 ## Boards (participant / read-only)
 
+Board views include `board.squarePrice`, `board.payHandles` and `board.paid` (10×10 booleans) so a participant can see what they owe for the name they picked as theirs and how to pay; nobody's balance is listed to others.
+
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/boards` | auth. `{boards:[BoardSummary]}` — boards I administer + boards I follow |
@@ -98,6 +100,7 @@ Games per round used for pool totals: `{0:4,1:32,2:16,3:8,4:4,5:2,6:1}`.
 | PATCH | `/admin/boards/:id` | any of `{name, grid, winDigits, loseDigits, payouts}` | 423 after tipoff |
 | POST | `/admin/boards/:id/randomize-digits` | – | server CSPRNG shuffle of both axes; 423 after tipoff |
 | PATCH | `/admin/boards/:id/look` | any of `{teamColor: "#rrggbb"\|null, sponsor: {name, url?: "https://…"\|null}\|null}` | `{board}`. Cosmetic, so allowed after tipoff. Sponsor URLs must be https. |
+| PATCH | `/admin/boards/:id/payments` | any of `{squarePrice: 0..10000, payHandles: {venmo?, cashapp?, paypal?, zelle?}\|null, paid: 10×10 booleans, squares: [{r, c, paid}]}` | `{board, payments}`. Payment tracking; allowed after tipoff. Handles are stored without a leading `@`/`$`. `payments` = `{price, handles, sold, paid, unpaid, collected, outstanding, people:[{name, squares, paid, owed, cells:[{r,c,paid}]}]}` (people sorted by amount owed). `GET /admin/boards/:id` returns the same `payments` summary. |
 | DELETE | `/admin/boards/:id` | – | 409 if this is the caller's only board |
 | POST | `/admin/boards/:id/admins` | `{email}` | add co-admin (existing account). Max 2 admins → 409 |
 | DELETE | `/admin/boards/:id/admins/:userId` | – | 409 if last admin, or if it would leave that user with 0 boards |

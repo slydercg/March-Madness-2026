@@ -21,7 +21,7 @@ need email and push plumbing that later phases reuse.
 
 | Item | Effort | Status | Notes |
 |---|---|---|---|
-| Payment tracking | 3 days | Not started | Per-square paid flag, "who still owes" list, Venmo/Cash App/PayPal handles on the board. No money moves through us. |
+| Payment tracking | 3 days | Built | Price per square, Venmo/Cash App/PayPal/Zelle handles, per-square paid ticks on an admin Payments page with a "who still owes" list; participants see their own balance and pay chips. Editable after lock. No money moves through us. |
 | More winning rules | 2 days | Not started | Reverse scores, quarter and half payouts for football, "touching squares" bonus. Rules stored per board; the payout tab explains the rule in words. |
 | Board templates | 1 day | Not started | Copy last year's board: names, payouts, sponsor, color. |
 | Sponsor slot | 2 days | Not started | The sponsor line already exists; add a logo upload (R2) and a tap-through counter so a sponsor can see reach. |

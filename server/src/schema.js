@@ -137,6 +137,14 @@ export const MIGRATIONS = [
   );
   CREATE INDEX push_outbox_pending ON push_outbox(sent_at, created_at);
   `,
+  // v6: payment tracking. Price per square (whole dollars), the organizer's payment handles
+  // (JSON {venmo, cashapp, paypal, zelle}), and which squares are paid: a 100-character string
+  // of 0/1 indexed row*10+col. No money moves through the app.
+  `
+  ALTER TABLE boards ADD COLUMN square_price INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE boards ADD COLUMN pay_handles TEXT;
+  ALTER TABLE boards ADD COLUMN paid_squares TEXT;
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,

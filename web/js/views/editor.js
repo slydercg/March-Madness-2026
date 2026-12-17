@@ -53,6 +53,7 @@ async function load(id) {
     shareLinks: res.shareLinks || [],
     audit: res.audit || [],
     importEnabled: res.importEnabled !== false,
+    payments: res.payments || null,
   };
   resetDraft();
 }
@@ -424,6 +425,20 @@ function pasteSheet() {
   document.getElementById('paste-names')?.focus();
 }
 
+// Payment tracking lives on its own page; this is the summary and the way in.
+function paymentsCard() {
+  const p = data.payments;
+  const owing = p ? p.people.filter((x) => x.paid < x.squares).length : 0;
+  return html`
+    <div class="card" id="step-payments">
+      <div class="card-head"><h2 class="card-title">Payments</h2>
+        <a class="btn btn-secondary btn-sm" href="#/admin/b/${data.board.id}/payments">${p && p.price ? 'Track payments' : 'Set up'}</a></div>
+      ${p && p.price
+        ? html`<p class="hint"><b class="num">${money(p.price)}</b> per square · <b class="num">${money(p.collected)}</b> collected · <b class="num">${money(p.outstanding)}</b> still owed${owing ? ` by ${owing} ${owing === 1 ? 'person' : 'people'}` : ''}.</p>`
+        : html`<p class="hint">Set a price per square and your Venmo, Cash App, PayPal or Zelle. Everyone sees what they owe and where to send it; you tick squares off as money comes in. Works after the board locks.</p>`}
+    </div>`;
+}
+
 function tpl() {
   const b = data.board;
   const dis = locked() ? 'disabled' : '';
@@ -507,6 +522,8 @@ function tpl() {
         <div class="total-row"><span>Total pool</span><span class="num" id="pool-total">${money(poolTotal())}</span></div>
       </div>
 
+      ${paymentsCard()}
+
       ${!locked() ? html`
         <div class="savebar ${dirty ? 'is-dirty' : ''}" id="savebar">
           <span class="savebar-text">${dirty ? 'Unsaved changes' : 'All changes saved'}</span>
@@ -572,6 +589,8 @@ function describe(a) {
     'board.update': fields.length ? `changed ${[...new Set(fields.map((f) => FIELD[f] || f))].join(', ')}` : 'updated the board',
     'board.digits_drawn': 'drew the numbers',
     'board.import_draft': 'imported names from a photo',
+    'board.payments': 'updated payments',
+    'board.look_changed': 'changed the color or sponsor',
     'share.create': 'made a share link',
     'share.revoke': 'revoked a share link',
     'admin.add': 'added a co-admin',
