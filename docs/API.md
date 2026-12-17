@@ -41,6 +41,9 @@ Base path: `/api`. JSON in/out. All timestamps ISO-8601 UTC. Money is integer **
 - `DELETE /api/push/devices` `{token}` → `{ok:true}`.
 - Messages are composed server-side: `drawn` (numbers drawn, to every admin and follower) and `won` (a finished payout unit whose square matches the member's display name). Payload: `{aps:{alert:{title,body}}, url:'/#/b/<id>'}`.
 
+## Backups (public, Cloudflare only)
+- `GET /api/backups` → `{enabled, last: {at, key, bytes, tables} | null}`: when the nightly R2 export last ran and per-table row counts. No data, no auth. Served by the Durable Object itself, not Express; the Node server has no such route. See docs/BACKUPS.md.
+
 ## Tournament (public, cached server-side)
 
 `GET /tournament` →

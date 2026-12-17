@@ -7,7 +7,8 @@
     "dev": "node scripts/embed-web.mjs && wrangler dev --var NODE_ENV:development --var PUBLIC_ORIGIN:http://localhost:8787 --var ALLOWED_ORIGINS:http://localhost:8787,capacitor://localhost --var WEBAUTHN_RP_ID:localhost --local-upstream localhost:8787",
     "deploy": "node scripts/embed-web.mjs && wrangler deploy",
     "check": "node scripts/embed-web.mjs && wrangler deploy --dry-run --outdir dist",
-    "smoke": "node test/smoke.mjs"
+    "smoke": "node test/smoke.mjs",
+    "test": "node --test test/backup.test.mjs"
   },
   "devDependencies": {
     "wrangler": "^4"

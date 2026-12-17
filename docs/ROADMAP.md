@@ -15,7 +15,7 @@ need email and push plumbing that later phases reuse.
 | Email verification | 1 day | Not started | Reuses the mailer and token table. Unverified accounts can still play; verification is required to run a board with a share link. |
 | Push notifications (iOS) | 4 days | In progress | Device tokens registered from the app, outbox table, Durable Object alarm sends "numbers drawn", "you won a square" and "game over" pushes. Sender transport is decided in `docs/PUSH.md`. |
 | Error monitoring | 1 day | Live | Sentry on the Worker and Durable Object; client errors relayed through `/api/client-errors` so the CSP stays third-party free. Reporting to Sentry project `squares-pool` since Dec 17 (docs/MONITORING.md). |
-| Durable Object backups to R2 | 1 day | Not started | Nightly cron exports the SQLite tables as JSON to an R2 bucket; keep 30 days; document the restore. |
+| Durable Object backups to R2 | 1 day | Live | Nightly export of every table as gzip JSON to the `squares-pool-backups` bucket from the housekeeping alarm; 30 days kept; `GET /api/backups` shows the last run; restore in docs/BACKUPS.md. |
 
 ## Phase 2: organizer tools (February 2027, before the Super Bowl)
 

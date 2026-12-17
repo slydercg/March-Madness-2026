@@ -30,7 +30,7 @@ playsquarespool.com ──► Worker  worker/src/index.js
 Why a Durable Object rather than D1:
 - **Transactions:** our board rules (1–2 admins, an admin keeps at least one board, unique names) are check-then-write transactions. D1 only offers atomic *batches*. A SQLite-backed Durable Object keeps **synchronous SQL with real transactions** (`ctx.storage.transactionSync`), the same model as the `node:sqlite` code.
 - **Capacity:** one Durable Object easily handles this app's load. Boards are tiny, and score feeds are cached in the object's memory.
-- **Backups:** Durable Object SQLite has point-in-time recovery (30 days).
+- **Backups:** Durable Object SQLite has point-in-time recovery (30 days), plus a nightly export to R2 (docs/BACKUPS.md).
 
 ### How the port works
 The routes and services were not rewritten. The Worker runs the existing Express app inside the Durable Object through Cloudflare's Node HTTP compatibility (`handleAsNodeRequest` from `cloudflare:node`), so Node and Cloudflare share one code path.
