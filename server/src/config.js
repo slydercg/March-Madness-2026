@@ -14,7 +14,7 @@ export const config = {
   appleAppId: env.APPLE_APP_ID || null,
   port: Number(env.PORT || 8787),
   dbPath: env.DB_PATH || (isProd ? '/data/pool.db' : './data/pool.db'),
-  // Public HTTPS origin of the web app, e.g. https://pool.highlandhornets.org.
+  // Public HTTPS origin of the web app, e.g. https://playsquarespool.com.
   publicOrigin: env.PUBLIC_ORIGIN || 'http://localhost:8787',
   // Origins allowed to make credentialed mutating requests. The iOS app uses
   // bearer tokens, so its capacitor:// origin only needs read+bearer access.

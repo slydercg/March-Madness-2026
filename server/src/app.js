@@ -58,7 +58,7 @@ export function createApp({ db, tournament = createFeedService(), webRoot, captc
 
   // Apple App Site Association — enables passkeys (webcredentials) for the iOS app.
   app.get('/.well-known/apple-app-site-association', (_req, res) => {
-    const appId = config.appleAppId; // e.g. ABCDE12345.org.highlandhornets.pool
+    const appId = config.appleAppId; // e.g. ABCDE12345.com.playsquarespool.app
     if (!appId) return res.sendStatus(404);
     res.json({ webcredentials: { apps: [appId] } });
   });

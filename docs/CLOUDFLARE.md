@@ -66,7 +66,7 @@ cd worker && npx wrangler secret put ANTHROPIC_API_KEY
 
 Or add it in the dashboard: Workers & Pages → squares-pool → Settings → Variables and Secrets → Add, type **Secret**. Secrets survive redeploys.
 
-`APPLE_APP_ID` is `2GS9NJVMV8.org.highlandhornets.squarespool` (Team ID plus bundle ID). It is public, so it lives in `wrangler.jsonc`, and it turns on `/.well-known/apple-app-site-association` for iOS passkeys. The matching `webcredentials:playsquarespool.com` entitlement is in `ios-plugin/App.entitlements`.
+`APPLE_APP_ID` is `2GS9NJVMV8.com.playsquarespool.app` (Team ID plus bundle ID). It is public, so it lives in `wrangler.jsonc`, and it turns on `/.well-known/apple-app-site-association` for iOS passkeys. The matching `webcredentials:playsquarespool.com` entitlement is in `ios-plugin/App.entitlements`.
 
 ## Running it
 Local, on http://localhost:8787 (needs `npm ci` in both `server/` and `worker/`):

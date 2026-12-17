@@ -55,7 +55,7 @@ In Xcode:
 3. Add the Info.plist strings above.
 4. API origin: nothing to do. In the app, `web/js/api.js` calls `https://playsquarespool.com`
    (the web build stays same-origin). Set `<meta name="api-base">` only to point a build at another server.
-5. Server env: `APPLE_APP_ID=2GS9NJVMV8.org.highlandhornets.squarespool` (set in `worker/wrangler.jsonc`),
+5. Server env: `APPLE_APP_ID=2GS9NJVMV8.com.playsquarespool.app` (set in `worker/wrangler.jsonc`),
    `ALLOWED_ORIGINS` includes `capacitor://localhost`.
 6. Sign-up CAPTCHA: the page runs at `capacitor://localhost`, and the Turnstile widget already allows
    `localhost` (see docs/CLOUDFLARE.md). Check that sign-up works on a real device.

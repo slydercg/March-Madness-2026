@@ -1,5 +1,5 @@
 {
-  "appId": "org.highlandhornets.squarespool",
+  "appId": "com.playsquarespool.app",
   "appName": "Squares Pool",
   "webDir": "web",
   "ios": {
