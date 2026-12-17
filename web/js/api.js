@@ -60,5 +60,7 @@ export async function api(path, { method = 'GET', body, shareToken, form } = {})
 
 // Privacy policy: a page on the site. In the iOS app it opens in Safari (target=_blank).
 export const privacyUrl = () => (apiBase() || '') + '/privacy';
+// Printable blank sheet (scripts/print-sheet.mjs) for pools that fill in names on paper.
+export const sheetUrl = () => (apiBase() || '') + '/squares-sheet.pdf';
 
 export const client = () => (isNative() ? 'native' : 'web');

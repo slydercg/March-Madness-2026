@@ -1,7 +1,7 @@
 // Board editor (admins only). Content edits are refused by the server after
 // the event starts (423); the UI mirrors that by disabling inputs and saying why.
 
-import { api } from '../api.js';
+import { api, sheetUrl } from '../api.js';
 import { html, mount, raw } from '../html.js';
 import {
   money, axes, fmtDayLong, fmtTime, fmtDateTime, fmtWhen, relTime, openSheet, closeSheet, toast,
@@ -457,7 +457,8 @@ function tpl() {
             ${data.importEnabled ? html`<label class="btn btn-secondary btn-sm ${locked() ? 'is-disabled' : ''}">
               Import from photo
               <input class="visually-hidden-file" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" data-action-change="import" ${dis}>
-            </label>` : ''}
+            </label>
+            <a class="btn btn-secondary btn-sm" href="${sheetUrl()}" target="_blank" rel="noopener">Print a blank sheet</a>` : ''}
             <button class="btn ${draft.winDigits.every((d) => d === '') ? 'btn-primary' : 'btn-secondary'} btn-sm" id="step-draw" data-action="draw" ${dis}>Draw numbers</button>
           </div>
         </div>

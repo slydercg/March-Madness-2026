@@ -57,6 +57,9 @@ export default {
       url.protocol = 'https:';
       return Response.redirect(url.toString(), 301);
     }
+    // Printed on the squares sheet's QR code. Points at sign-in today; once the iOS app is
+    // in the App Store this becomes the smart link (Universal Link / App Store fallback).
+    if (url.pathname === '/app') return Response.redirect(url.origin + '/#/signin', 302);
     if (DYNAMIC.test(url.pathname)) {
       // One database for the whole app. Boards are isolated by id inside it, exactly as on Node.
       return env.POOL_DB.get(env.POOL_DB.idFromName('main')).fetch(request);

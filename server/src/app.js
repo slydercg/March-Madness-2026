@@ -54,6 +54,7 @@ export function createApp({ db, tournament = createFeedService(), webRoot, captc
   });
 
   app.get('/healthz', (_req, res) => res.json({ ok: true }));
+  app.get('/app', (_req, res) => res.redirect(302, '/#/signin')); // QR code on the printed sheet
 
   // Apple App Site Association — enables passkeys (webcredentials) for the iOS app.
   app.get('/.well-known/apple-app-site-association', (_req, res) => {
