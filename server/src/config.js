@@ -32,6 +32,18 @@ export const config = {
   turnstileSiteKey: env.TURNSTILE_SITE_KEY || null,
   turnstileSecret: env.TURNSTILE_SECRET_KEY || null,
   importEnabled: Boolean(env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN),
+  // Transactional email (password reset). On Cloudflare the Worker's EMAIL binding sends it;
+  // on Node, without a sender, messages are logged instead of sent.
+  mailFrom: env.MAIL_FROM || 'Squares Pool <no-reply@playsquarespool.com>',
+  passwordResetMinutes: Number(env.PASSWORD_RESET_MINUTES || 30),
+  // Apple Push Notification service (token-based auth). All four must be set to send.
+  apns: {
+    teamId: env.APNS_TEAM_ID || null,
+    keyId: env.APNS_KEY_ID || null,
+    privateKey: env.APNS_PRIVATE_KEY || null,   // the .p8 file's PEM contents
+    bundleId: env.APNS_BUNDLE_ID || 'com.playsquarespool.app',
+    sandbox: env.APNS_SANDBOX === '1',          // development builds use the sandbox gateway
+  },
   // Optional override for the tournament year (testing only).
   seasonOverride: env.SEASON_OVERRIDE ? Number(env.SEASON_OVERRIDE) : null,
   // Optional fixed clock for local testing of lock behaviour (ISO string).

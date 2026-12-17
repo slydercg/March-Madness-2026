@@ -12,6 +12,7 @@
     "allowNavigation": []
   },
   "plugins": {
-    "CapacitorHttp": { "enabled": false }
+    "CapacitorHttp": { "enabled": false },
+    "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] }
   }
 }

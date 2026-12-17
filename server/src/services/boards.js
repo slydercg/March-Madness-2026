@@ -39,7 +39,7 @@ export const Sponsor = z.object({
 }).strict().nullable();
 export const Payouts = z.object({ rounds: z.record(z.string().max(8), RoundCfg) }).strict();
 
-function hydrate(row) {
+export function hydrate(row) {
   if (!row) return null;
   return {
     id: row.id,

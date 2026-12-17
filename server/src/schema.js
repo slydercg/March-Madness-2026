@@ -101,6 +101,42 @@ export const MIGRATIONS = [
   ALTER TABLE boards ADD COLUMN sponsor_name TEXT;
   ALTER TABLE boards ADD COLUMN sponsor_url TEXT;
   `,
+  // v5: password reset tokens (hashed, single use, short-lived) and push notifications:
+  // registered devices plus an outbox the housekeeping job drains.
+  `
+  CREATE TABLE password_resets (
+    token_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    used_at TEXT
+  );
+  CREATE INDEX password_resets_user ON password_resets(user_id);
+  CREATE TABLE push_devices (
+    token TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    platform TEXT NOT NULL CHECK (platform IN ('ios','android','web')),
+    created_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    failed_at TEXT
+  );
+  CREATE INDEX push_devices_user ON push_devices(user_id);
+  CREATE TABLE push_outbox (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    board_id TEXT REFERENCES boards(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    dedupe_key TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    url TEXT,
+    created_at TEXT NOT NULL,
+    sent_at TEXT,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT
+  );
+  CREATE INDEX push_outbox_pending ON push_outbox(sent_at, created_at);
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,

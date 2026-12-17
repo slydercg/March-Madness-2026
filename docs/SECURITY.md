@@ -40,7 +40,26 @@ sniffing · security headers · account deletion revokes sessions · no account 
 - `npm audit` in CI + Dependabot; pin the Node base image digest.
 - Off-box encrypted DB backups (Litestream → S3) and a restore drill.
 - Rate limiting is in-process: put the app behind a single instance or move limits to the edge (Cloudflare/WAF) when scaling out.
-- Optional: email verification + password reset flow (needs an email provider).
+- Email verification (the mailer and token table from password reset are ready for it).
+
+## Password reset
+
+`POST /api/auth/forgot` answers `200 {ok:true}` whether or not the address has an account, and
+spends a password-hash's worth of time either way, so it cannot be used to enumerate emails.
+When there is an account, a 32-byte random token goes out by email (Cloudflare Email Service)
+and only its SHA-256 is stored, with a 30-minute expiry; a newer request deletes the older
+token. `POST /api/auth/reset` accepts a live, unused token once, enforces the normal password
+rules, clears the lockout counter, **ends every existing session** for the account, writes an
+`account.password_reset` audit row, and signs the browser or app in. Both endpoints sit behind
+the auth rate limiter; `/forgot` additionally allows 5 requests per IP per hour. Passkeys are
+untouched by a reset.
+
+## Push notifications
+
+Device tokens are tied to the signed-in account and can only be added or removed by it. The
+server composes every message (board name, amount, unit); nothing a user types reaches a
+notification except the board name, which is already length-limited and bidi-stripped. APNs
+credentials live only in Worker secrets. See `docs/PUSH.md`.
 
 ## Sign-up CAPTCHA in the iOS app
 

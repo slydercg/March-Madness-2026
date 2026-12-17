@@ -11,7 +11,7 @@ import { importBoardImage, sniffImageType, ImportError } from '../services/board
 
 const shareUrl = token => `${config.publicOrigin}/#/s/${token}`;
 
-export function boardRoutes({ db, boards, tournament }) {
+export function boardRoutes({ db, boards, tournament, push = null }) {
   const r = express.Router();
 
   // Single-game boards are labelled by their game: "2026–27 CFP · First Round · Indiana at BYU".
@@ -185,6 +185,8 @@ export function boardRoutes({ db, boards, tournament }) {
     const updated = await boards.update(b, req.user.id,
       { winDigits: secureShuffle(digits), loseDigits: secureShuffle(digits) }, 'board.digits_drawn');
     res.json({ board: updated });
+    // Tell everyone on the board after the response is on its way; delivery never blocks the draw.
+    if (push && push.notifyDrawn(updated) > 0) push.flush().catch(e => console.error('[push]', e?.message || e));
   });
 
   admin.delete('/boards/:id', (req, res) => {

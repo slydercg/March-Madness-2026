@@ -14,6 +14,8 @@ export function render({ params }) {
   if (params.role) signupRole = params.role;
   if (params.mode === 'signin') return signinTpl();
   if (params.mode === 'signup') return signupTpl();
+  if (params.mode === 'forgot') return forgotTpl();
+  if (params.mode === 'reset') return resetTpl(params.token);
   return landingTpl();
 }
 
@@ -88,7 +90,61 @@ function signinTpl() {
           <input name="password" type="password" autocomplete="current-password" required minlength="1"></label>
         <button class="btn ${passkeysSupported() ? 'btn-secondary' : 'btn-primary'} btn-block" type="submit">Sign in</button>
       </form>
+      <p class="fine"><a href="#/forgot">Forgot your password?</a></p>
       <p class="fine">New here? <a href="#/signup">Create an account</a></p>
+    </section>`;
+}
+
+let forgotSentTo = null;
+function forgotTpl() {
+  if (forgotSentTo) {
+    return html`
+      <section class="auth">
+        <h1 class="page-title">Check your email</h1>
+        <p class="sheet-text">If there’s a Squares Pool account for <strong>${forgotSentTo}</strong>, we just sent it a link to choose a new password. The link works once and expires in 30 minutes.</p>
+        <p class="hint">Nothing there after a minute? Check spam, or make sure you typed the address you signed up with.</p>
+        <div class="btn-row">
+          <button class="btn btn-secondary" data-action="forgot-again">Use a different email</button>
+          <a class="btn btn-primary" href="#/signin">Back to sign in</a>
+        </div>
+      </section>`;
+  }
+  return html`
+    <section class="auth">
+      <h1 class="page-title">Reset your password</h1>
+      <p class="sheet-text">Enter the email you signed up with and we’ll send you a link to choose a new password.</p>
+      <form data-form="forgot" class="form" novalidate>
+        <label class="field"><span>Email</span>
+          <input name="email" type="email" autocomplete="username" inputmode="email" required autofocus></label>
+        <button class="btn btn-primary btn-block" type="submit">Email me a reset link</button>
+      </form>
+      <p class="fine">Remembered it? <a href="#/signin">Sign in</a> · Have a passkey? It still works.</p>
+    </section>`;
+}
+
+// The reset page checks the link first so an expired one says so before anyone types a password.
+async function resetTpl(token) {
+  let valid = false;
+  try { ({ valid } = await api(`/auth/reset/${encodeURIComponent(token)}`)); } catch { valid = false; }
+  if (!valid) {
+    return html`
+      <section class="auth">
+        <h1 class="page-title">This link has expired</h1>
+        <p class="sheet-text">Reset links work once and expire after 30 minutes. Request a new one and use the newest email.</p>
+        <div class="btn-row"><a class="btn btn-primary" href="#/forgot">Request a new link</a><a class="btn btn-secondary" href="#/signin">Sign in</a></div>
+      </section>`;
+  }
+  return html`
+    <section class="auth">
+      <h1 class="page-title">Choose a new password</h1>
+      <form data-form="reset" class="form" novalidate>
+        <input type="hidden" name="token" value="${token}">
+        <label class="field"><span>New password</span>
+          <input name="password" type="password" autocomplete="new-password" required minlength="10" autofocus>
+          <span class="hint">At least 10 characters. A short sentence works well.</span></label>
+        <button class="btn btn-primary btn-block" type="submit">Save and sign in</button>
+      </form>
+      <p class="hint">Saving signs you out everywhere else. Your passkeys keep working.</p>
     </section>`;
 }
 
@@ -149,6 +205,7 @@ export async function onAction(action, el, ctx) {
     return;
   }
   if (action === 'faceid-no') { closeSheet(); pendingBio = null; afterLogin(ctx); }
+  if (action === 'forgot-again') { forgotSentTo = null; ctx.rerender(); }
 }
 
 export async function onSubmit(form, el, ctx) {
@@ -162,6 +219,17 @@ export async function onSubmit(form, el, ctx) {
   if (form === 'signin') {
     const res = await api('/auth/login', { method: 'POST', body: { email: f.email.trim(), password: f.password, client: client() } });
     await finishLogin(res, ctx, f.email.trim());
+  }
+  if (form === 'forgot') {
+    const email = f.email.trim();
+    await api('/auth/forgot', { method: 'POST', body: { email } });
+    forgotSentTo = email;
+    ctx.rerender();
+  }
+  if (form === 'reset') {
+    const res = await api('/auth/reset', { method: 'POST', body: { token: f.token, password: f.password, client: client() } });
+    toast('Your password was changed.', 'success');
+    await finishLogin(res, ctx, res.user?.email);
   }
   if (form === 'signup') {
     const body = { email: f.email.trim(), password: f.password, displayName: f.displayName.trim(), client: client() };

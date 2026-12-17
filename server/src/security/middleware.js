@@ -66,10 +66,13 @@ const LIMITS = {
   auth: { windowMs: 15 * 60e3, limit: 20 },
   share: { windowMs: 60e3, limit: 60 },
   import: { windowMs: 60 * 60e3, limit: 10 },
+  forgot: { windowMs: 60 * 60e3, limit: 5 },   // reset emails per IP per hour
+  push: { windowMs: 60e3, limit: 30 },
 };
 const made = {};
 export const limiters = Object.fromEntries(Object.keys(LIMITS).map(name => [name, (req, res, next) => {
-  made[name] ??= rateLimit({ ...LIMITS[name], standardHeaders: 'draft-8', legacyHeaders: false, handler: limitHandler });
+  // Limiters are built on first use so tests never share counters; tell the library that is intended.
+  made[name] ??= rateLimit({ ...LIMITS[name], standardHeaders: 'draft-8', legacyHeaders: false, handler: limitHandler, validate: { creationStack: false } });
   return made[name](req, res, next);
 }]));
 
