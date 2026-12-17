@@ -30,10 +30,12 @@
 | Sign in with Apple (4.8) | Not required: we offer no third-party social logins |
 | Privacy policy URL | **Done** — https://playsquarespool.com/privacy (web/privacy.html; linked from the landing page, sign-up and Account) |
 | Privacy "nutrition label" | Contact info (email, name) — linked to user, not used for tracking. Photos: uploaded photos go to Anthropic for transcription, aren't stored by us |
-| Face ID usage string | Add `NSFaceIDUsageDescription` = "Use Face ID to sign in to your pools." |
-| Camera usage string | Add `NSCameraUsageDescription` = "Take a photo of a paper board to import names." |
-| App-bound domains | `capacitor.config.json` sets `limitsNavigationsToAppBoundDomains`, so add `WKAppBoundDomains` = `playsquarespool.com`, `challenges.cloudflare.com` (the sign-up CAPTCHA iframe) |
-| Export compliance | Uses only standard HTTPS/OS crypto → `ITSAppUsesNonExemptEncryption = NO` |
+| Face ID usage string | Done — `NSFaceIDUsageDescription` in ios/App/App/Info.plist |
+| Camera usage string | Done — `NSCameraUsageDescription` in ios/App/App/Info.plist |
+| App-bound domains | Done — `WKAppBoundDomains` = `playsquarespool.com`, `challenges.cloudflare.com` in Info.plist |
+| Export compliance | Done — `ITSAppUsesNonExemptEncryption = NO` in Info.plist |
+| Screenshots (6.9") | Done — docs/app-store/screenshots/, 1320×2868, from `node scripts/appstore-screenshots.mjs` against the local harness |
+| Device test | Done 2026-12-17 on a physical iPhone: sign-up with CAPTCHA, draw + haptics, share sheet, passkeys, Face ID sign-in, offline banner |
 
 ## Build steps (on a Mac with Xcode 16+)
 ```bash
