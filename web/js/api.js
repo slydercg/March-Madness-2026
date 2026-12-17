@@ -47,8 +47,10 @@ export async function api(path, { method = 'GET', body, shareToken, form } = {})
     // Native: bearer token only, never cookies. Web: same-origin session cookie.
     res = await fetch(apiBase() + '/api' + path, { method, headers, body: payload, credentials: isNative() ? 'omit' : 'same-origin' });
   } catch {
+    window.dispatchEvent(new Event('api:unreachable'));
     throw new ApiError(0, { error: 'network', message: 'Can’t reach the server. Check your connection and try again.' });
   }
+  window.dispatchEvent(new Event('api:reachable'));
   let data = null;
   const ct = res.headers.get('content-type') || '';
   if (ct.includes('application/json')) { try { data = await res.json(); } catch { data = null; } }

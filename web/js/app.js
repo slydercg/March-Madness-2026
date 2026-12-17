@@ -1,7 +1,7 @@
 // App shell: session bootstrap, hash router, and delegated event handling.
 // Views export { title?, render(ctx) -> html``, onAction?, onSubmit?, onInput?, onChange?, mounted?, unmount? }.
 
-import { api, setBearer, isNative } from './api.js';
+import { api, setBearer, isNative, apiBase } from './api.js';
 import { html, mount } from './html.js';
 import { closeSheet, toast, errorText, backIcon } from './ui.js';
 import { loadEvents } from './events.js';
@@ -104,7 +104,7 @@ function errorPage(err, path) {
   const home = state.user ? html`<a class="btn btn-secondary" href="#/boards">My boards</a>` : html`<a class="btn btn-secondary" href="#/">Home</a>`;
   const retry = html`<button class="btn btn-primary" data-action="retry">Try again</button>`;
   let title = 'Something went wrong', body = errorText(err), actions = html`${retry}${home}`;
-  if (err.status === 0 || err.code === 'network' || !navigator.onLine) {
+  if (err.status === 0 || err.code === 'network') {
     title = 'You’re offline';
     body = 'We couldn’t reach Squares Pool. Check your Wi-Fi or cell signal, then try again.';
   } else if (err.status === 404 && path.startsWith('/s/')) {
@@ -125,7 +125,11 @@ function errorPage(err, path) {
   return html`<div class="empty is-error" role="alert"><h2>${title}</h2><p>${body}</p><div class="btn-row center">${actions}</div></div>`;
 }
 
-// ── Offline banner: shown while the device has no connection ─────────────
+// ── Offline banner: shown only while the server really can't be reached ──
+// Browsers fire 'offline' (and report navigator.onLine false) on brief Wi-Fi or VPN
+// changes and after sleep, and don't always fire 'online' afterwards. So the browser's
+// word only starts a check; the banner shows when that check fails, and any request
+// that reaches the server clears it.
 function setOffline(off) {
   let bar = document.getElementById('offline-bar');
   if (off && !bar) {
@@ -137,15 +141,23 @@ function setOffline(off) {
     document.getElementById('topbar').after(bar);
   } else if (!off && bar) {
     bar.remove();
+    // A page that failed while offline loads again by itself.
+    if (document.querySelector('#view .is-error')) route(); else toast('Back online.');
   }
 }
-window.addEventListener('offline', () => setOffline(true));
-window.addEventListener('online', () => {
-  setOffline(false);
-  // A page that failed while offline loads again by itself.
-  if (document.querySelector('#view .is-error')) route(); else toast('Back online.');
-});
-if (!navigator.onLine) setOffline(true);
+let probing = null;
+function checkConnection() {
+  probing ||= fetch(apiBase() + '/healthz', { cache: 'no-store', credentials: 'omit', mode: 'no-cors' })
+    .then(() => setOffline(false), () => setOffline(true))
+    .finally(() => { probing = null; });
+  return probing;
+}
+window.addEventListener('offline', () => setTimeout(checkConnection, 1500));
+window.addEventListener('online', checkConnection);
+window.addEventListener('api:unreachable', checkConnection);
+window.addEventListener('api:reachable', () => setOffline(false));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && document.getElementById('offline-bar')) checkConnection(); });
+if (!navigator.onLine) checkConnection();
 
 // Re-render the current view in place (keeps route).
 export async function rerender() {
