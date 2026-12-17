@@ -11,7 +11,7 @@ import { boardEvent, eventSelect, eventList, eventLine, findEvent, rememberEvent
 import { shareLink, copyText, haptic } from '../native.js';
 import { refreshUser } from '../app.js';
 import { applyTeamColor } from '../color.js';
-import { parseNameList, placeNames, findDuplicates, mergeSpellings, filledCount, qrSvg, loadQr, shareMessage } from '../setup.js';
+import { parseNameList, placeNames, findDuplicates, mergeSpellings, filledCount, openCount, wontFitMessage, qrSvg, loadQr, shareMessage } from '../setup.js';
 
 export const name = 'editor';
 export const back = () => '/admin';
@@ -830,13 +830,15 @@ export async function onSubmit(form, el) {
   if (form === 'paste-list') {
     const entries = parseNameList(f.names);
     if (!entries.length) { toast('Paste at least one name.', 'error'); return; }
+    const n = entries.reduce((s, e) => s + e.count, 0);
+    const open = openCount(draft.grid);
+    // Never overwrite: if the list is too long, say by how much and leave the sheet open to fix it.
+    if (n > open) { toast(wontFitMessage(n, open), 'error'); return; }
     const r = placeNames(draft.grid, entries, { random: f.order !== 'order' });
     draft.grid = r.grid;
     closeSheet();
     dirty = true; repaint();
-    toast(r.left.length
-      ? `Added ${r.placed}. The board is full, so ${r.left.length} didn’t fit (starting with ${r.left[0]}). Save to keep it.`
-      : `Added ${r.placed} name${r.placed === 1 ? '' : 's'}. ${r.openAfter} open square${r.openAfter === 1 ? '' : 's'} left. Save to keep it.`);
+    toast(`Added ${r.placed} name${r.placed === 1 ? '' : 's'}. ${r.openAfter} open square${r.openAfter === 1 ? '' : 's'} left. Save to keep it.`);
     return;
   }
   if (form === 'look') {
@@ -866,13 +868,35 @@ function onPaste(e) {
   const text = (e.clipboardData || window.clipboardData).getData('text');
   if (!/[\n\t]/.test(text)) return;
   e.preventDefault();
-  const rows = text.replace(/\r/g, '').split('\n').filter((l, i, a) => l !== '' || i < a.length - 1);
   const r0 = +t.dataset.r, c0 = +t.dataset.c;
-  rows.forEach((line, dr) => line.split('\t').forEach((cell, dc) => {
-    const r = r0 + dr, c = c0 + dc;
-    if (r < 10 && c < 10) draft.grid[r][c] = cell.trim().slice(0, 40);
-  }));
+  const rows = text.replace(/\r/g, '').split('\n').filter((l, i, a) => l !== '' || i < a.length - 1);
+  // Names already on the board are never overwritten by a paste.
+  if (rows.some((l) => l.includes('\t'))) {
+    // A block copied from a spreadsheet keeps its shape, written into the open squares under it.
+    const cells = [];
+    rows.forEach((line, dr) => line.split('\t').forEach((cell, dc) => {
+      const name = cell.trim().slice(0, 40);
+      if (name) cells.push([r0 + dr, c0 + dc, name]);
+    }));
+    const blocked = cells.filter(([r, c]) => r > 9 || c > 9 || String(draft.grid[r][c] || '').trim());
+    if (blocked.length) {
+      toast(`${blocked.length} of these ${cells.length} names would land on a filled square or off the board. Clear those squares first, or paste the block somewhere else.`, 'error');
+      return;
+    }
+    cells.forEach(([r, c, name]) => { draft.grid[r][c] = name; });
+    dirty = true; repaint();
+    return;
+  }
+  // A plain list: fill open squares in reading order from this square on, like "Paste a list".
+  const entries = parseNameList(text);
+  const n = entries.reduce((s, e) => s + e.count, 0);
+  if (!n) return;
+  const open = openCount(draft.grid);
+  if (n > open) { toast(wontFitMessage(n, open), 'error'); return; }
+  const r = placeNames(draft.grid, entries, { start: [r0, c0] });
+  draft.grid = r.grid;
   dirty = true; repaint();
+  toast(`Added ${r.placed} name${r.placed === 1 ? '' : 's'} to open squares. ${r.openAfter} left. Save to keep it.`);
 }
 
 function beforeUnload(e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } }

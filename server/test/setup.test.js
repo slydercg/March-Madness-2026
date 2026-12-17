@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseNameList, placeNames, findDuplicates, mergeSpellings, qrSvg, loadQr, filledCount } from '../../web/js/setup.js';
+import { parseNameList, placeNames, findDuplicates, mergeSpellings, qrSvg, loadQr, filledCount, openCount, wontFitMessage } from '../../web/js/setup.js';
 
 const empty = () => Array.from({ length: 10 }, () => Array(10).fill(''));
 
@@ -50,4 +50,17 @@ test('qrSvg returns a self-contained SVG with no markup from its input', async (
   assert.match(svg, /^<svg [^>]*viewBox="0 0 \d+ \d+"/);
   assert.doesNotMatch(svg, /<script/);
   assert.ok(svg.includes('<path d="M'));
+});
+
+test('placeNames with start fills open squares from that square on, wrapping, never over names', () => {
+  const g = empty(); g[9][8] = 'Keep'; g[0][0] = 'First';
+  const r = placeNames(g, [{ name: 'A', count: 3 }], { start: [9, 7] });
+  assert.equal(r.grid[9][7], 'A'); assert.equal(r.grid[9][8], 'Keep'); assert.equal(r.grid[9][9], 'A');
+  assert.equal(r.grid[0][0], 'First'); assert.equal(r.grid[0][1], 'A', 'wraps to the first open square');
+  assert.equal(openCount(r.grid), 95);
+});
+
+test('wontFitMessage says how many to remove', () => {
+  assert.equal(wontFitMessage(12, 10), '12 names but only 10 open squares. Remove 2 names from the list, or clear some squares first.');
+  assert.equal(wontFitMessage(2, 1), '2 names but only 1 open square. Remove 1 name from the list, or clear some squares first.');
 });

@@ -48,15 +48,29 @@ export function cleanCell(s) {
 }
 
 export const filledCount = (grid) => grid.flat().filter((s) => String(s || '').trim()).length;
+export const openCount = (grid) => 100 - filledCount(grid);
+
+/** The message shown when a list has more names than the board has open squares. */
+export function wontFitMessage(names, open) {
+  const over = names - open;
+  return `${names} name${names === 1 ? '' : 's'} but only ${open} open square${open === 1 ? '' : 's'}. `
+    + `Remove ${over} name${over === 1 ? '' : 's'} from the list, or clear some squares first.`;
+}
 
 /**
  * Puts names into empty squares, in reading order or at random. Returns a new grid
  * and what did not fit. `rand(n)` returns an integer in [0, n) (crypto in the browser).
  */
-export function placeNames(grid, entries, { random = false, rand = cryptoRand } = {}) {
+export function placeNames(grid, entries, { random = false, rand = cryptoRand, start = null } = {}) {
   const next = grid.map((r) => r.slice());
   const open = [];
   next.forEach((row, r) => row.forEach((v, c) => { if (!String(v || '').trim()) open.push([r, c]); }));
+  // start: [r, c] — reading order begins at that square and wraps round to the top.
+  if (start && !random) {
+    const from = start[0] * 10 + start[1];
+    const i = open.findIndex(([r, c]) => r * 10 + c >= from);
+    if (i > 0) open.push(...open.splice(0, i));
+  }
   if (random) {
     for (let i = open.length - 1; i > 0; i--) { const j = rand(i + 1); [open[i], open[j]] = [open[j], open[i]]; }
   }
