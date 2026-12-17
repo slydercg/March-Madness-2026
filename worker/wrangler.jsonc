@@ -32,7 +32,8 @@
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGyu7RFGBjyjgWm0",
     "MAIL_FROM": "Squares Pool <no-reply@playsquarespool.com>",
     "APNS_BUNDLE_ID": "com.playsquarespool.app",
-    // Error monitoring is off until this names a Sentry project's DSN (a public key, not a secret).
-    "SENTRY_DSN": ""
+    // Sentry project slyder-consulting-group/squares-pool. A DSN is a public key, not a secret;
+    // clear it to turn error monitoring off.
+    "SENTRY_DSN": "https://37b60894a3637d14876d89374e3dc347@o4511510384214016.ingest.us.sentry.io/4512619338792960"
   }
 }

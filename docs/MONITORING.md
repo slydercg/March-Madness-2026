@@ -1,6 +1,8 @@
 # Error monitoring
 
-Status: built; **off until `SENTRY_DSN` is set** on the Worker (see "Turning it on").
+Status: **live** since Dec 17, 2026. Events go to Sentry project `slyder-consulting-group/squares-pool`
+(https://slyder-consulting-group.sentry.io/issues/?project=4512619338792960). The DSN is the
+`SENTRY_DSN` var in `worker/wrangler.jsonc`; set it to `""` and deploy to turn monitoring off.
 
 ## What is reported
 
@@ -18,17 +20,13 @@ third-party scripts, and this keeps it that way.
 Tracing is off (`tracesSampleRate: 0`) and `dataCollection` disables user info, request bodies
 and query-string values. Passwords, share tokens and board contents never leave the Worker.
 
-## Turning it on (owner steps)
+## How it was turned on (for reference)
 
-1. In Sentry (organization `slyder-consulting-group`) create a project named `squares-pool`,
-   platform *Cloudflare Workers*. Members cannot create projects in this org, so do it as the
-   owner, or turn on *Let Members Create Projects* in Settings → General.
+1. The project `squares-pool` (platform *Cloudflare Workers*) was created with the Sentry CLI
+   (`sentry project create slyder-consulting-group/squares-pool:node-cloudflare-workers`).
 2. Copy the project's DSN (Settings → Client Keys). A DSN is a public key, not a secret.
-3. Put it in `worker/wrangler.jsonc` as the `SENTRY_DSN` var and deploy, or set it without a
-   deploy from the Mac:
-   ```bash
-   cd worker && npx wrangler secret put SENTRY_DSN
-   ```
+3. It lives in `worker/wrangler.jsonc` as the `SENTRY_DSN` var, so every deploy carries it.
+   Do not also store it with `wrangler secret put`: a var and a secret of the same name clash.
 4. Verify: open the site, run `throw new Error('sentry check')` in the browser console, and the
    issue appears in Sentry within a minute tagged `source: client`.
 
