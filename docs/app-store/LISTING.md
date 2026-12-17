@@ -116,7 +116,7 @@ Face ID sign-in and passkeys use the standard iOS APIs and the webcredentials as
 
 ## Screenshots
 
-`docs/app-store/screenshots/` — five 1320×2868 PNGs for the 6.9" slot, in this order with these captions if you add text frames later:
+`docs/app-store/screenshots-6.3/` — five 1206×2622 PNGs for App Store Connect's "iPhone with Dynamic Island (medium display)" slot, which is the one it asks for first (`node scripts/appstore-screenshots-63.mjs`). `docs/app-store/screenshots/` holds the same five at 1320×2868 for the 6.9" slot if it is offered. Both sets are in this order with these captions if you add text frames later:
 
 1. Landing — *Run a squares pool in minutes.*
 2. Live board — *Scores update on their own.*
