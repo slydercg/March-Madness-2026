@@ -41,3 +41,14 @@ sniffing · security headers · account deletion revokes sessions · no account 
 - Off-box encrypted DB backups (Litestream → S3) and a restore drill.
 - Rate limiting is in-process: put the app behind a single instance or move limits to the edge (Cloudflare/WAF) when scaling out.
 - Optional: email verification + password reset flow (needs an email provider).
+
+## Sign-up CAPTCHA in the iOS app
+
+Turnstile only runs on the hostnames listed on its widget, and the app's pages load from
+`capacitor://localhost`, so the app can't render the widget itself ("Verification failed").
+Instead `web/js/captcha.js` frames `https://playsquarespool.com/captcha-frame.html`, which
+renders the widget on our domain and posts the token to the app with `postMessage`. That page
+is the only one the app may frame: `frame-ancestors 'self' capacitor://localhost` (see
+`FRAMEABLE_PAGES` in `server/src/security/headers.js`); every other page keeps
+`frame-ancestors 'none'`. The parent checks the message's origin and source window, and a
+token is single use, short-lived and only good for creating one account.

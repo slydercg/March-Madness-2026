@@ -28,7 +28,7 @@
 |---|---|
 | In-app account deletion (5.1.1(v)) | Done — Account → Delete account |
 | Sign in with Apple (4.8) | Not required: we offer no third-party social logins |
-| Privacy policy URL | **To do** — host one; collected data: email, name, board names |
+| Privacy policy URL | **Done** — https://playsquarespool.com/privacy (web/privacy.html; linked from the landing page, sign-up and Account) |
 | Privacy "nutrition label" | Contact info (email, name) — linked to user, not used for tracking. Photos: uploaded photos go to Anthropic for transcription, aren't stored by us |
 | Face ID usage string | Add `NSFaceIDUsageDescription` = "Use Face ID to sign in to your pools." |
 | Camera usage string | Add `NSCameraUsageDescription` = "Take a photo of a paper board to import names." |

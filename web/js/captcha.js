@@ -1,9 +1,10 @@
 // Cloudflare Turnstile on the sign-up form. The server says whether it is on
 // (GET /api/auth/captcha); when it is off, every function here is a no-op.
-import { api } from './api.js';
+import { api, apiBase, isNative } from './api.js';
 
 const SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 let siteKeyP = null, scriptP = null, widget = null, token = null, waiters = [];
+let frame = null, onFrameMessage = null;
 
 function siteKey() {
   return (siteKeyP ||= api('/auth/captcha').then(r => r.siteKey || null).catch(() => { siteKeyP = null; return null; }));
@@ -22,10 +23,33 @@ function loadScript() {
 
 function settle(t) { token = t; const w = waiters; waiters = []; w.forEach(r => r(t)); }
 
+// In the iOS app the widget runs in a frame served from our domain (captcha-frame.html):
+// Turnstile rejects the app's own capacitor://localhost pages.
+function mountFrame(el) {
+  const origin = new URL(apiBase()).origin;
+  frame = document.createElement('iframe');
+  frame.className = 'captcha-frame';
+  frame.title = 'Security check';
+  frame.src = origin + '/captcha-frame.html';
+  onFrameMessage = e => {
+    if (!frame || e.origin !== origin || e.source !== frame.contentWindow) return;
+    const d = e.data || {};
+    if (d.from !== 'squares-captcha') return;
+    if (d.type === 'token' && typeof d.token === 'string') settle(d.token);
+    else if (d.type === 'expired') token = null;
+    else if (d.type === 'error') { frame.classList.add('is-interactive'); settle(null); } // show Cloudflare's message
+    else if (d.type === 'show') frame.classList.add('is-interactive');
+    else if (d.type === 'hide') frame.classList.remove('is-interactive');
+  };
+  window.addEventListener('message', onFrameMessage);
+  el.appendChild(frame);
+}
+
 export async function mountCaptcha(el) {
   unmountCaptcha();
   const key = await siteKey();
   if (!key || !el || !el.isConnected) return;
+  if (isNative()) return mountFrame(el);
   try { await loadScript(); } catch { settle(null); return; }
   if (!el.isConnected) return;
   widget = window.turnstile.render(el, {
@@ -39,12 +63,16 @@ export async function mountCaptcha(el) {
 }
 
 export function unmountCaptcha() {
+  if (onFrameMessage) window.removeEventListener('message', onFrameMessage);
+  if (frame) frame.remove();
+  frame = null; onFrameMessage = null;
   if (widget != null && window.turnstile) { try { window.turnstile.remove(widget); } catch { /* already gone */ } }
   widget = null; token = null;
 }
 
 export function resetCaptcha() {
   token = null;
+  if (frame && frame.contentWindow) frame.contentWindow.postMessage({ to: 'squares-captcha', type: 'reset' }, new URL(apiBase()).origin);
   if (widget != null && window.turnstile) window.turnstile.reset(widget);
 }
 

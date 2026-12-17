@@ -1,4 +1,4 @@
-import { api, isNative, setBearer, getBearer } from '../api.js';
+import { api, isNative, setBearer, getBearer, privacyUrl } from '../api.js';
 import { html } from '../html.js';
 import { fmtDateTime, toast, confirmDialog, openSheet, closeSheet } from '../ui.js';
 import { createPasskey, passkeysSupported } from '../passkeys.js';
@@ -51,6 +51,7 @@ export async function render({ state }) {
         <p class="hint">Permanently deletes your account and passkeys. Boards where you are the only admin are deleted too.</p>
         <button class="btn btn-danger btn-sm" data-action="delete-account">Delete my account</button>
       </div>
+      <p class="fine"><a href="${privacyUrl()}" target="_blank" rel="noopener">Privacy Policy</a></p>
     </section>`;
 }
 

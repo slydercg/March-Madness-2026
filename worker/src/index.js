@@ -6,7 +6,7 @@ import { handleAsNodeRequest } from 'cloudflare:node';
 import { createServer } from 'node:http';
 import { createApp } from '../../server/src/app.js';
 import { createFeedService } from '../../server/src/services/feeds.js';
-import { staticHeaders } from '../../server/src/security/headers.js';
+import { staticHeaders, FRAMEABLE_PAGES } from '../../server/src/security/headers.js';
 import { DoDatabase, migrate } from './do-sqlite.js';
 import WEB_FILES from './web-files.js';
 
@@ -75,12 +75,13 @@ function newNonce() {
 // Serves the embedded client with the same security headers the Node server sends.
 function serveStatic(request, path) {
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
-  const key = path === '/' ? '/index.html' : path;
+  // Clean URLs for standalone pages: /privacy serves privacy.html.
+  const key = path === '/' ? '/index.html' : (!WEB_FILES[path] && WEB_FILES[path + '.html'] ? path + '.html' : path);
   const file = WEB_FILES[key];
   const isHtml = key.endsWith('.html');
   // HTML gets a fresh CSP nonce on every response (see headers.js), so it is never cached
   // or revalidated: a 304 would pair a new nonce with an old body and block the scripts.
-  const headers = new Headers(staticHeaders(isHtml ? { nonce: newNonce() } : {}));
+  const headers = new Headers(staticHeaders(isHtml ? { nonce: newNonce(), frameable: FRAMEABLE_PAGES.has(key) } : {}));
   if (!file) {
     headers.set('Content-Type', 'text/plain; charset=utf-8');
     return new Response('Not found', { status: 404, headers });

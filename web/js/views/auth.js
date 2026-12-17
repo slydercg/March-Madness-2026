@@ -1,4 +1,4 @@
-import { api, client, setBearer, isNative } from '../api.js';
+import { api, client, setBearer, isNative, privacyUrl } from '../api.js';
 import { html } from '../html.js';
 import { openSheet, closeSheet, toast } from '../ui.js';
 import { eventList, eventSelect, rememberEvent } from '../events.js';
@@ -28,7 +28,7 @@ function landingTpl() {
           <a class="btn btn-primary" href="#/signup/run">Run a pool</a>
           <a class="btn btn-secondary" href="#/" data-action="have-link">I got a link</a>
         </div>
-        <p class="fine">Free. No money changes hands in the app; payouts are between you and your group.</p>
+        <p class="fine">Free. No money changes hands in the app; payouts are between you and your group. <a href="${privacyUrl()}" target="_blank" rel="noopener">Privacy</a></p>
       </div>
       ${demoBoard()}
       <form class="card link-form" data-form="open-link" id="open-link" novalidate>
@@ -117,6 +117,7 @@ function signupTpl() {
       <p class="fine">${running
         ? html`Just playing in a pool? <a href="#/signup/join">Create a regular account</a>`
         : html`Running a pool? <a href="#/signup/run">Set one up</a>`} · <a href="#/signin">Sign in</a></p>
+      <p class="fine">By creating an account you agree to our <a href="${privacyUrl()}" target="_blank" rel="noopener">Privacy Policy</a>.</p>
     </section>`;
 }
 

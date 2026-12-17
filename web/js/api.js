@@ -58,4 +58,7 @@ export async function api(path, { method = 'GET', body, shareToken, form } = {})
   return data;
 }
 
+// Privacy policy: a page on the site. In the iOS app it opens in Safari (target=_blank).
+export const privacyUrl = () => (apiBase() || '') + '/privacy';
+
 export const client = () => (isNative() ? 'native' : 'web');

@@ -2,7 +2,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { config } from './config.js';
 import { authenticate, csrfGuard, errorHandler, limiters, HttpError } from './security/middleware.js';
-import { CSP_DIRECTIVES, PERMISSIONS_POLICY } from './security/headers.js';
+import { CSP_DIRECTIVES, PERMISSIONS_POLICY, FRAMEABLE_PAGES, APP_FRAME_ANCESTORS } from './security/headers.js';
 import { authRoutes } from './routes/auth.js';
 import { createCaptcha } from './security/captcha.js';
 import { boardRoutes } from './routes/boards.js';
@@ -67,8 +67,17 @@ export function createApp({ db, tournament = createFeedService(), webRoot, captc
   app.use('/api', boardRoutes({ db, boards, tournament }));
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'not_found', 'Not found.')));
 
+  // The iOS app frames these pages (see headers.js): same policy, but the app may embed them.
+  if (webRoot) app.use((req, res, next) => {
+    if (!FRAMEABLE_PAGES.has(req.path)) return next();
+    const csp = res.get('Content-Security-Policy') || '';
+    res.set('Content-Security-Policy', csp.replace(/frame-ancestors [^;]*/, 'frame-ancestors ' + APP_FRAME_ANCESTORS.join(' ')));
+    res.removeHeader('X-Frame-Options');
+    next();
+  });
   if (webRoot) app.use(express.static(webRoot, {
     index: 'index.html',
+    extensions: ['html'], // /privacy serves privacy.html
     setHeaders(res, file) {
       res.set('Cache-Control', file.endsWith('index.html') ? 'no-cache' : 'public, max-age=300');
     },

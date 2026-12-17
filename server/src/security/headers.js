@@ -29,15 +29,24 @@ const kebab = s => s.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
 const EDGE_SCRIPT_SRC = ['https://static.cloudflareinsights.com'];
 const EDGE_CONNECT_SRC = ['https://cloudflareinsights.com'];
 
-// Plain header map for responses that do not pass through helmet. Pass a nonce for HTML.
-export function staticHeaders({ nonce } = {}) {
-  const directives = nonce
-    ? {
-        ...CSP_DIRECTIVES,
-        scriptSrc: [...CSP_DIRECTIVES.scriptSrc, `'nonce-${nonce}'`, ...EDGE_SCRIPT_SRC],
-        connectSrc: [...CSP_DIRECTIVES.connectSrc, ...EDGE_CONNECT_SRC],
-      }
-    : CSP_DIRECTIVES;
+// Pages the iOS app may embed. Turnstile only runs on the hostnames its widget lists, and
+// the app's own pages load from capacitor://localhost, so the app shows the sign-up check
+// in a frame of this page, served from our domain. Only the app (and our own pages) may
+// frame it.
+export const FRAMEABLE_PAGES = new Set(['/captcha-frame.html']);
+export const APP_FRAME_ANCESTORS = ["'self'", 'capacitor://localhost'];
+
+// Plain header map for responses that do not pass through helmet. Pass a nonce for HTML,
+// and frameable: true for a page in FRAMEABLE_PAGES.
+export function staticHeaders({ nonce, frameable = false } = {}) {
+  const directives = {
+    ...CSP_DIRECTIVES,
+    ...(nonce && {
+      scriptSrc: [...CSP_DIRECTIVES.scriptSrc, `'nonce-${nonce}'`, ...EDGE_SCRIPT_SRC],
+      connectSrc: [...CSP_DIRECTIVES.connectSrc, ...EDGE_CONNECT_SRC],
+    }),
+    ...(frameable && { frameAncestors: APP_FRAME_ANCESTORS }),
+  };
   const csp = Object.entries(directives)
     .map(([k, v]) => [kebab(k), ...v].join(' '))
     .join('; ');
@@ -45,7 +54,8 @@ export function staticHeaders({ nonce } = {}) {
     'Content-Security-Policy': csp,
     'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff',
-    'X-Frame-Options': 'SAMEORIGIN',
+    // X-Frame-Options cannot name the app's origin; frame-ancestors above governs instead.
+    ...(!frameable && { 'X-Frame-Options': 'SAMEORIGIN' }),
     'Cross-Origin-Opener-Policy': 'same-origin',
     'Cross-Origin-Resource-Policy': 'same-origin',
     'Permissions-Policy': PERMISSIONS_POLICY,
