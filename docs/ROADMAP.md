@@ -1,0 +1,54 @@
+# Roadmap
+
+Written December 17, 2026, the day Squares Pool 1.0 was submitted to App Review.
+Effort is in working days for one engineer plus review. Order inside a phase is the
+suggested build order. Status is updated as items land.
+
+## Phase 1: trust and recovery (January 2027)
+
+The two gaps a user hits first: "I forgot my password" and "did the game end?". Both
+need email and push plumbing that later phases reuse.
+
+| Item | Effort | Status | Notes |
+|---|---|---|---|
+| Password reset by email | 2 days | In progress | Cloudflare Email Sending via the `EMAIL` binding. Token hashed at rest, 30-minute expiry, single use, every session ends on reset. `/api/auth/forgot` always answers 200. |
+| Email verification | 1 day | Not started | Reuses the mailer and token table. Unverified accounts can still play; verification is required to run a board with a share link. |
+| Push notifications (iOS) | 4 days | In progress | Device tokens registered from the app, outbox table, Durable Object alarm sends "numbers drawn", "you won a square" and "game over" pushes. Sender transport is decided in `docs/PUSH.md`. |
+| Error monitoring | 1 day | Not started | Worker `observability` is on; add a Sentry project (Worker + browser SDK under the strict CSP) so client errors reach us. |
+| Durable Object backups to R2 | 1 day | Not started | Nightly cron exports the SQLite tables as JSON to an R2 bucket; keep 30 days; document the restore. |
+
+## Phase 2: organizer tools (February 2027, before the Super Bowl)
+
+| Item | Effort | Status | Notes |
+|---|---|---|---|
+| Payment tracking | 3 days | Not started | Per-square paid flag, "who still owes" list, Venmo/Cash App/PayPal handles on the board. No money moves through us. |
+| More winning rules | 2 days | Not started | Reverse scores, quarter and half payouts for football, "touching squares" bonus. Rules stored per board; the payout tab explains the rule in words. |
+| Board templates | 1 day | Not started | Copy last year's board: names, payouts, sponsor, color. |
+| Sponsor slot | 2 days | Not started | The sponsor line already exists; add a logo upload (R2) and a tap-through counter so a sponsor can see reach. |
+| Photo import limits | 0.5 day | Not started | Cap per user per day and per board; the Anthropic call is the only paid dependency. |
+
+## Phase 3: reach (March 2027, NCAA tournament)
+
+| Item | Effort | Status | Notes |
+|---|---|---|---|
+| App Store smart link | 0.5 day | Blocked on Apple | `/app` becomes a Universal Link with App Store fallback once the app is live. Needs the Apple ID number from App Store Connect. |
+| Android | 5 days | Not started | Capacitor Android target, Play listing, Digital Asset Links for passkeys. Push via Firebase (the same outbox feeds it). |
+| Accessibility pass | 2 days | Not started | Dynamic Type, VoiceOver labels on the grid, focus order in sheets, reduced motion already honored. |
+| Season archive | 1 day | Not started | Finished boards move to a "Past pools" list and stay viewable through the share link. |
+
+## Ongoing
+
+| Item | Effort | Status | Notes |
+|---|---|---|---|
+| Dependency and secret hygiene | 0.5 day | Not started | `npm audit` and secret scanning in CI; Dependabot on the three package.json files. |
+| Session hardening | 0.5 day | Not started | Rotate the session token on password change; show active sessions in Account. |
+| support@ forward | 0.1 day | Not started | Same Email Routing rule as privacy@. |
+| ESPN data terms | n/a | Open question | The public scoreboard JSON has no published license. Keep the cache TTLs long, show the ESPN logo credit, and have a fallback feed in mind. |
+| Status page | 0.5 day | Not started | A Cloudflare health check on `/healthz` with a public status page. |
+
+## Done in 1.0
+
+Cloudflare Workers port with a SQLite Durable Object, redesigned UI, logo, live
+scores for NCAA, CFP, NFL playoffs and the Super Bowl, passkeys and Face ID, Turnstile
+on sign-up (framed for the iOS app), photo import of paper sheets, printable squares
+sheet with QR code, privacy policy, privacy@ forwarding, iOS app submitted to App Review.
