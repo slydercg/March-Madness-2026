@@ -68,6 +68,7 @@ const LIMITS = {
   import: { windowMs: 60 * 60e3, limit: 10 },
   forgot: { windowMs: 60 * 60e3, limit: 5 },   // reset emails per IP per hour
   push: { windowMs: 60e3, limit: 30 },
+  report: { windowMs: 60e3, limit: 10 },       // client error reports per IP per minute
 };
 const made = {};
 export const limiters = Object.fromEntries(Object.keys(LIMITS).map(name => [name, (req, res, next) => {
@@ -84,7 +85,15 @@ export function validate(schema, value) {
   throw bad('Please check the highlighted fields.', fields);
 }
 
+/**
+ * Final error handler. `report(err, req)` is called for every unexpected (non-HTTP) error so the
+ * host can forward it to error monitoring; it must never throw and never see request bodies.
+ */
 export function errorHandler(err, req, res, _next) {
+  return handleError(err, req, res, req.app?.locals?.report);
+}
+
+export function handleError(err, req, res, report) {
   if (err instanceof HttpError) {
     return res.status(err.status).json({ error: err.code, message: err.message, ...(err.fields && { fields: err.fields }) });
   }
@@ -96,5 +105,6 @@ export function errorHandler(err, req, res, _next) {
   }
   // Never echo internals to the client; log without request bodies (may hold passwords).
   console.error(`[error] ${req.method} ${req.path}:`, err?.stack || err);
+  try { report?.(err, { method: req.method, path: req.path, userId: req.user?.id || null }); } catch { /* monitoring must not break the response */ }
   res.status(500).json({ error: 'server', message: 'Something went wrong.' });
 }

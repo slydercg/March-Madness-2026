@@ -31,6 +31,8 @@
     "APPLE_APP_ID": "2GS9NJVMV8.com.playsquarespool.app",
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGyu7RFGBjyjgWm0",
     "MAIL_FROM": "Squares Pool <no-reply@playsquarespool.com>",
-    "APNS_BUNDLE_ID": "com.playsquarespool.app"
+    "APNS_BUNDLE_ID": "com.playsquarespool.app",
+    // Error monitoring is off until this names a Sentry project's DSN (a public key, not a secret).
+    "SENTRY_DSN": ""
   }
 }

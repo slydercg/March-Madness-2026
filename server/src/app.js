@@ -11,17 +11,21 @@ import { createFeedService } from './services/feeds.js';
 import { createMailer } from './services/mail.js';
 import { createPushService } from './services/push.js';
 import { pushRoutes } from './routes/push.js';
+import { reportRoutes } from './routes/report.js';
 
 // webRoot: directory of the static client. Pass null on Cloudflare, where Workers
 // Assets serves web/ and this app only handles /api, /healthz and /.well-known.
 // mail: a mailer from services/mail.js (the Worker passes its EMAIL binding; Node logs instead).
 // push: a push service from services/push.js; app.locals.push exposes it to the housekeeping job.
+// report(err, context): unexpected server errors and client error reports go here (the Worker
+// forwards them to Sentry; Node only logs). context: { method, path, userId } or a client report.
 export function createApp({ db, tournament = createFeedService(), webRoot, captcha = createCaptcha(),
-  mail = createMailer(), push = createPushService({ db, tournament }) }) {
+  mail = createMailer(), push = createPushService({ db, tournament }), report = null }) {
   const app = express();
   const boards = createBoardStore(db, tournament);
   app.locals.push = push;
   app.locals.boards = boards;
+  app.locals.report = report;
 
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
@@ -74,6 +78,7 @@ export function createApp({ db, tournament = createFeedService(), webRoot, captc
   app.use('/api', limiters.api, express.json({ limit: '64kb' }), authenticate(db), csrfGuard);
   app.use('/api/auth', authRoutes({ db, boards, captcha, mail }));
   app.use('/api', pushRoutes({ push }));
+  app.use('/api', reportRoutes({ report }));
   app.use('/api', boardRoutes({ db, boards, tournament, push }));
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'not_found', 'Not found.')));
 
