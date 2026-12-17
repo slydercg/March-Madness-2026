@@ -46,9 +46,9 @@ thead th:not(.corner), tbody th { font: 700 12pt BC; color: #9aa3ad; }
   <div class="title"><div class="line"><span>Board:</span><span>Game:</span><span>$ per square:</span></div></div>
   <div class="qr">${qr}Scan to open the app<br>playsquarespool.com</div>
 </div>
-<div class="axis-top">Winning team: last digit of the score<small>Leave the gray boxes blank. The app draws the numbers after the squares are filled.</small></div>
+<div class="axis-top">Home team: last digit of the score<small>Leave the gray boxes blank. The app draws the numbers after the squares are filled.</small></div>
 <div class="wrap">
-  <div class="axis-left"><div>Losing team: last digit<small>numbers drawn in the app</small></div></div>
+  <div class="axis-left"><div>Away team: last digit<small>numbers drawn in the app</small></div></div>
   <table>
     <thead><tr><th class="corner"></th>${'<th></th>'.repeat(10)}</tr></thead>
     <tbody>${cells.map((r) => `<tr><th></th>${r}</tr>`).join('')}</tbody>
