@@ -10,6 +10,7 @@ import { createFeedService } from '../../server/src/services/feeds.js';
 import { createMailer } from '../../server/src/services/mail.js';
 import { createPushService } from '../../server/src/services/push.js';
 import { hydrate } from '../../server/src/services/boards.js';
+import { runBackup } from './backup.js';
 import { staticHeaders, FRAMEABLE_PAGES } from '../../server/src/security/headers.js';
 import { DoDatabase, migrate } from './do-sqlite.js';
 import WEB_FILES from './web-files.js';
@@ -69,7 +70,13 @@ class PoolDBBase extends DurableObject {
     server ??= createServer((req, res) => currentApp(req, res)).listen(APP_PORT);
   }
 
-  fetch(request) {
+  async fetch(request) {
+    // Backup status, so the nightly job can be checked without R2 access (docs/BACKUPS.md).
+    // Row counts only, never data.
+    if (new URL(request.url).pathname === '/api/backups' && request.method === 'GET') {
+      const last = (await this.ctx.storage.get('backup:last')) || null;
+      return Response.json({ enabled: Boolean(this.env.BACKUPS), last }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     return handleAsNodeRequest(APP_PORT, request);
   }
 
@@ -86,7 +93,31 @@ class PoolDBBase extends DurableObject {
       await this.push.run(hydrate);
       if (await this.push.anyLive(hydrate)) next = LIVE_PUSH_MS;
     } catch (e) { console.error('[push]', e?.message || e); }
+    try {
+      await this.backupIfDue();
+    } catch (e) {
+      console.error('[backup]', e?.message || e);
+      if (this.env.SENTRY_DSN) reportToSentry(e, { path: 'alarm/backup' });
+    }
     await this.ctx.storage.setAlarm(Date.now() + next);
+  }
+
+  // One backup per UTC day: the day is recorded in Durable Object storage once the upload
+  // succeeds, so a failed night is retried by the next hourly alarm.
+  async backupIfDue(force = false) {
+    if (!this.env.BACKUPS) return null;
+    const day = new Date().toISOString().slice(0, 10);
+    if (!force && (await this.ctx.storage.get('backup:last_day')) === day) return null;
+    const result = await this.backup();
+    await this.ctx.storage.put('backup:last_day', day);
+    return result;
+  }
+
+  async backup() {
+    const result = await runBackup({ db: this.db, bucket: this.env.BACKUPS });
+    await this.ctx.storage.put('backup:last', { at: result.created_at, key: result.key, bytes: result.bytes, tables: result.tables });
+    console.log('[backup]', result.key, `${result.bytes} bytes`, JSON.stringify(result.tables), result.pruned ? `pruned ${result.pruned}` : '');
+    return result;
   }
 }
 
