@@ -1,0 +1,7 @@
+/* Standalone text pages (privacy.html). Uses tokens.css and app.css. */
+.doc { max-width: 680px; margin: 0 auto; padding: calc(var(--s5) + env(safe-area-inset-top)) var(--s4) var(--s6); display: grid; gap: var(--s3); line-height: 1.6; }
+.doc-brand { margin-bottom: var(--s3); }
+.doc h2 { font: 700 var(--fs-xl, 22px)/1.15 var(--font-display); margin-top: var(--s4); }
+.doc h3 { font-size: 16px; font-weight: 600; margin: var(--s2) 0 0; }
+.doc ul { margin: 0; padding-left: 1.25em; display: grid; gap: var(--s2); }
+.doc-foot { margin-top: var(--s5); }

@@ -1,0 +1,231 @@
+// App shell: session bootstrap, hash router, and delegated event handling.
+// Views export { title?, render(ctx) -> html``, onAction?, onSubmit?, onInput?, onChange?, mounted?, unmount? }.
+
+import { api, setBearer, isNative, apiBase } from './api.js';
+import { html, mount } from './html.js';
+import { closeSheet, toast, errorText, backIcon } from './ui.js';
+import { loadEvents } from './events.js';
+import { hasStoredSession, unlockStoredSession, clearStoredSession } from './native.js';
+
+import * as authView from './views/auth.js';
+import * as boardsView from './views/boards.js';
+import * as boardView from './views/board.js';
+import * as adminView from './views/admin.js';
+import * as editorView from './views/editor.js';
+import * as accountView from './views/account.js';
+
+export const state = { user: null, view: null, params: {}, booted: false };
+
+const ROUTES = [
+  { re: /^\/?$/, view: authView, params: () => ({ mode: 'landing' }), public: true },
+  { re: /^\/signin$/, view: authView, params: () => ({ mode: 'signin' }), public: true },
+  { re: /^\/signup$/, view: authView, params: () => ({ mode: 'signup' }), public: true },
+  { re: /^\/signup\/(run|join)$/, view: authView, params: (m) => ({ mode: 'signup', role: m[1] }), public: true },
+  { re: /^\/boards$/, view: boardsView },
+  { re: /^\/b\/([\w-]+)$/, view: boardView, params: (m) => ({ id: m[1] }) },
+  { re: /^\/s\/([\w-]+)$/, view: boardView, params: (m) => ({ shareToken: m[1] }), public: true },
+  { re: /^\/admin$/, view: adminView, admin: true },
+  { re: /^\/admin\/b\/([\w-]+)$/, view: editorView, params: (m) => ({ id: m[1] }), admin: true },
+  { re: /^\/account$/, view: accountView },
+];
+
+export function go(path) {
+  if (location.hash === '#' + path) route();
+  else location.hash = path;
+}
+
+export async function refreshUser() {
+  try { state.user = (await api('/auth/me')).user; state.authStatus = 200; }
+  catch (err) { state.user = null; state.authStatus = err.status; }
+  return state.user;
+}
+
+export function setUser(user) { state.user = user; renderChrome(); }
+
+function renderChrome() {
+  const bar = document.getElementById('topbar');
+  const v = state.view;
+  const title = v && typeof v.title === 'function' ? v.title(state.params) : (v && v.title) || '';
+  const back = v && typeof v.back === 'function' ? v.back(state.params) : null;
+  const signedIn = !!state.user;
+  mount(bar, html`
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        ${back ? html`<a class="icon-btn" href="#${back}" aria-label="Back">${backIcon()}</a>`
+               : html`<a class="brand" href="#${signedIn ? '/boards' : '/'}"><img src="assets/icon.svg" alt="" width="28" height="28"><span class="brand-name">Squares Pool</span></a>`}
+      </div>
+      <div class="topbar-title" aria-live="polite">${back ? title : ''}</div>
+      <nav class="topbar-right" aria-label="Account">
+        ${signedIn && state.user.isAdmin && !back ? html`<a class="topbar-link" href="#/admin">Manage</a>` : ''}
+        ${signedIn ? html`<a class="topbar-link" href="#/account">Account</a>`
+                   : html`<a class="topbar-link" href="#/signin">Sign in</a>`}
+      </nav>
+    </div>`);
+}
+
+let routeSeq = 0;
+export async function route() {
+  const seq = ++routeSeq;
+  const path = location.hash.replace(/^#/, '') || '/';
+  let match = null, m = null;
+  for (const r of ROUTES) { m = path.match(r.re); if (m) { match = r; break; } }
+  if (!match) { go(state.user ? '/boards' : '/'); return; }
+
+  if (!match.public && !state.user) { sessionStorage.setItem('afterLogin', path); go('/signin'); return; }
+  if (match.admin && !state.user.isAdmin) { go('/boards'); return; }
+  if (match.view === authView && state.user && !path.startsWith('/signup')) { go('/boards'); return; }
+
+  closeSheet();
+  if (state.view && state.view.unmount) state.view.unmount();
+  state.view = match.view;
+  state.params = match.params ? match.params(m) : {};
+  renderChrome();
+
+  const main = document.getElementById('view');
+  main.dataset.view = match.view.name || '';
+  mount(main, html`<div class="loading" role="status"><span class="spinner" aria-hidden="true"></span>Loading</div>`);
+  try {
+    const tpl = await match.view.render(ctx());
+    if (seq !== routeSeq) return; // a newer navigation won
+    mount(main, tpl);
+    renderChrome();
+    if (match.view.mounted) match.view.mounted(ctx());
+    main.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  } catch (err) {
+    if (seq !== routeSeq) return;
+    if (err.status === 401 && !match.public) { state.user = null; go('/signin'); return; }
+    mount(main, errorPage(err, path));
+  }
+}
+
+// A page that failed to load: say what happened in plain words and offer the one useful next step.
+function errorPage(err, path) {
+  const home = state.user ? html`<a class="btn btn-secondary" href="#/boards">My boards</a>` : html`<a class="btn btn-secondary" href="#/">Home</a>`;
+  const retry = html`<button class="btn btn-primary" data-action="retry">Try again</button>`;
+  let title = 'Something went wrong', body = errorText(err), actions = html`${retry}${home}`;
+  if (err.status === 0 || err.code === 'network') {
+    title = 'You’re offline';
+    body = 'We couldn’t reach Squares Pool. Check your Wi-Fi or cell signal, then try again.';
+  } else if (err.status === 404 && path.startsWith('/s/')) {
+    title = 'This link doesn’t work anymore';
+    body = 'The organizer may have turned it off or sent a new one. Ask them for the current link.';
+    actions = home;
+  } else if (err.status === 404) {
+    title = 'We can’t find that board';
+    body = 'It may have been deleted, or you may not have access to it.';
+    actions = home;
+  } else if (err.status === 429 || err.code === 'rate_limited') {
+    title = 'Slow down a moment';
+    body = 'Too many requests from this device. Wait a minute, then try again.';
+  } else if (err.status >= 500) {
+    title = 'Our side hiccupped';
+    body = 'The server had a problem loading this page. It’s usually fixed by trying again in a moment.';
+  }
+  return html`<div class="empty is-error" role="alert"><h2>${title}</h2><p>${body}</p><div class="btn-row center">${actions}</div></div>`;
+}
+
+// ── Offline banner: shown only while the server really can't be reached ──
+// Browsers fire 'offline' (and report navigator.onLine false) on brief Wi-Fi or VPN
+// changes and after sleep, and don't always fire 'online' afterwards. So the browser's
+// word only starts a check; the banner shows when that check fails, and any request
+// that reaches the server clears it.
+function setOffline(off) {
+  let bar = document.getElementById('offline-bar');
+  if (off && !bar) {
+    bar = document.createElement('p');
+    bar.id = 'offline-bar';
+    bar.className = 'offline-bar';
+    bar.setAttribute('role', 'status');
+    bar.textContent = 'You’re offline. Scores and names may be out of date until you reconnect.';
+    document.getElementById('topbar').after(bar);
+  } else if (!off && bar) {
+    bar.remove();
+    // A page that failed while offline loads again by itself.
+    if (document.querySelector('#view .is-error')) route(); else toast('Back online.');
+  }
+}
+let probing = null;
+function checkConnection() {
+  probing ||= fetch(apiBase() + '/healthz', { cache: 'no-store', credentials: 'omit', mode: 'no-cors' })
+    .then(() => setOffline(false), () => setOffline(true))
+    .finally(() => { probing = null; });
+  return probing;
+}
+window.addEventListener('offline', () => setTimeout(checkConnection, 1500));
+window.addEventListener('online', checkConnection);
+window.addEventListener('api:unreachable', checkConnection);
+window.addEventListener('api:reachable', () => setOffline(false));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && document.getElementById('offline-bar')) checkConnection(); });
+if (!navigator.onLine) checkConnection();
+
+// Re-render the current view in place (keeps route).
+export async function rerender() {
+  const main = document.getElementById('view');
+  try {
+    mount(main, await state.view.render(ctx()));
+    renderChrome();
+    if (state.view.mounted) state.view.mounted(ctx());
+  } catch (err) { toast(errorText(err), 'error'); }
+}
+
+function ctx() { return { state, params: state.params, go, rerender, setUser, refreshUser }; }
+
+// ── Delegated events ──────────────────────────────────────────────────────
+document.addEventListener('click', async (e) => {
+  const el = e.target.closest('[data-action]');
+  if (!el) return;
+  const action = el.dataset.action;
+  if (action === 'close-sheet') { e.preventDefault(); closeSheet(); return; }
+  if (action === 'retry') { e.preventDefault(); route(); return; }
+  if (state.view && state.view.onAction) {
+    e.preventDefault();
+    try { await state.view.onAction(action, el, ctx(), e); } catch (err) { toast(errorText(err), 'error'); }
+  }
+});
+document.addEventListener('submit', async (e) => {
+  const form = e.target.closest('form[data-form]');
+  if (!form || !state.view || !state.view.onSubmit) return;
+  e.preventDefault();
+  const btn = form.querySelector('[type="submit"]');
+  if (btn) btn.disabled = true;
+  try { await state.view.onSubmit(form.dataset.form, form, ctx()); }
+  catch (err) { showFormError(form, err); }
+  finally { if (btn && document.body.contains(btn)) btn.disabled = false; }
+});
+for (const type of ['input', 'change']) {
+  document.addEventListener(type, (e) => {
+    const h = type === 'input' ? 'onInput' : 'onChange';
+    if (state.view && state.view[h]) state.view[h](e.target, ctx(), e);
+  });
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+
+export function showFormError(form, err) {
+  let box = form.querySelector('.form-error');
+  if (!box) { box = document.createElement('p'); box.className = 'form-error'; box.setAttribute('role', 'alert'); form.prepend(box); }
+  box.textContent = errorText(err);
+  if (err && err.fields) {
+    for (const [name, msg] of Object.entries(err.fields)) {
+      const input = form.querySelector(`[name="${CSS.escape(name)}"]`);
+      if (input) { input.setAttribute('aria-invalid', 'true'); input.title = msg; }
+    }
+  }
+}
+
+window.addEventListener('hashchange', route);
+
+// ── Boot ──────────────────────────────────────────────────────────────────
+async function boot() {
+  let usedStored = false;
+  if (isNative() && (await hasStoredSession())) {
+    const token = await unlockStoredSession();
+    if (token) { setBearer(token); usedStored = true; }
+  }
+  // Events (names, rounds, payout units) come from the server so a new season never needs a client release.
+  await Promise.all([refreshUser(), loadEvents()]);
+  if (usedStored && state.authStatus === 401) { await clearStoredSession(); setBearer(null); } // stored token expired/revoked
+  state.booted = true;
+  route();
+}
+boot();

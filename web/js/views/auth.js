@@ -1,0 +1,204 @@
+import { api, client, setBearer, isNative, privacyUrl, sheetUrl } from '../api.js';
+import { html } from '../html.js';
+import { openSheet, closeSheet, toast } from '../ui.js';
+import { eventList, eventSelect, rememberEvent } from '../events.js';
+import { getPasskey, passkeysSupported } from '../passkeys.js';
+import { biometricAvailable, storeSession } from '../native.js';
+import { mountCaptcha, unmountCaptcha, resetCaptcha, captchaToken } from '../captcha.js';
+import { shareRouteFrom } from '../status.js';
+
+export const name = 'auth';
+let signupRole = 'join';
+
+export function render({ params }) {
+  if (params.role) signupRole = params.role;
+  if (params.mode === 'signin') return signinTpl();
+  if (params.mode === 'signup') return signupTpl();
+  return landingTpl();
+}
+
+// The front door: what it is, what it looks like, and one way in for each kind of visitor.
+function landingTpl() {
+  return html`
+    <section class="landing">
+      <div class="landing-hero">
+        <h1 class="landing-title">Squares pools that keep score for you.</h1>
+        <p class="landing-sub">Fill the board, draw the numbers and send one link. Scores update on their own, so everyone sees who’s winning without texting you.</p>
+        <div class="landing-ctas">
+          <a class="btn btn-primary" href="#/signup/run">Run a pool</a>
+          <a class="btn btn-secondary" href="#/" data-action="have-link">I got a link</a>
+        </div>
+        <p class="fine">Free. No money changes hands in the app; payouts are between you and your group. Selling squares on paper? <a href="${sheetUrl()}" target="_blank" rel="noopener">Print a sheet</a> and import the photo later. · <a href="${privacyUrl()}" target="_blank" rel="noopener">Privacy</a></p>
+      </div>
+      ${demoBoard()}
+      <form class="card link-form" data-form="open-link" id="open-link" novalidate>
+        <h2 class="card-title">Got a link from your organizer?</h2>
+        <p class="hint">Just open it. You don’t need an account to see the board. Or paste it here:</p>
+        <div class="inline-form">
+          <label class="sr-only" for="board-link">Board link</label>
+          <input id="board-link" name="link" type="url" inputmode="url" placeholder="Paste the board link" autocomplete="off">
+          <button class="btn btn-secondary btn-sm" type="submit">Open</button>
+        </div>
+      </form>
+      <ol class="how">
+        <li><b>Set up the board.</b> Paste your list of names. The app spots duplicates and counts what’s sold.</li>
+        <li><b>Draw and share.</b> One tap draws the numbers at random, with the time on record. Send the link or print a QR sign.</li>
+        <li><b>Watch it play out.</b> Live scores pick the winning square every game or quarter, and everyone sees the payouts.</li>
+      </ol>
+      <p class="landing-events">For the men’s college basketball tournament, the College Football Playoff, the NFL playoffs and the Super Bowl.</p>
+      <p class="fine">Already have an account? <a href="#/signin">Sign in</a></p>
+    </section>`;
+}
+
+// A small, static example of a live board, built from markup so it stays sharp and themed.
+function demoBoard() {
+  const W = [3, 7, 0, 4, 1], L = [7, 2, 5, 9];
+  const names = [['Jordan', 'Riley', 'Sam', 'Casey', 'Pat'], ['Alex', 'Jordan', 'Morgan', 'Drew', 'Sam'],
+    ['Taylor', 'Casey', 'Riley', 'Jamie', 'Alex'], ['Pat', 'Sam', 'Drew', 'Morgan', 'Taylor']];
+  return html`
+    <figure class="demo" aria-label="Example: a live board where Bills 17, Chiefs 24 puts Morgan on the winning square">
+      <div class="demo-strip" aria-hidden="true">
+        <span class="demo-live"><span class="live-dot"></span>Live · Q3</span>
+        <span class="demo-score">Bills <b class="num">17</b> · Chiefs <b class="num">24</b></span>
+        <span class="demo-if">If it ends now: <b>Morgan</b> <b class="num prize">$25</b></span>
+      </div>
+      <table class="pool demo-grid" aria-hidden="true">
+        <thead><tr><th class="corner"></th>${W.map((d) => html`<th class="num">${d}</th>`)}</tr></thead>
+        <tbody>${names.map((row, r) => html`<tr><th class="num">${L[r]}</th>${row.map((n, c) => {
+          const live = W[c] === 4 && L[r] === 7;
+          const mine = n === 'Sam';
+          return html`<td class="cell ${live ? 'is-live' : ''} ${mine ? 'is-hit' : ''}"><span class="cell-name">${live ? 'Morgan' : n}</span></td>`;
+        })}</tr>`)}</tbody>
+      </table>
+      <figcaption class="fine">An example board mid-game. Your squares are outlined; the live winner glows.</figcaption>
+    </figure>`;
+}
+
+function signinTpl() {
+  return html`
+    <section class="auth">
+      <h1 class="page-title">Sign in</h1>
+      ${passkeysSupported() ? html`
+        <button class="btn btn-primary btn-block" data-action="passkey-signin">Sign in with a passkey</button>
+        <div class="divider"><span>or use your password</span></div>` : ''}
+      <form data-form="signin" class="form" novalidate>
+        <label class="field"><span>Email</span>
+          <input name="email" type="email" autocomplete="username webauthn" inputmode="email" required></label>
+        <label class="field"><span>Password</span>
+          <input name="password" type="password" autocomplete="current-password" required minlength="1"></label>
+        <button class="btn ${passkeysSupported() ? 'btn-secondary' : 'btn-primary'} btn-block" type="submit">Sign in</button>
+      </form>
+      <p class="fine">New here? <a href="#/signup">Create an account</a></p>
+    </section>`;
+}
+
+function signupTpl() {
+  const running = signupRole === 'run';
+  return html`
+    <section class="auth">
+      <h1 class="page-title">${running ? 'Set up your pool' : 'Create an account'}</h1>
+      <p class="page-sub">${running
+        ? 'Your account and your first board, in one step. You can add a co-admin and more boards later.'
+        : 'Keep the boards you’re in on one page. You don’t need an account to view a link.'}</p>
+      <form data-form="signup" class="form" novalidate>
+        <label class="field"><span>Your name</span>
+          <input name="displayName" autocomplete="name" required maxlength="60"></label>
+        <label class="field"><span>Email</span>
+          <input name="email" type="email" autocomplete="username" inputmode="email" required></label>
+        <label class="field"><span>Password <small class="hint">(10+ characters)</small></span>
+          <input name="password" type="password" autocomplete="new-password" required minlength="10"></label>
+        ${running ? html`
+          <label class="field"><span>Board name</span>
+            <input name="boardName" required maxlength="60" placeholder="e.g. Hornets Boosters Super Bowl"></label>
+          ${eventList().length ? html`<label class="field"><span>Event</span>${eventSelect({ id: 'signup-event' })}</label>` : ''}` : ''}
+        <div class="captcha" id="signup-captcha"></div>
+        <button class="btn btn-primary btn-block" type="submit">${running ? 'Create my board' : 'Create account'}</button>
+      </form>
+      <p class="fine">${running
+        ? html`Just playing in a pool? <a href="#/signup/join">Create a regular account</a>`
+        : html`Running a pool? <a href="#/signup/run">Set one up</a>`} · <a href="#/signin">Sign in</a></p>
+      <p class="fine">By creating an account you agree to our <a href="${privacyUrl()}" target="_blank" rel="noopener">Privacy Policy</a>.</p>
+    </section>`;
+}
+
+export function mounted({ params }) {
+  if (params.mode === 'signup') mountCaptcha(document.getElementById('signup-captcha'));
+  else unmountCaptcha();
+}
+
+export function unmount() { unmountCaptcha(); }
+
+export async function onAction(action, el, ctx) {
+  if (action === 'have-link') { const i = document.getElementById('board-link'); i?.scrollIntoView({ behavior: 'smooth', block: 'center' }); i?.focus({ preventScroll: true }); return; }
+  if (action === 'passkey-signin') {
+    const email = document.querySelector('input[name="email"]')?.value.trim() || undefined;
+    const { options, flowId } = await api('/auth/passkey/login/options', { method: 'POST', body: email ? { email } : {} });
+    let response;
+    try { response = await getPasskey(options); }
+    catch { toast('Passkey sign-in was cancelled.'); return; }
+    const res = await api('/auth/passkey/login/verify', { method: 'POST', body: { flowId, response, client: client() } });
+    await finishLogin(res, ctx, email);
+    return;
+  }
+  if (action === 'faceid-yes') {
+    const { email, token } = pendingBio || {};
+    closeSheet();
+    if (email && token && (await storeSession(email, token))) toast('Face ID is on for this device.');
+    pendingBio = null;
+    afterLogin(ctx);
+    return;
+  }
+  if (action === 'faceid-no') { closeSheet(); pendingBio = null; afterLogin(ctx); }
+}
+
+export async function onSubmit(form, el, ctx) {
+  const f = Object.fromEntries(new FormData(el));
+  if (form === 'open-link') {
+    const to = shareRouteFrom(f.link);
+    if (!to) throw new Error('That doesn’t look like a board link. It should contain “#/s/” followed by a long code.');
+    ctx.go(to);
+    return;
+  }
+  if (form === 'signin') {
+    const res = await api('/auth/login', { method: 'POST', body: { email: f.email.trim(), password: f.password, client: client() } });
+    await finishLogin(res, ctx, f.email.trim());
+  }
+  if (form === 'signup') {
+    const body = { email: f.email.trim(), password: f.password, displayName: f.displayName.trim(), client: client() };
+    if (signupRole === 'run') {
+      body.firstBoard = { name: f.boardName.trim() };
+      if (f.event) { body.firstBoard.event = f.event; rememberEvent(f.event); }
+    }
+    const captcha = await captchaToken();
+    if (captcha !== undefined) body.captchaToken = captcha || undefined;
+    let res;
+    try { res = await api('/auth/signup', { method: 'POST', body }); }
+    catch (err) { resetCaptcha(); throw err; }
+    await finishLogin(res, ctx, body.email);
+  }
+}
+
+let pendingBio = null;
+async function finishLogin(res, ctx, email) {
+  if (res.token) setBearer(res.token);
+  ctx.setUser(res.user);
+  if (isNative() && res.token && (await biometricAvailable())) {
+    pendingBio = { email: email || res.user.email, token: res.token };
+    openSheet('Use Face ID next time?', html`
+      <p class="sheet-text">Your session is stored in this iPhone’s Keychain and only unlocks with Face ID. You can turn this off in Account.</p>
+      <div class="btn-row">
+        <button class="btn btn-secondary" data-action="faceid-no">Not now</button>
+        <button class="btn btn-primary" data-action="faceid-yes">Use Face ID</button>
+      </div>`);
+    return;
+  }
+  afterLogin(ctx);
+}
+
+function afterLogin(ctx) {
+  const next = sessionStorage.getItem('afterLogin');
+  sessionStorage.removeItem('afterLogin');
+  const user = ctx.state.user;
+  ctx.go(next && next !== '/signin' && next !== '/signup' ? next : user.isAdmin ? '/admin' : '/boards');
+}
+

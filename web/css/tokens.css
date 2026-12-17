@@ -1,0 +1,107 @@
+/* Squares Pool design tokens. Direction: "the pool sheet, live": warm paper, ink, one strong
+   color, condensed scoreboard numerals. Every component reads these variables; swap a
+   theme by changing this file only. Contrast pairs are checked by server/test/contrast.test.js.
+
+   Theme: follows the device. <html data-theme="light|dark"> forces one (style guide, settings).
+   Per-board team color: web/js/color.js overrides --accent* on a board's root element. */
+
+/* Barlow (text) and Barlow Condensed (numbers, scores, titles). SIL OFL, see fonts/OFL-LICENSE.txt.
+   Self-hosted: the CSP allows fonts only from 'self'. */
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/barlow-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 500; font-display: swap; src: url("../fonts/barlow-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 600; font-display: swap; src: url("../fonts/barlow-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 700; font-display: swap; src: url("../fonts/barlow-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-style: normal; font-weight: 600; font-display: swap; src: url("../fonts/barlow-condensed-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-style: normal; font-weight: 700; font-display: swap; src: url("../fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); }
+
+:root {
+  /* Type */
+  --font: "Barlow", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-num: "Barlow Condensed", "Barlow", -apple-system, BlinkMacSystemFont, "Arial Narrow", sans-serif;
+  --font-display: var(--font-num);
+  --fs-xs: 12px; --fs-sm: 14px; --fs-md: 16px; --fs-lg: 19px; --fs-xl: 24px; --fs-2xl: 32px; --fs-3xl: 44px;
+
+  /* Space, shape, depth */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+  --radius: 8px;
+  --radius-sm: 5px;
+  --tabbar-h: 56px;
+  --shadow-1: 0 1px 2px rgb(40 32 16 / 0.06), 0 1px 1px rgb(40 32 16 / 0.04);
+  --shadow-2: 0 10px 30px rgb(40 32 16 / 0.14), 0 2px 6px rgb(40 32 16 / 0.08);
+
+  /* Color: light ("paper") */
+  --bg: #f3efe6;
+  --surface: #fffcf5;
+  --surface-2: #ebe6da;
+  --ink: #1c1a16;
+  --ink-2: #47433b;
+  --ink-3: #635e54;
+  --line: #ded7c7;
+  --line-strong: #c4bba7;
+  --accent: #1f3a5f;
+  --accent-ink: #ffffff;
+  --accent-soft: #e2e7ee;
+  --focus: #1f3a5f;
+  --accent-fill: var(--accent);      /* filled buttons; a team color can keep its true shade */
+  --accent-fill-ink: var(--accent-ink);
+  --money: #1c6435;
+  --hit: #fbe7a1;
+  --live: #b8241b;
+  --danger: #a8231b;
+  --warn: #8a5a00;
+  --win-1: #e1ead9;
+  --win-2: #c9dbbd;
+  color-scheme: light;
+}
+
+/* Color: dark ("paper at night"). Keep both dark blocks identical; the contrast test checks. */
+:root[data-theme="dark"] {
+  --bg: #14130f;
+  --surface: #1d1b17;
+  --surface-2: #27251f;
+  --ink: #f1ede4;
+  --ink-2: #cbc5b8;
+  --ink-3: #a39d90;
+  --line: #312e27;
+  --line-strong: #46423a;
+  --accent: #9dbbe3;
+  --accent-ink: #0f1b2c;
+  --accent-soft: #222c3a;
+  --focus: #9dbbe3;
+  --money: #84d39b;
+  --hit: #3d340f;
+  --live: #ff7469;
+  --danger: #ff7d73;
+  --warn: #f0b54a;
+  --win-1: #1f2c1d;
+  --win-2: #2b3f28;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 12px 32px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.3);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14130f;
+    --surface: #1d1b17;
+    --surface-2: #27251f;
+    --ink: #f1ede4;
+    --ink-2: #cbc5b8;
+    --ink-3: #a39d90;
+    --line: #312e27;
+    --line-strong: #46423a;
+    --accent: #9dbbe3;
+    --accent-ink: #0f1b2c;
+    --accent-soft: #222c3a;
+    --focus: #9dbbe3;
+    --money: #84d39b;
+    --hit: #3d340f;
+    --live: #ff7469;
+    --danger: #ff7d73;
+    --warn: #f0b54a;
+    --win-1: #1f2c1d;
+    --win-2: #2b3f28;
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-2: 0 12px 32px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.3);
+    color-scheme: dark;
+  }
+}

@@ -1,0 +1,137 @@
+// My boards: every board you run or follow, with where it stands and what you've won.
+// The list renders at once; each row's status fills in as its board loads.
+
+import { api } from '../api.js';
+import { html, mount } from '../html.js';
+import { chevronIcon, money, fmtWhen, openSheet, closeSheet, toast } from '../ui.js';
+import { eventLine, startWord, loadEvents, eventList, eventSelect, rememberEvent } from '../events.js';
+import { boardStatus, winningsFor, shareRouteFrom } from '../status.js';
+
+export const name = 'boards';
+export const title = 'My boards';
+
+const MAX_STATUS = 12; // rows that load their status; the rest just link
+let boards = [];
+
+export async function render({ state }) {
+  const [res] = await Promise.all([api('/boards'), loadEvents()]);
+  boards = res.boards;
+  const admin = boards.filter((b) => b.role === 'admin');
+  const following = boards.filter((b) => b.role !== 'admin');
+  return html`
+    <section class="page">
+      <header class="page-head row">
+        <div><h1 class="page-title">My boards</h1>
+          <p class="page-sub">Signed in as ${state.user.displayName}</p></div>
+        ${boards.length ? html`<button class="btn btn-secondary btn-sm" data-action="new-board">New board</button>` : ''}
+      </header>
+      ${boards.length === 0 ? emptyTpl() : ''}
+      ${admin.length ? group('Boards you run', admin) : ''}
+      ${following.length ? group('Boards you’re in', following) : ''}
+    </section>`;
+}
+
+function emptyTpl() {
+  return html`
+    <div class="empty-split">
+      <form class="card" data-form="open-link" novalidate>
+        <h2 class="card-title">In someone’s pool?</h2>
+        <p class="hint">Open the link your organizer sent while you’re signed in, then tap “Save to my boards”. Or paste it here.</p>
+        <div class="inline-form">
+          <label class="sr-only" for="board-link">Board link</label>
+          <input id="board-link" name="link" type="url" inputmode="url" placeholder="Paste the board link" autocomplete="off">
+          <button class="btn btn-secondary btn-sm" type="submit">Open</button>
+        </div>
+      </form>
+      <div class="card">
+        <h2 class="card-title">Running a pool?</h2>
+        <p class="hint">Set up a board in a few minutes: paste your names, draw the numbers and share one link.</p>
+        <button class="btn btn-primary" data-action="new-board">Set up a board</button>
+      </div>
+    </div>`;
+}
+
+function group(label, list) {
+  return html`
+    <h2 class="list-label">${label}</h2>
+    <ul class="list">
+      ${list.map((b) => html`
+        <li><a class="list-row" href="#/b/${b.id}">
+          <span class="list-main">
+            <span class="list-title">${b.name}</span>
+            <span class="list-meta">${eventLine(b.event, b.seasonLabel) || b.season}</span>
+            <span class="board-status" data-status-for="${b.id}"><span class="status is-quiet">Loading…</span></span>
+          </span>
+          ${chevronIcon()}
+        </a></li>`)}
+    </ul>`;
+}
+
+// One line per board: a status chip, then money. Organizers see the pool; players see their winnings.
+function statusTpl(b, view) {
+  const s = boardStatus(view);
+  const chip = {
+    setup: html`<span class="status is-setup">Setting up · <span class="num">${s.filled}</span>/100 sold${s.drawn ? '' : ' · not drawn'}</span>`,
+    ready: html`<span class="status is-ready">Ready · ${startWord(b.event)} ${fmtWhen(s.at)}</span>`,
+    live: html`<span class="status is-live"><span class="live-dot" aria-hidden="true"></span>Live now</span>`,
+    playing: html`<span class="status">Next game ${fmtWhen(s.at)}</span>`,
+    final: html`<span class="status is-final">Final</span>`,
+  }[s.key];
+  let money_ = '';
+  if (b.role === 'admin') {
+    money_ = html`<span class="status-money">${money(view.totals.paid)} of ${money(view.totals.pool)} paid</span>`;
+  } else {
+    const nm = localStorage.getItem('find:' + b.id) || '';
+    const w = winningsFor(view, nm);
+    money_ = w
+      ? html`<span class="status-money"><b>${nm.trim()}</b> · <b class="num prize">${money(w.total)}</b> won</span>`
+      : html`<span class="status-money is-quiet">Open it and pick your name to track your winnings</span>`;
+  }
+  return html`${chip}${money_}`;
+}
+
+export function mounted() {
+  boards.slice(0, MAX_STATUS).forEach(async (b) => {
+    const el = document.querySelector(`[data-status-for="${b.id}"]`);
+    if (!el) return;
+    try {
+      const view = await api(`/boards/${encodeURIComponent(b.id)}/view`);
+      const cur = document.querySelector(`[data-status-for="${b.id}"]`);
+      if (cur) mount(cur, statusTpl(b, view));
+    } catch {
+      mount(el, html`<span class="status is-quiet">Status unavailable right now</span>`);
+    }
+  });
+}
+
+export function onAction(action) {
+  if (action === 'new-board') {
+    openSheet('New board', html`
+      <form data-form="new-board" class="form" novalidate>
+        <label class="field"><span>Board name</span>
+          <input name="name" required maxlength="60" placeholder="e.g. Hornets Boosters Super Bowl" autofocus></label>
+        ${eventList().length ? html`<label class="field"><span>Event</span>${eventSelect({ id: 'new-board-event' })}</label>` : ''}
+        <p class="hint">You’ll be the admin. Names, numbers and payouts can change until the first game starts.</p>
+        <button class="btn btn-primary btn-block" type="submit">Create board</button>
+      </form>`);
+  }
+}
+
+export async function onSubmit(form, el, ctx) {
+  const f = Object.fromEntries(new FormData(el));
+  if (form === 'open-link') {
+    const to = shareRouteFrom(f.link);
+    if (!to) throw new Error('That doesn’t look like a board link. It should contain “#/s/” followed by a long code.');
+    ctx.go(to);
+  }
+  if (form === 'new-board') {
+    const body = { name: String(f.name || '').trim() };
+    if (f.event) body.event = String(f.event);
+    const res = await api('/admin/boards', { method: 'POST', body });
+    if (body.event) rememberEvent(body.event);
+    closeSheet();
+    await ctx.refreshUser(); // creating a board makes you an admin
+    toast('Board created.');
+    ctx.go(`/admin/b/${(res.board || res).id}`);
+  }
+}

@@ -1,0 +1,298 @@
+// Board persistence + the business rules from the product spec:
+//  - every board has 1..2 admins
+//  - an admin always has at least one board (cannot delete/leave their last one)
+//  - a board name is unique among each of its admins' boards (case-insensitive)
+//  - board content (name, grid, numbers, payouts) is frozen at tournament tipoff
+import { z } from 'zod';
+import { tx } from '../schema.js';
+import { now } from '../config.js';
+import { uuid, randomToken, sha256 } from '../security/crypto.js';
+import { bad, conflict, forbidden, notFound, locked } from '../security/middleware.js';
+import { emptyGrid } from './pool.js';
+import { getEvent, EVENT_IDS, DEFAULT_EVENT } from './events.js';
+import { cleanName } from './boardImport.js';
+
+export const MAX_ADMINS = 2;
+
+export const BoardName = z.string().transform(s => cleanName(s)).pipe(z.string().min(2, 'Use at least 2 characters').max(40));
+const CellName = z.string().max(80).transform(cleanName);
+export const Grid = z.array(z.array(CellName).length(10)).length(10);
+export const Digits = z.array(z.number().int().min(0).max(9)).length(10)
+  .refine(a => new Set(a).size === 10, 'Each digit 0–9 must appear exactly once').nullable();
+const RoundCfg = z.object({ enabled: z.boolean(), amount: z.number().int().min(0).max(100000) });
+export const EventId = z.enum(EVENT_IDS);
+export const GameId = z.string().regex(/^[0-9]{1,20}$/, 'Pick a game from the list.');
+/** Payouts for one event: exactly that event's payout-unit keys. */
+export function payoutsFor(eventId) {
+  return z.object({
+    rounds: z.object(Object.fromEntries(getEvent(eventId).payoutUnits.map(u => [u.key, RoundCfg]))).strict(),
+  }).strict();
+}
+// Shape check only; the keys are checked against the board's event in update().
+// The board's look is cosmetic, so it can change after the board locks.
+export const TeamColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a color like #ffc72c.').transform(s => s.toLowerCase()).nullable();
+const SponsorUrl = z.string().trim().max(200).url('Use a full web address, like https://example.com.')
+  .refine(u => /^https:\/\//i.test(u), 'Use an address that starts with https://.');
+export const Sponsor = z.object({
+  name: z.string().max(80).transform(cleanName).pipe(z.string().min(2, 'Use at least 2 characters').max(40)),
+  url: SponsorUrl.nullable().optional(),
+}).strict().nullable();
+export const Payouts = z.object({ rounds: z.record(z.string().max(8), RoundCfg) }).strict();
+
+function hydrate(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    season: row.season,
+    event: row.event || DEFAULT_EVENT,
+    gameId: row.game_id || null,
+    seasonLabel: getEvent(row.event || DEFAULT_EVENT).seasonLabel(row.season),
+    grid: JSON.parse(row.grid),
+    winDigits: row.win_digits ? JSON.parse(row.win_digits) : null,
+    loseDigits: row.lose_digits ? JSON.parse(row.lose_digits) : null,
+    payouts: JSON.parse(row.payouts),
+    teamColor: row.team_color || null,
+    sponsor: row.sponsor_name ? { name: row.sponsor_name, url: row.sponsor_url || null } : null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function createBoardStore(db, tournament) {
+  const q = {
+    board: db.prepare('SELECT * FROM boards WHERE id = ?'),
+    isAdmin: db.prepare('SELECT 1 FROM board_admins WHERE board_id = ? AND user_id = ?'),
+    isFollower: db.prepare('SELECT 1 FROM board_followers WHERE board_id = ? AND user_id = ?'),
+    adminCount: db.prepare('SELECT COUNT(*) AS n FROM board_admins WHERE board_id = ?'),
+    boardsOfAdmin: db.prepare('SELECT COUNT(*) AS n FROM board_admins WHERE user_id = ?'),
+    admins: db.prepare(`SELECT u.id, u.display_name AS displayName, u.email FROM board_admins a
+                        JOIN users u ON u.id = a.user_id WHERE a.board_id = ? ORDER BY a.added_at`),
+    nameTakenFor: db.prepare(`SELECT 1 FROM board_admins a JOIN boards b ON b.id = a.board_id
+                              WHERE a.user_id = ? AND b.name = ? COLLATE NOCASE AND b.id <> ?`),
+    audit: db.prepare('INSERT INTO audit_log (board_id, user_id, action, detail, at) VALUES (?, ?, ?, ?, ?)'),
+  };
+
+  const audit = (boardId, userId, action, detail) =>
+    q.audit.run(boardId, userId, action, detail ? JSON.stringify(detail) : null, now().toISOString());
+
+  function assertNameFree(userIds, name, boardId = '') {
+    for (const uid of userIds) {
+      if (q.nameTakenFor.get(uid, name, boardId)) {
+        throw conflict(`"${name}" is already used by ${uid === userIds[0] ? 'one of your boards' : "a co-admin's board"}. Board names must be unique per admin.`);
+      }
+    }
+  }
+
+  async function isLocked(board) {
+    const t = await tournament.tipoff(board.event, board.season, board.gameId);
+    return { locked: now().getTime() >= Date.parse(t), tipoff: t };
+  }
+
+  return {
+    audit,
+    get(id) { return hydrate(q.board.get(id)); },
+    role(boardId, userId) {
+      if (!userId) return null;
+      if (q.isAdmin.get(boardId, userId)) return 'admin';
+      if (q.isFollower.get(boardId, userId)) return 'viewer';
+      return null;
+    },
+    requireAdmin(boardId, userId) {
+      const b = this.get(boardId);
+      // Same response for "missing" and "not yours" so ids cannot be probed.
+      if (!b || !q.isAdmin.get(boardId, userId)) throw notFound('Board not found.');
+      return b;
+    },
+    isLocked,
+    async assertEditable(board) {
+      const l = await isLocked(board);
+      if (l.locked) throw locked(`This board locked at tipoff (${new Date(l.tipoff).toUTCString()}). Names, numbers and payouts can no longer change.`);
+    },
+    admins(boardId) { return q.admins.all(boardId); },
+    isAdminAnywhere(userId) { return q.boardsOfAdmin.get(userId).n > 0; },
+
+    listForUser(userId) {
+      return db.prepare(`
+        SELECT b.*, 'admin' AS role FROM boards b JOIN board_admins a ON a.board_id = b.id WHERE a.user_id = ?
+        UNION ALL
+        SELECT b.*, 'viewer' AS role FROM boards b JOIN board_followers f ON f.board_id = b.id
+          WHERE f.user_id = ? AND NOT EXISTS (SELECT 1 FROM board_admins a2 WHERE a2.board_id = b.id AND a2.user_id = ?)
+        ORDER BY season DESC, name COLLATE NOCASE`).all(userId, userId, userId)
+        .map(r => ({ ...hydrate(r), role: r.role }));
+    },
+
+    create(userId, name, eventId = DEFAULT_EVENT, gameId = null) {
+      const event = getEvent(eventId);
+      const season = event.currentSeason(now());
+      return tx(db, () => {
+        assertNameFree([userId], name);
+        const id = uuid();
+        const t = now().toISOString();
+        db.prepare(`INSERT INTO boards (id, name, season, event, game_id, grid, win_digits, lose_digits, payouts, created_by, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?)`)
+          .run(id, name, season, event.id, event.singleGame ? gameId : null, JSON.stringify(emptyGrid()),
+            JSON.stringify(event.defaultPayouts), userId, t, t);
+        db.prepare('INSERT INTO board_admins (board_id, user_id, added_at) VALUES (?, ?, ?)').run(id, userId, t);
+        audit(id, userId, 'board.create', { name, event: event.id });
+        return this.get(id);
+      });
+    },
+
+    async update(board, userId, patch, action = 'board.update') {
+      await this.assertEditable(board);
+      patch = { ...patch };
+      if (patch.event !== undefined && patch.event !== board.event) {
+        // Switching events: the new event must not have started, and its payout units differ.
+        const ev = getEvent(patch.event);
+        patch.season = ev.currentSeason(now());
+        const t = await tournament.tipoff(ev.id, patch.season);
+        if (now().getTime() >= Date.parse(t)) {
+          throw locked(`${ev.name} has already started (${new Date(t).toUTCString()}). Pick an event that hasn't begun.`);
+        }
+        if (patch.payouts === undefined) patch.payouts = ev.defaultPayouts;
+        if (patch.gameId === undefined) patch.gameId = null;
+        action = 'board.event_changed';
+      } else {
+        delete patch.event;
+      }
+      const eventId = patch.event ?? board.event;
+      if (patch.gameId !== undefined) {
+        // Only single-game events pick a game; it must be one ESPN lists and not yet started.
+        const ev = getEvent(eventId);
+        if (!ev.singleGame) {
+          patch.gameId = null;
+        } else if (patch.gameId !== null) {
+          const season = patch.season ?? board.season;
+          const t = await tournament.forBoard(eventId, season, patch.gameId);
+          if (!t.game || t.game.id !== patch.gameId) {
+            throw bad('That game is not in the schedule.', { gameId: 'Pick a game from the list.' });
+          }
+          if (t.locked) throw locked('That game has already kicked off. Pick one that hasn\'t started.');
+        }
+        if (patch.gameId !== board.gameId && action === 'board.update') action = 'board.game_changed';
+      }
+      if (patch.payouts !== undefined) {
+        const r = payoutsFor(eventId).safeParse(patch.payouts);
+        if (!r.success) {
+          const msg = 'Payouts must list exactly the rounds of this board\'s event.';
+          throw bad(msg, { payouts: msg });
+        }
+      }
+      return tx(db, () => {
+        const next = { ...board, ...patch };
+        if (patch.name !== undefined && patch.name !== board.name) {
+          assertNameFree(this.admins(board.id).map(a => a.id), patch.name, board.id);
+        }
+        db.prepare(`UPDATE boards SET name = ?, event = ?, season = ?, game_id = ?, grid = ?, win_digits = ?, lose_digits = ?, payouts = ?, updated_at = ? WHERE id = ?`)
+          .run(next.name, next.event, next.season, next.gameId ?? null, JSON.stringify(next.grid),
+            next.winDigits ? JSON.stringify(next.winDigits) : null,
+            next.loseDigits ? JSON.stringify(next.loseDigits) : null,
+            JSON.stringify(next.payouts), now().toISOString(), board.id);
+        audit(board.id, userId, action, { fields: Object.keys(patch) });
+        return this.get(board.id);
+      });
+    },
+
+    updateLook(board, userId, look) {
+      const next = {
+        teamColor: look.teamColor !== undefined ? look.teamColor : board.teamColor,
+        sponsor: look.sponsor !== undefined ? look.sponsor : board.sponsor,
+      };
+      db.prepare('UPDATE boards SET team_color = ?, sponsor_name = ?, sponsor_url = ?, updated_at = ? WHERE id = ?')
+        .run(next.teamColor, next.sponsor ? next.sponsor.name : null, next.sponsor ? next.sponsor.url || null : null,
+          now().toISOString(), board.id);
+      audit(board.id, userId, 'board.look_changed', { fields: Object.keys(look) });
+      return this.get(board.id);
+    },
+
+    remove(board, userId) {
+      tx(db, () => {
+        // An admin must keep at least one board — check every admin of this board.
+        for (const a of this.admins(board.id)) {
+          if (q.boardsOfAdmin.get(a.id).n <= 1) {
+            throw conflict(a.id === userId
+              ? 'This is your only board. Admins need at least one board — rename or reset it instead.'
+              : `${a.displayName} has no other board. Remove them as co-admin first.`);
+          }
+        }
+        db.prepare('DELETE FROM boards WHERE id = ?').run(board.id);
+        audit(null, userId, 'board.delete', { boardId: board.id, name: board.name });
+      });
+    },
+
+    addAdmin(board, actorId, email) {
+      return tx(db, () => {
+        const u = db.prepare('SELECT id, display_name FROM users WHERE email = ? COLLATE NOCASE').get(email);
+        // Do not reveal whether an email is registered beyond what is needed to act.
+        if (!u) throw notFound('No account uses that email. Ask them to sign up first, then add them.');
+        if (q.isAdmin.get(board.id, u.id)) throw conflict('They are already an admin of this board.');
+        if (q.adminCount.get(board.id).n >= MAX_ADMINS) throw conflict(`A board can have at most ${MAX_ADMINS} admins.`);
+        assertNameFree([u.id], board.name, board.id);
+        db.prepare('INSERT INTO board_admins (board_id, user_id, added_at) VALUES (?, ?, ?)').run(board.id, u.id, now().toISOString());
+        db.prepare('DELETE FROM board_followers WHERE board_id = ? AND user_id = ?').run(board.id, u.id);
+        audit(board.id, actorId, 'admin.add', { userId: u.id });
+        return this.admins(board.id);
+      });
+    },
+
+    removeAdmin(board, actorId, targetId) {
+      return tx(db, () => {
+        if (!q.isAdmin.get(board.id, targetId)) throw notFound('That person is not an admin of this board.');
+        if (q.adminCount.get(board.id).n <= 1) throw conflict('Every board needs at least one admin.');
+        if (q.boardsOfAdmin.get(targetId).n <= 1) {
+          throw conflict(targetId === actorId
+            ? 'You cannot leave your only board. Admins need at least one board.'
+            : 'This is their only board. Admins need at least one board.');
+        }
+        db.prepare('DELETE FROM board_admins WHERE board_id = ? AND user_id = ?').run(board.id, targetId);
+        audit(board.id, actorId, 'admin.remove', { userId: targetId });
+        return this.admins(board.id);
+      });
+    },
+
+    // ── Share links: random 256-bit tokens, only the SHA-256 is stored ──
+    createShareLink(boardId, userId, label) {
+      const token = randomToken(32);
+      const id = uuid();
+      db.prepare('INSERT INTO share_links (id, board_id, token_hash, label, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(id, boardId, sha256(token), label || null, userId, now().toISOString());
+      audit(boardId, userId, 'share.create', { linkId: id, label });
+      return { id, token };
+    },
+    listShareLinks(boardId) {
+      return db.prepare(`SELECT id, label, created_at AS createdAt, revoked_at AS revokedAt, last_used_at AS lastUsedAt
+                         FROM share_links WHERE board_id = ? ORDER BY created_at DESC`).all(boardId);
+    },
+    revokeShareLink(boardId, linkId, userId) {
+      const r = db.prepare('UPDATE share_links SET revoked_at = ? WHERE id = ? AND board_id = ? AND revoked_at IS NULL')
+        .run(now().toISOString(), linkId, boardId);
+      if (!r.changes) throw notFound('Link not found.');
+      audit(boardId, userId, 'share.revoke', { linkId });
+    },
+    resolveShareToken(token) {
+      if (typeof token !== 'string' || token.length < 20 || token.length > 100) return null;
+      const row = db.prepare('SELECT id, board_id FROM share_links WHERE token_hash = ? AND revoked_at IS NULL').get(sha256(token));
+      if (!row) return null;
+      db.prepare('UPDATE share_links SET last_used_at = ? WHERE id = ?').run(now().toISOString(), row.id);
+      return row.board_id;
+    },
+
+    follow(boardId, userId) {
+      if (q.isAdmin.get(boardId, userId)) return;
+      db.prepare('INSERT OR IGNORE INTO board_followers (board_id, user_id, added_at) VALUES (?, ?, ?)').run(boardId, userId, now().toISOString());
+    },
+    unfollow(boardId, userId) {
+      db.prepare('DELETE FROM board_followers WHERE board_id = ? AND user_id = ?').run(boardId, userId);
+    },
+
+    auditFor(boardId, limit = 50) {
+      return db.prepare(`SELECT l.action, l.detail, l.at, u.display_name AS actor FROM audit_log l
+                         LEFT JOIN users u ON u.id = l.user_id WHERE l.board_id = ? ORDER BY l.id DESC LIMIT ?`)
+        .all(boardId, limit).map(r => ({ ...r, detail: r.detail ? JSON.parse(r.detail) : null }));
+    },
+    assertCanAccess(boardId, userId) {
+      if (!this.role(boardId, userId)) throw forbidden();
+    },
+  };
+}

@@ -1,0 +1,17 @@
+{
+  "appId": "com.playsquarespool.app",
+  "appName": "Squares Pool",
+  "webDir": "web",
+  "ios": {
+    "contentInset": "never",
+    "scheme": "SquaresPool",
+    "limitsNavigationsToAppBoundDomains": true
+  },
+  "server": {
+    "iosScheme": "capacitor",
+    "allowNavigation": []
+  },
+  "plugins": {
+    "CapacitorHttp": { "enabled": false }
+  }
+}

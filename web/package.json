@@ -1,0 +1,1 @@
+{ "private": true, "type": "module", "description": "Marks web/js as ES modules for Node tests. Not served (worker/scripts/embed-web.mjs skips it)." }

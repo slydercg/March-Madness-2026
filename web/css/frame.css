@@ -1,0 +1,3 @@
+/* captcha-frame.html: no background, so the app's form shows through around the widget. */
+html, body { margin: 0; padding: 0; background: transparent; }
+#cf { display: flex; justify-content: center; }

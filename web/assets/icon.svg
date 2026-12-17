@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><title>Squares Pool</title>
+  <!-- Logo D, "Bold grid": a pool grid with the winning square in gold. -->
+  <rect width="512" height="512" rx="112" fill="#1f3a5f"/>
+  <rect x="212" y="212" width="88" height="88" rx="10" fill="#ffc72c"/>
+  <g stroke="#fffcf5" stroke-width="40" stroke-linecap="round"><path d="M196 104v304M316 104v304M104 196h304M104 316h304"/></g>
+</svg>

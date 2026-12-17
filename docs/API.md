@@ -1,0 +1,179 @@
+# API Contract (v1)
+
+Base path: `/api`. JSON in/out. All timestamps ISO-8601 UTC. Money is integer **whole dollars**.
+
+## Transport & auth rules
+
+- **Web**: session cookie `sid` (HttpOnly, Secure, SameSite=Lax). **Native (iOS)**: `Authorization: Bearer <token>`.
+- Every mutating request (POST/PUT/PATCH/DELETE) MUST send `X-Requested-With: fetch` and, unless multipart, `Content-Type: application/json`. Missing → `403 {error:"csrf"}`.
+- Errors: `{ "error": "<code>", "message": "<human text>", "fields"?: {field: msg} }`.
+  Codes: `unauthenticated`(401) `forbidden`(403) `not_found`(404) `validation`(400) `conflict`(409) `locked`(423 — board past tipoff) `rate_limited`(429) `csrf`(403) `server`(500).
+- Share-link reads send `X-Share-Token: <token>` (token comes from URL fragment `#/s/<token>`, never the path/query, so it is not logged or leaked via Referer).
+
+## Auth
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| GET | `/auth/captcha` | — | `{siteKey}`: the Turnstile site key, or `null` when the check is off |
+| POST | `/auth/signup` | `{email, password, displayName, client:"web"\|"native", firstBoard?: {name}, captchaToken?}` (`captchaToken` is required when the check is on; otherwise `400 captcha`) | `{user, token?}` (token only when client=native) |
+| POST | `/auth/login` | `{email, password, client}` | `{user, token?}` |
+| POST | `/auth/logout` | – | `{ok:true}` |
+| POST | `/auth/logout-all` | – | `{ok:true}` |
+| GET | `/auth/me` | – | `{user}` or 401 |
+| DELETE | `/auth/account` | `{password}` | `{ok:true}` (App Store 5.1.1(v)) |
+| POST | `/auth/passkey/register/options` | – (auth required) | WebAuthn `PublicKeyCredentialCreationOptionsJSON` **plus** a `flowId` field (strip it before passing to WebAuthn) |
+| POST | `/auth/passkey/register/verify` | `{flowId, response: RegistrationResponseJSON, nickname?}` | `{ok:true, passkey:{id,nickname,createdAt}}` |
+| POST | `/auth/passkey/login/options` | `{email?}` | `{options: PublicKeyCredentialRequestOptionsJSON, flowId}` |
+| POST | `/auth/passkey/login/verify` | `{flowId, response: AuthenticationResponseJSON, client}` | `{user, token?}` |
+| GET | `/auth/passkeys` | – | `{passkeys:[{id,nickname,createdAt,lastUsedAt}]}` |
+| DELETE | `/auth/passkeys/:id` | – | `{ok:true}` |
+
+`user` = `{ id, email, displayName, isAdmin, createdAt }` — `isAdmin` is true iff the user administers ≥1 board.
+
+## Tournament (public, cached server-side)
+
+`GET /tournament` →
+```json
+{ "season": 2027, "source": "espn"|"projected",
+  "tipoff": "2027-03-16T22:40:00Z", "locked": false,
+  "phases": [{"round":0,"label":"First Four","start":"2027-03-16","end":"2027-03-17"}, ...],
+  "rounds": {"0":"First Four","1":"Round of 64","2":"Round of 32","3":"Sweet 16","4":"Elite Eight","5":"Final Four","6":"Championship"},
+  "games": [Game], "updatedAt": "..." }
+```
+`Game` = `{ id, date, round, region, status:"pre"|"in"|"post", statusText, timeValid (false = ESPN placeholder, date only), home:Team, away:Team }`
+`Team` = `{ name, short, abbr, seed, logo, score, winner }`
+
+## Boards (participant / read-only)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/boards` | auth. `{boards:[BoardSummary]}` — boards I administer + boards I follow |
+| GET | `/boards/:id/view` | auth (admin or follower) **or** `X-Share-Token`. Returns `BoardView` |
+| GET | `/share/view` | `X-Share-Token` only (no auth needed). Returns `BoardView` with `role:"link"` |
+| POST | `/boards/:id/follow` | auth + `X-Share-Token` → save to "My boards" |
+| DELETE | `/boards/:id/follow` | auth |
+
+`BoardSummary` = `{ id, name, season, role:"admin"|"viewer", locked, updatedAt }`
+
+`BoardView` =
+```json
+{ "board": { "id","name","season","locked","tipoff",
+             "grid": [[ "name", ... x10 ] x10],          // rows = losing digit order, cols = winning digit order
+             "winDigits": [10 ints] | null, "loseDigits": [10 ints] | null,
+             "payouts": PayoutConfig, "updatedAt" },
+  "role": "admin"|"viewer"|"link",
+  "results": [ { "gameId","round","date","status","home","away",
+                 "winScore","loseScore","winDigit","loseDigit",
+                 "row","col","holder","prize" (null if live/disabled) } ],
+  "leaderboard": [ { "name","total","wins","byRound":{"1":20} } ],
+  "totals": { "paid", "remaining", "pool", "gamesFinal", "gamesLive" },
+  "activity": [ { "at","type":"result"|"live"|"board_update"|"locked","text","amount"? } ],
+  "games": [Game] }
+```
+
+`PayoutConfig` = `{ "rounds": { "0": {"enabled":true,"amount":10}, ... "6": {...} } }`
+Games per round used for pool totals: `{0:4,1:32,2:16,3:8,4:4,5:2,6:1}`.
+
+## Admin (admin of that board only — 403 otherwise; 423 for content edits after tipoff)
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| GET | `/admin/boards` | – | `{boards:[BoardSummary & {admins:[{id,displayName,email}], shareLinks:n}]}` |
+| POST | `/admin/boards` | `{name}` | creates board for current season; caller becomes admin. Name unique per admin (case-insensitive) → 409 |
+| GET | `/admin/boards/:id` | – | full board + admins + shareLinks + audit (last 50) |
+| PATCH | `/admin/boards/:id` | any of `{name, grid, winDigits, loseDigits, payouts}` | 423 after tipoff |
+| POST | `/admin/boards/:id/randomize-digits` | – | server CSPRNG shuffle of both axes; 423 after tipoff |
+| PATCH | `/admin/boards/:id/look` | any of `{teamColor: "#rrggbb"\|null, sponsor: {name, url?: "https://…"\|null}\|null}` | `{board}`. Cosmetic, so allowed after tipoff. Sponsor URLs must be https. |
+| DELETE | `/admin/boards/:id` | – | 409 if this is the caller's only board |
+| POST | `/admin/boards/:id/admins` | `{email}` | add co-admin (existing account). Max 2 admins → 409 |
+| DELETE | `/admin/boards/:id/admins/:userId` | – | 409 if last admin, or if it would leave that user with 0 boards |
+| POST | `/admin/boards/:id/share-links` | `{label?}` | `{id, token, url}` — token shown ONCE |
+| GET | `/admin/boards/:id/share-links` | – | `{links:[{id,label,createdAt,revokedAt,lastUsedAt}]}` |
+| DELETE | `/admin/boards/:id/share-links/:linkId` | – | revoke |
+| POST | `/admin/boards/:id/import-image` | multipart `image` (jpeg/png/webp ≤ 8 MB) | `{draft:{grid,winDigits,loseDigits,confidence,notes}}` — NOT saved; admin reviews then PATCHes |
+
+Share URL format: `${PUBLIC_ORIGIN}/#/s/${token}`. SMS: client opens `sms:&body=<encoded text+url>` or the native share sheet.
+
+---
+
+## Events & score feeds (multi-sport)
+
+Every board is tied to one **event**. The event decides which ESPN feed supplies scores,
+the rounds, how squares are read (axis), how payouts are counted, and when the board locks.
+
+### Event ids
+| id | Name | Axis | Scoring | Payout units (key: label × count) |
+|---|---|---|---|---|
+| `ncaam` | NCAA Men's Basketball Tournament | `win-lose` | `final` | `0` First Four ×4, `1` Round of 64 ×32, `2` Round of 32 ×16, `3` Sweet 16 ×8, `4` Elite Eight ×4, `5` Final Four ×2, `6` Championship ×1 |
+| `cfp` | College Football Playoff | `win-lose` | `final` | `1` First Round ×4, `2` Quarterfinals ×4, `3` Semifinals ×2, `4` National Championship ×1 |
+| `cfpgame` | CFP · single game | `home-away` | `quarters` | Same quarter units as `superbowl`. The board follows **one** CFP game (`board.gameId`); default is the National Championship |
+| `nfl` | NFL Playoffs | `win-lose` | `final` | `1` Wild Card ×6, `2` Divisional ×4, `3` Conference Championships ×2, `4` Super Bowl ×1 |
+| `superbowl` | Super Bowl | `home-away` | `quarters` | `q1` End of 1st quarter ×1, `q2` Halftime ×1, `q3` End of 3rd quarter ×1, `final` Final score ×1 |
+
+- **Axis `win-lose`**: columns (`winDigits`) = winning team's last digit, rows (`loseDigits`) = losing team's.
+- **Axis `home-away`**: columns (`winDigits` field, kept for storage) = **home** team's last digit, rows (`loseDigits`) = **away** team's. When the matchup is known the client labels the axes with team names (`event.matchup`).
+- **Scoring `final`**: one payout per finished game, amount set per round.
+- **Scoring `quarters`**: one game, paid on the cumulative score at the end of Q1, Q2 (halftime), Q3 and the final (overtime included).
+- `board.season` is the ESPN season year (football: the fall year, e.g. `2026` = playoffs in Jan/Feb 2027). Display `seasonLabel`, never the raw year.
+
+### `EventDef` (returned by `GET /api/events` and inside every board view)
+```json
+{
+  "id": "cfp", "name": "College Football Playoff", "short": "CFP", "sport": "football",
+  "axis": "win-lose", "scoring": "final",
+  "axisLabels": { "col": "Winner", "row": "Loser" },            // home-away: { "col": "Home", "row": "Away" }
+  "rounds": { "1": "First Round", "2": "Quarterfinals", "3": "Semifinals", "4": "National Championship" },
+  "payoutUnits": [ { "key": "1", "label": "First Round", "count": 4 }, ... ],
+  "defaultPayouts": { "rounds": { "1": { "enabled": true, "amount": 25 }, ... } },
+  "season": 2026, "seasonLabel": "2026–27 College Football Playoff",
+  "startWord": "kickoff",                                          // "tipoff" for basketball
+  "matchup": null                                                  // superbowl, once known: { "home": Team, "away": Team }
+}
+```
+
+Single-game events (`singleGame: true`, today only `cfpgame`) add to the EventDef:
+- `gameOptions`: `[{ id, round, roundLabel, teams, date, timeValid, status, home, away }]`, every playoff game ESPN lists
+- `game`: the option the board (or, in `GET /api/events`, the default) follows
+
+### `GET /api/events` (public)
+`{ events: EventDef[] }`: every supported event with its current season.
+
+### `GET /api/tournament?event=ncaam&season=2027` (public; both params optional, default `ncaam`, current season)
+Same shape as before, plus `event` (id). Games now also carry:
+- `period` (number|null): current or last period
+- `home.linescores` / `away.linescores` (number[]): points per period
+
+### Board changes
+- `Board` / board summaries gain `event` (id) and `seasonLabel`.
+- `POST /api/admin/boards` body: `{ name, event? }` (default `ncaam`). The season is the event's current season. Payouts start at the event's `defaultPayouts`.
+- `POST /api/auth/signup` `firstBoard`: `{ name, event? }`.
+- `PATCH /api/admin/boards/:id` accepts `event`. Rules:
+  - The board must be editable (not locked), and the new event must not have started yet, else `423 locked`.
+  - Changing the event resets `payouts` to the new event's defaults unless `payouts` is sent in the same request, and moves `season` to the new event's current season. Grid and digits are kept.
+  - `payouts.rounds` keys must exactly match the board's event payout units, else `400 validation`.
+- Single-game boards: `POST /api/admin/boards` and `PATCH` accept `gameId` (ESPN event id, digits). `null` or absent means the National Championship.
+  - A game ESPN doesn't list gives `400`; a game that has kicked off gives `423`.
+  - Changing the event clears `gameId`.
+  - The board locks at **its game's** kickoff, its results come from that game only, and `seasonLabel` names the game (for example "2026–27 CFP · First Round · Indiana at BYU").
+- Board view (`GET /api/boards/:id/view`, `GET /api/share/view`) gains:
+  - `event`: EventDef for the board's event and season
+  - `feed`: `{ source: "espn"|"projected", updatedAt, partial }`
+  - each `results[]` item gains `payoutKey` (key into `payouts.rounds` and `event.payoutUnits`) and `unitLabel` (for example "Halftime" or "Wild Card"). Quarter-scored events produce up to 4 results for the one game.
+  - `leaderboard[].byRound` is keyed by `payoutKey`.
+  - `board.teamColor` (`"#rrggbb"` or null), `board.sponsor` (`{name, url}` or null), and `board.drawnAt`: when the numbers now on the board were drawn by the server, or null if there are none or they were typed in by hand.
+
+### `GET /api/admin/feeds/:event?refresh=1` (signed-in admins of any board)
+Score-feed health for the admin "Game & score feed" panel. `refresh=1` bypasses the cache, at most once per 30 s per event; extra refreshes get the cached result.
+```json
+{
+  "event": "cfp", "season": 2026, "seasonLabel": "2026–27 College Football Playoff",
+  "provider": "ESPN", "endpoint": "college-football scoreboard (postseason)",
+  "status": "ok" | "projected" | "degraded" | "error",
+  "message": "11 games found",                      // human-readable
+  "gamesFound": 11, "gamesByRound": { "1": 4, "2": 4, "3": 2, "4": 1 },
+  "tipoff": "2026-12-19T01:00:00.000Z", "locked": false,
+  "nextGame": Game | null, "lastFinal": Game | null,
+  "updatedAt": "...", "checkedAt": "..."
+}
+```
+`status`: `ok` = ESPN returned games; `projected` = ESPN reachable but no games published yet (dates are projected); `degraded` = some requests failed, serving cached data; `error` = ESPN unreachable and nothing cached.

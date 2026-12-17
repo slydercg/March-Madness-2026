@@ -1,0 +1,15 @@
+node_modules/
+server/data/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+!.env.example
+ios/App/Pods/
+ios/App/App/public/
+.DS_Store
+worker/.wrangler/
+worker/dist/
+.dev.vars
+worker/src/web-files.js

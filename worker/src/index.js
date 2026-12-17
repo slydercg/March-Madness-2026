@@ -1,0 +1,102 @@
+// Cloudflare entry point. The Worker serves the static client (web/, embedded at build
+// time by scripts/embed-web.mjs) and sends API traffic to one SQLite-backed Durable Object, which runs the same Express
+// app as the Node server against Durable Object storage.
+import { DurableObject } from 'cloudflare:workers';
+import { handleAsNodeRequest } from 'cloudflare:node';
+import { createServer } from 'node:http';
+import { createApp } from '../../server/src/app.js';
+import { createFeedService } from '../../server/src/services/feeds.js';
+import { staticHeaders, FRAMEABLE_PAGES } from '../../server/src/security/headers.js';
+import { DoDatabase, migrate } from './do-sqlite.js';
+import WEB_FILES from './web-files.js';
+
+const APP_PORT = 8787;
+const HOUSEKEEPING_MS = 3600e3;
+const DYNAMIC = /^\/(api(\/|$)|healthz$|\.well-known\/)/;
+
+// The Node-compat HTTP server binds a virtual port once per isolate. A Durable Object
+// can be evicted and rebuilt in the same isolate, so the server outlives any one
+// instance and forwards to the app of the instance that is live now. The score-feed
+// cache lives here too, so it survives that rebuild.
+let currentApp = null;
+let server = null;
+let feeds = null;
+
+export class PoolDB extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.db = new DoDatabase(ctx.storage);
+    ctx.blockConcurrencyWhile(async () => {
+      migrate(this.db);
+      if (!(await ctx.storage.getAlarm())) await ctx.storage.setAlarm(Date.now() + HOUSEKEEPING_MS);
+    });
+    feeds ??= createFeedService();
+    currentApp = createApp({ db: this.db, tournament: feeds, webRoot: null });
+    server ??= createServer((req, res) => currentApp(req, res)).listen(APP_PORT);
+  }
+
+  fetch(request) {
+    return handleAsNodeRequest(APP_PORT, request);
+  }
+
+  // Hourly: purge expired sessions and stale WebAuthn flows (setInterval on Node).
+  async alarm() {
+    const t = new Date().toISOString();
+    this.db.prepare('DELETE FROM sessions WHERE expires_at < ? OR absolute_expires_at < ?').run(t, t);
+    this.db.prepare('DELETE FROM webauthn_flows WHERE expires_at < ?').run(t);
+    await this.ctx.storage.setAlarm(Date.now() + HOUSEKEEPING_MS);
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    // www.playsquarespool.com → playsquarespool.com, same path and query, permanently.
+    if (url.hostname.startsWith('www.')) {
+      url.hostname = url.hostname.slice(4);
+      url.protocol = 'https:';
+      return Response.redirect(url.toString(), 301);
+    }
+    // Printed on the squares sheet's QR code. Points at sign-in today; once the iOS app is
+    // in the App Store this becomes the smart link (Universal Link / App Store fallback).
+    if (url.pathname === '/app') return Response.redirect(url.origin + '/#/signin', 302);
+    if (DYNAMIC.test(url.pathname)) {
+      // One database for the whole app. Boards are isolated by id inside it, exactly as on Node.
+      return env.POOL_DB.get(env.POOL_DB.idFromName('main')).fetch(request);
+    }
+    return serveStatic(request, url.pathname);
+  },
+};
+
+const decoded = new Map();
+
+function newNonce() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return btoa(String.fromCharCode(...bytes));
+}
+
+// Serves the embedded client with the same security headers the Node server sends.
+function serveStatic(request, path) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
+  // Clean URLs for standalone pages: /privacy serves privacy.html.
+  const key = path === '/' ? '/index.html' : (!WEB_FILES[path] && WEB_FILES[path + '.html'] ? path + '.html' : path);
+  const file = WEB_FILES[key];
+  const isHtml = key.endsWith('.html');
+  // HTML gets a fresh CSP nonce on every response (see headers.js), so it is never cached
+  // or revalidated: a 304 would pair a new nonce with an old body and block the scripts.
+  const headers = new Headers(staticHeaders(isHtml ? { nonce: newNonce(), frameable: FRAMEABLE_PAGES.has(key) } : {}));
+  if (!file) {
+    headers.set('Content-Type', 'text/plain; charset=utf-8');
+    return new Response('Not found', { status: 404, headers });
+  }
+  headers.set('Content-Type', file.type);
+  if (isHtml) {
+    headers.set('Cache-Control', 'no-store');
+  } else {
+    headers.set('ETag', file.etag);
+    headers.set('Cache-Control', 'public, max-age=300');
+    if (request.headers.get('If-None-Match') === file.etag) return new Response(null, { status: 304, headers });
+  }
+  if (!decoded.has(key)) decoded.set(key, Uint8Array.from(atob(file.b64), c => c.charCodeAt(0)));
+  return new Response(request.method === 'HEAD' ? null : decoded.get(key), { headers });
+}

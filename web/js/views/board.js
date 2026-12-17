@@ -1,0 +1,738 @@
+// Read-only board view: Board (you, the game that matters now, the grid) · Games · Money.
+// Used for signed-in viewers/admins (#/b/:id) and share links (#/s/:token).
+// Designed for the 10-second check-in: "where are my squares, and am I winning?"
+
+import { api } from '../api.js';
+import { html, mount } from '../html.js';
+import {
+  money, unitName, axes, fmtDayLong, fmtTime, dayKey, relTime, openSheet, toast,
+  tabIcons, liveDot, errorText,
+} from '../ui.js';
+import { boardEvent } from '../events.js';
+import { applyTeamColor } from '../color.js';
+import { winningsFor } from '../status.js';
+import { haptic } from '../native.js';
+
+export const name = 'board';
+export const back = (p) => (p.shareToken ? null : '/boards');
+export const title = () => (view ? view.board.name : '');
+
+const TABS = [['board', 'Board'], ['games', 'Games'], ['money', 'Money']];
+const TAB_ICON = { board: tabIcons.grid, games: tabIcons.scores, money: tabIcons.payouts };
+// Tabs from before the redesign, still in people's session storage.
+const LEGACY_TAB = { grid: 'board', scores: 'games', standings: 'money', payouts: 'money', activity: 'money' };
+const normTab = (t) => { t = LEGACY_TAB[t] || t; return TABS.some(([k]) => k === t) ? t : 'board'; };
+
+let view = null;          // last BoardView
+let shareToken = null;
+let tab = 'board';
+let showAllActivity = false;
+let selectedDay = null;
+let findName = '';
+let pollTimer = null;
+let revealDraw = false;    // the numbers just appeared while this page was open: animate them in
+
+const ev = () => boardEvent(view);
+const quarters = () => ev().scoring === 'quarters';
+const units = () => ev().payoutUnits || [];
+const keyOf = (r) => String(r.payoutKey ?? r.round);
+
+async function load(params) {
+  if (params.shareToken) {
+    shareToken = params.shareToken;
+    sessionStorage.setItem('shareToken', shareToken);
+    return api('/share/view', { shareToken });
+  }
+  shareToken = null;
+  return api(`/boards/${encodeURIComponent(params.id)}/view`);
+}
+
+export async function render({ params, state }) {
+  const fresh = await load(params);
+  if (!view || view.board.id !== fresh.board.id) {
+    tab = normTab(sessionStorage.getItem('tab:' + fresh.board.id));
+    selectedDay = null;
+    showAllActivity = false;
+    findName = localStorage.getItem('find:' + fresh.board.id) || '';
+  }
+  view = fresh;
+  return shell(state);
+}
+
+function shell(state) {
+  const b = view.board;
+  const e = ev();
+  const season = b.seasonLabel || e.seasonLabel || '';
+  const canSave = view.role === 'link' && state.user && !(state.followed || {})[b.id];
+  return html`
+    <section class="board">
+      <header class="board-head">
+        <div class="board-head-main">
+          <h1 class="board-title">${b.name}</h1>
+          <p class="board-meta">
+            ${season ? html`${season} · ` : ''}
+            ${b.locked ? `Locked at ${e.startWord || 'start'}`
+              : b.tipoff ? html`Locks at ${e.startWord || 'start'}, ${fmtDayLong(b.tipoff)} ${fmtTime(b.tipoff)}` : ''}
+            ${view.totals.gamesLive ? html` · ${liveDot()}` : ''}
+          </p>
+        </div>
+        ${view.role === 'admin' ? html`<a class="btn btn-secondary btn-sm" href="#/admin/b/${b.id}">Edit</a>` : ''}
+        ${canSave ? html`<button class="btn btn-primary btn-sm" data-action="follow">Save to my boards</button>` : ''}
+      </header>
+      ${sponsorSlot(b)}
+      ${view.role === 'link' && !state.user ? html`
+        <p class="banner">You’re viewing a read-only link. <a href="#/signup">Create an account</a> to keep this board in one place.</p>` : ''}
+      <div class="segmented tabs-wide" role="tablist" aria-label="Board sections">
+        ${TABS.map(([k, label]) => html`<button role="tab" aria-selected="${tab === k}" class="seg ${tab === k ? 'is-on' : ''}" data-action="tab" data-tab="${k}">${label}</button>`)}
+      </div>
+      <div id="tab-panel" role="tabpanel">${panel()}</div>
+      <nav class="tabbar" aria-label="Board sections">
+        ${TABS.map(([k, label]) => html`
+          <button class="tabbar-btn ${tab === k ? 'is-on' : ''}" aria-current="${tab === k ? 'page' : 'false'}" data-action="tab" data-tab="${k}">
+            ${TAB_ICON[k]()}<span>${label}</span></button>`)}
+      </nav>
+    </section>`;
+}
+
+// One "Presented by" line per board. The link opens in a new tab and passes no referrer.
+function sponsorSlot(b) {
+  const sp = b.sponsor;
+  if (!sp) return '';
+  const inner = html`<span class="sponsor-label">Presented by</span><span class="sponsor-name">${sp.name}</span>`;
+  return sp.url
+    ? html`<a class="sponsor" href="${sp.url}" target="_blank" rel="sponsored noopener noreferrer">${inner}</a>`
+    : html`<p class="sponsor">${inner}</p>`;
+}
+
+// How the numbers got there, so everyone can see the draw was fair.
+function drawRecord() {
+  const b = view.board;
+  if (!drawn()) return '';
+  return b.drawnAt
+    ? `Numbers drawn at random by Squares Pool, ${fmtDayLong(b.drawnAt)} at ${fmtTime(b.drawnAt)}.`
+    : 'Numbers entered by the organizer.';
+}
+
+function panel() {
+  if (tab === 'games') return scoresTab();
+  if (tab === 'money') return moneyTab();
+  return boardTab();
+}
+
+// ── Board: you, the game that matters now, the grid ───────────────────────
+function boardTab() {
+  const noNames = !view.board.grid.flat().some((n) => n && n.trim());
+  const waiting = noNames ? html`<div class="empty"><h2>Names aren’t in yet</h2><p>Your organizer is still filling the board. This page updates by itself, so you can leave it open.</p></div>` : '';
+  return html`${waiting}${youSection()}${now()}${noNames ? '' : gridTab()}`;
+}
+
+const myQuery = () => findName.trim().toLowerCase();
+const isMine = (nm, q = myQuery()) => !!(q && nm && nm.toLowerCase().includes(q));
+const uniqueNames = () => [...new Set(view.board.grid.flat().filter(Boolean).map((n) => n.trim()))].sort((a, b) => a.localeCompare(b));
+const drawn = () => !!(view.board.winDigits && view.board.loseDigits);
+
+function myCells(q = myQuery()) {
+  const out = [];
+  view.board.grid.forEach((row, ri) => row.forEach((nm, ci) => { if (isMine(nm, q)) out.push([ri, ci]); }));
+  return out;
+}
+
+// The name you hold is remembered per board on this device; it drives the summary and the grid highlight.
+function youSection() {
+  const names = uniqueNames();
+  if (!names.length) return '';
+  const q = myQuery();
+  const form = html`
+    <form class="find" data-form="find" role="search">
+      <label class="sr-only" for="find-name">Your name on this board</label>
+      <input id="find-name" name="q" type="search" list="board-names" placeholder="${q ? 'Find another name' : 'Start typing your name'}" value="${findName}" autocomplete="off" enterkeyhint="search">
+      <datalist id="board-names">${names.map((n) => html`<option value="${n}"></option>`)}</datalist>
+      ${findName ? html`<button type="button" class="btn btn-ghost btn-sm" data-action="clear-find">Not me</button>` : ''}
+    </form>`;
+  if (!q) {
+    return html`
+      <section class="you is-asking" aria-labelledby="you-title">
+        <h2 id="you-title" class="you-title">Which name is yours?</h2>
+        <p class="hint">We’ll highlight your squares and keep track of what you win. It’s saved on this device only.</p>
+        ${form}
+      </section>`;
+  }
+  const mine = myCells(q);
+  if (!mine.length) {
+    return html`
+      <section class="you" aria-label="Your squares">
+        <p class="you-none">No squares match “${findName}”. Check the spelling your organizer used.</p>
+        ${form}
+      </section>`;
+  }
+  const lb = view.leaderboard.filter((r) => isMine(r.name, q));
+  const won = lb.reduce((s, r) => s + r.total, 0);
+  const wins = lb.reduce((s, r) => s + r.wins, 0);
+  const leading = liveLeads().filter((l) => isMine(l.holder, q));
+  const W = view.board.winDigits, L = view.board.loseDigits;
+  const SHOW = 10;
+  return html`
+    <section class="you" aria-label="Your squares">
+      <div class="you-head">
+        <div class="hero-stat">
+          <span class="hero-stat-val num">${money(won)}</span>
+          <span class="hero-stat-label">won so far by <b>${findName}</b></span>
+        </div>
+        <dl class="you-facts">
+          <div><dt>Squares</dt><dd class="num">${mine.length}</dd></div>
+          <div><dt>Wins</dt><dd class="num">${wins}</dd></div>
+        </dl>
+      </div>
+      ${leading.length ? html`<p class="banner banner-win">${liveDot()} You’re winning ${leading[0].label} right now${leading[0].amount ? html` · <b class="num">${money(leading[0].amount)}</b>` : ''}</p>` : ''}
+      ${drawn() ? html`
+        <div class="numchips" aria-label="Your numbers">
+          <span class="numchips-label">Your numbers</span>
+          ${mine.slice(0, SHOW).map(([ri, ci]) => html`<button class="numchip num" data-action="cell" data-r="${ri}" data-c="${ci}">${W[ci]}–${L[ri]}</button>`)}
+          ${mine.length > SHOW ? html`<span class="numchips-more">+${mine.length - SHOW} more</span>` : ''}
+        </div>` : html`<p class="hint">Your numbers appear here once they’re drawn.</p>`}
+      ${form}
+    </section>`;
+}
+
+// Squares that are winning a game or quarter in progress.
+function liveLeads() {
+  const pay = view.board.payouts.rounds;
+  const out = [];
+  for (const r of view.results) {
+    if (r.prize != null || r.status !== 'in' || pay[keyOf(r)]?.enabled === false) continue;
+    const g = (view.games || []).find((x) => x.id === r.gameId);
+    const label = quarters() ? (SHORT_UNIT[r.payoutKey] || r.unitLabel || 'this quarter')
+      : g ? `${teamName(g.away)} at ${teamName(g.home)}` : 'this game';
+    out.push({ r, g, holder: r.holder, label, amount: pay[keyOf(r)]?.amount || 0 });
+  }
+  return out;
+}
+
+// Before the board locks: a countdown and the three things people ask the organizer.
+// After: the live game, else the next one, else the last result.
+function now() {
+  const b = view.board;
+  const games = view.games || [];
+  const live = games.find((g) => g.status === 'in');
+  if (!b.locked && b.tipoff && !live) return preStart();
+  if (!games.length) return '';
+  if (live) return gameStrip(live, 'live');
+  const next = games.filter((g) => g.status === 'pre').sort((x, y) => new Date(x.date) - new Date(y.date))[0];
+  if (next) return gameStrip(next, 'next');
+  const last = games.filter((g) => g.status === 'post').sort((x, y) => new Date(y.date) - new Date(x.date))[0];
+  return last ? gameStrip(last, 'final') : '';
+}
+
+function preStart() {
+  const b = view.board, e = ev();
+  const filled = b.grid.flat().filter(Boolean).length;
+  const rounds = Object.values(b.payouts.rounds || {}).filter((r) => r.enabled).length;
+  const pays = quarters() ? `${money(view.totals.pool)} across ${rounds} quarter${rounds === 1 ? '' : 's'}`
+    : `${money(view.totals.pool)} across ${rounds} round${rounds === 1 ? '' : 's'}`;
+  return html`
+    <section class="prestart" aria-label="Before ${e.startWord || 'the start'}">
+      <div class="hero-stat">
+        <span class="hero-stat-val is-ink num">${countdown(b.tipoff)}</span>
+        <span class="hero-stat-label">until ${e.startWord || 'the start'} · ${fmtDayLong(b.tipoff)}, ${fmtTime(b.tipoff)}</span>
+      </div>
+      <ul class="checks">
+        <li class="${drawn() ? 'is-done' : ''}">${drawn()
+          ? (b.drawnAt ? html`<span>Numbers drawn ${fmtDayLong(b.drawnAt)}, ${fmtTime(b.drawnAt)}</span>` : 'Numbers set by the organizer')
+          : 'Numbers not drawn yet. Keep this page open to watch the draw.'}</li>
+        <li class="${filled === 100 ? 'is-done' : ''}"><span><span class="num">${filled}</span> of 100 squares filled</span></li>
+        <li class="is-info">Pays ${pays}</li>
+      </ul>
+    </section>`;
+}
+
+function countdown(iso) {
+  const ms = new Date(iso) - Date.now();
+  if (ms <= 0) return 'Any minute';
+  const m = Math.round(ms / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  if (d >= 120) return 'Months';
+  if (d >= 21) return `${Math.round(d / 7)} weeks`;
+  if (d >= 2) return `${d} days`;
+  if (h >= 1) return `${h} hr ${m % 60} min`;
+  return `${m} min`;
+}
+
+function gameStrip(g, kind) {
+  const r = quarters() ? liveLeads()[0]?.r : resultFor(g.id);
+  const pay = view.board.payouts.rounds;
+  const amount = r ? (pay[keyOf(r)]?.enabled ? pay[keyOf(r)].amount : 0) : 0;
+  const tbd = (t) => !t || !(t.short || t.name) || /^tbd$/i.test(t.short || t.name || '');
+  const team = (t) => html`
+    <div class="gamestrip-team">
+      ${t && t.logo ? html`<img class="logo" src="${t.logo}" alt="" width="22" height="22" loading="lazy">` : html`<span class="logo logo-blank"></span>`}
+      <span class="team-name">${tbd(t) ? 'To be decided' : t.short || t.name}</span>
+      ${kind !== 'next' ? html`<span class="score num">${scoreDigits(t && t.score)}</span>` : ''}
+    </div>`;
+  let side;
+  if (kind === 'live') {
+    side = html`${liveDot()}<span>${g.statusText || ''}</span>
+      ${r && drawn() ? html`<span>If it ends now</span><b>${r.holder || 'Empty square'}</b>${amount ? html`<span class="prize num">${money(amount)}</span>` : ''}` : ''}`;
+  } else if (kind === 'next') {
+    side = html`<span>Next game</span><b>${g.timeValid === false ? fmtDayLong(g.date) : `${fmtDayLong(g.date)}, ${fmtTime(g.date)}`}</b>
+      ${!quarters() && g.round != null && pay[g.round]?.enabled ? html`<span>Pays <span class="num">${money(pay[g.round].amount)}</span></span>` : ''}`;
+  } else {
+    side = html`<span>Final</span>${r ? html`<b>${r.holder || 'Empty square'}</b>${r.prize ? html`<span class="prize num">+${money(r.prize)}</span>` : ''}` : ''}`;
+  }
+  return html`
+    <section class="gamestrip ${kind === 'live' ? 'is-live' : ''}" aria-label="${kind === 'live' ? 'Live game' : kind === 'next' ? 'Next game' : 'Last result'}">
+      <div class="gamestrip-teams">${team(g.away)}${team(g.home)}</div>
+      <div class="gamestrip-side">${side}</div>
+    </section>`;
+}
+
+const resultFor = (gameId) => view.results.find((r) => r.gameId === gameId);
+
+// ── Scores ────────────────────────────────────────────────────────────────
+function noGames() {
+  // The opening round's name and size change by season (First Four, Opening Round, ...): read it from the event.
+  const first = units()[0];
+  return ev().id === 'ncaam'
+    ? html`<div class="empty"><h2>No games yet</h2><p>The bracket is announced on Selection Sunday. Games appear here automatically${first ? html`, starting with the ${first.label}` : ''}.</p></div>`
+    : html`<div class="empty"><h2>No games yet</h2><p>The schedule isn’t published yet. Games appear here automatically as soon as ESPN lists them.</p></div>`;
+}
+
+function scoresTab() {
+  const games = view.games || [];
+  if (!games.length) return noGames();
+  if (quarters()) return quartersTab(games);
+  const days = [...new Set(games.map((g) => dayKey(g.date)))].sort();
+  const today = dayKey(new Date().toISOString());
+  if (!selectedDay || !days.includes(selectedDay)) {
+    const live = games.find((g) => g.status === 'in');
+    selectedDay = live ? dayKey(live.date) : days.find((d) => d >= today) || days[days.length - 1];
+  }
+  const dayGames = games.filter((g) => dayKey(g.date) === selectedDay);
+  const byRound = {};
+  for (const g of dayGames) (byRound[g.round ?? 'x'] ||= []).push(g);
+  const order = { in: 0, pre: 1, post: 2 };
+  const pay = view.board.payouts.rounds;
+  return html`
+    <div class="daypicker" role="tablist" aria-label="Game days">
+      ${days.map((d) => {
+        const dt = new Date(d + 'T12:00:00');
+        return html`<button role="tab" aria-selected="${d === selectedDay}" class="day ${d === selectedDay ? 'is-on' : ''} ${d === today ? 'is-today' : ''}" data-action="day" data-day="${d}">
+          <span class="day-dow">${d === today ? 'Today' : dt.toLocaleDateString('en-US', { weekday: 'short' })}</span>
+          <span class="day-num num">${dt.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' })}</span>
+        </button>`;
+      })}
+    </div>
+    ${Object.keys(byRound).sort((a, b) => Number(a) - Number(b)).map((rk) => html`
+      <h2 class="list-label">${rk === 'x' ? 'Games' : unitName(ev(), rk)}${rk !== 'x' && pay[rk]?.enabled ? html` <span class="label-aside">${money(pay[rk].amount)} a game</span>` : ''}</h2>
+      <ul class="games">
+        ${byRound[rk].sort((a, b) => order[a.status] - order[b.status] || new Date(a.date) - new Date(b.date)).map((g) => gameRow(g))}
+      </ul>`)}`;
+}
+
+// Super Bowl style: one game, paid at the end of each quarter.
+const SHORT_UNIT = { q1: 'Q1', q2: 'Halftime', q3: 'Q3', final: 'Final' };
+const PERIODS = { q1: 1, q2: 2, q3: 3 };
+
+function quartersTab(games) {
+  const g = games.find((x) => x.status === 'in') || games[0];
+  const pay = view.board.payouts.rounds;
+  return html`
+    <ul class="games games-one">${gameRow(g, { linescore: true })}</ul>
+    <h2 class="list-label">Paid by quarter</h2>
+    <ul class="list units">
+      ${units().map((u) => unitRow(u, g, pay[u.key] || { enabled: false, amount: 0 }))}
+    </ul>`;
+}
+
+function unitRow(u, g, cfg) {
+  const r = view.results.find((x) => x.gameId === g.id && keyOf(x) === String(u.key));
+  const label = SHORT_UNIT[u.key] || u.label;
+  const sc = r ? unitScore(r, g) : null;
+  const scoreText = sc ? html`${teamName(g.away)} <span class="num">${sc.away}</span>, ${teamName(g.home)} <span class="num">${sc.home}</span>` : '';
+  let side, meta;
+  if (!r) {
+    meta = cfg.enabled ? `${money(cfg.amount)} · not played yet` : 'Not paid in this pool';
+    side = html`<span class="muted">—</span>`;
+  } else if (r.prize != null) {
+    meta = html`${scoreText} · Square <span class="num">${squareText(r)}</span>`;
+    side = html`<span class="unit-side"><b class="holder">${r.holder || 'Empty square'}</b><span class="prize num">+${money(r.prize)}</span></span>`;
+  } else if (!cfg.enabled) {
+    meta = html`${scoreText} · Square <span class="num">${squareText(r)}</span>`;
+    side = html`<span class="unit-side"><b class="holder">${r.holder || 'Empty square'}</b><span class="muted">Not paid</span></span>`;
+  } else if (g.status === 'in' || r.status === 'in') {
+    meta = html`${scoreText} · Leading square <span class="num">${squareText(r)}</span>`;
+    side = html`<span class="unit-side"><b class="holder is-leading">${r.holder || 'Empty square'}</b>${liveDot()}</span>`;
+  } else {
+    meta = html`${scoreText} · Square <span class="num">${squareText(r)}</span>`;
+    side = html`<span class="unit-side"><b class="holder">${r.holder || 'Empty square'}</b><span class="muted">—</span></span>`;
+  }
+  return html`<li class="list-row static unit-row">
+    <span class="list-main"><span class="list-title">${label}${cfg.enabled && r ? html` <span class="label-aside muted">${money(cfg.amount)}</span>` : ''}</span>
+      <span class="list-meta">${meta}</span></span>
+    ${side}
+  </li>`;
+}
+
+// Cumulative score at the end of a unit, from the game's linescores when available.
+function unitScore(r, g) {
+  g = g || (view.games || []).find((x) => x.id === r.gameId);
+  const n = PERIODS[r.payoutKey];
+  const sum = (t) => (t.linescores || []).slice(0, n || undefined).reduce((s, x) => s + (Number(x) || 0), 0);
+  if (g && g.home && g.away && (g.home.linescores || []).length) return { home: sum(g.home), away: sum(g.away) };
+  const home = r.home && r.home.score, away = r.away && r.away.score;
+  if (home == null && away == null) return null;
+  return { home: home ?? 0, away: away ?? 0 };
+}
+
+const teamName = (t) => (t ? t.short || t.abbr || t.name || '' : '');
+
+// "3–7": column digit, then row digit (winner–loser, or home–away).
+function squareText(r) {
+  const b = view.board;
+  if (b.winDigits && b.loseDigits && r.col != null && r.row != null) return `${b.winDigits[r.col]}–${b.loseDigits[r.row]}`;
+  return `${r.winDigit}–${r.loseDigit}`;
+}
+
+function gameRow(g, { linescore = false } = {}) {
+  const r = quarters() ? null : resultFor(g.id);
+  const showScore = g.status !== 'pre';
+  const team = (t) => html`
+    <div class="team ${g.status === 'post' && t.winner ? 'is-winner' : ''} ${g.status === 'post' && !t.winner ? 'is-loser' : ''}">
+      <span class="seed num">${t.seed ?? ''}</span>
+      ${t.logo ? html`<img class="logo" src="${t.logo}" alt="" width="22" height="22" loading="lazy">` : html`<span class="logo logo-blank"></span>`}
+      <span class="team-name">${t.short || t.name}</span>
+      ${showScore ? html`<span class="score num">${scoreDigits(t.score)}</span>` : ''}
+    </div>`;
+  const status = g.status === 'in' ? html`${liveDot()} <span class="status-text">${g.statusText}</span>`
+    : g.status === 'post' ? html`<span class="status-text">Final</span>`
+    : html`<span class="status-text">${g.timeValid === false ? 'Time TBD' : fmtTime(g.date)}</span>`;
+  let foot = '';
+  if (r && view.board.winDigits) {
+    if (g.status === 'post') {
+      foot = html`<div class="game-foot"><span>Square <span class="num">${squareText(r)}</span></span><b class="holder">${r.holder}</b>${r.prize ? html`<span class="prize num">+${money(r.prize)}</span>` : html`<span class="muted">No payout this round</span>`}</div>`;
+    } else if (g.status === 'in') {
+      foot = html`<div class="game-foot is-live"><span>Leading square <span class="num">${squareText(r)}</span></span><b class="holder">${r.holder}</b></div>`;
+    }
+  }
+  const top = linescore ? (g.status === 'pre' ? `${fmtDayLong(g.date)}` : '') : (g.region ? g.region + ' region' : '');
+  return html`
+    <li class="game ${g.status === 'in' ? 'is-live' : ''}">
+      <div class="game-top"><span class="game-region">${top}</span>${status}</div>
+      ${team(g.away)}${team(g.home)}
+      ${linescore ? lineScore(g) : ''}
+      ${foot}
+    </li>`;
+}
+
+// Points per period: Q1–Q4, then OT.
+function lineScore(g) {
+  const a = (g.away && g.away.linescores) || [], h = (g.home && g.home.linescores) || [];
+  const n = Math.max(a.length, h.length);
+  if (!n) return '';
+  const cols = Math.max(4, n);
+  const head = Array.from({ length: cols }, (_, i) => (i < 4 ? `Q${i + 1}` : n > 5 ? `OT${i - 3}` : 'OT'));
+  const row = (t, ls) => html`<tr><th scope="row">${teamName(t)}</th>
+    ${head.map((_, i) => html`<td class="num">${ls[i] ?? ''}</td>`)}<td class="num ls-total">${t.score ?? ''}</td></tr>`;
+  return html`
+    <table class="linescore">
+      <caption class="sr-only">Points by quarter</caption>
+      <thead><tr><th scope="col"><span class="sr-only">Team</span></th>${head.map((x) => html`<th scope="col">${x}</th>`)}<th scope="col">T</th></tr></thead>
+      <tbody>${row(g.away, a)}${row(g.home, h)}</tbody>
+    </table>`;
+}
+
+// Last digit underlined — that's what decides the square.
+function scoreDigits(n) {
+  const s = String(n ?? '');
+  if (!s) return '';
+  return html`${s.slice(0, -1)}<span class="lastdigit">${s.slice(-1)}</span>`;
+}
+
+// ── Grid ──────────────────────────────────────────────────────────────────
+function cellWins() {
+  const map = {};
+  for (const r of view.results) {
+    if (r.row == null || r.col == null) continue;
+    const k = r.row + ':' + r.col;
+    (map[k] ||= { total: 0, wins: 0, live: false, list: [] });
+    map[k].list.push(r);
+    // A quarter can be paid while its game is still live, so a prize counts as a win on its own.
+    const won = r.prize != null || r.status === 'post';
+    if (won) { map[k].wins++; map[k].total += r.prize || 0; }
+    else if (r.status === 'in' && view.board.payouts.rounds[keyOf(r)]?.enabled !== false) map[k].live = true;
+  }
+  return map;
+}
+
+function gridTab() {
+  const b = view.board;
+  const wins = cellWins();
+  const q = findName.trim().toLowerCase();
+  const W = b.winDigits, L = b.loseDigits;
+  const ax = axes(ev());
+  const sw = ev().startWord || 'start';
+  return html`
+    <h2 class="list-label">The board${q ? html` <span class="label-aside">Your squares are outlined</span>` : ''}</h2>
+    ${(!W || !L) && b.locked ? html`<p class="banner">Numbers not drawn yet. Your organizer draws them before ${sw}; they show here as soon as they do.</p>` : ''}
+    <div class="grid-scroll" tabindex="0" aria-label="Pool grid. Columns are ${ax.colWho}’s last digit; rows are ${ax.rowWho}’s last digit.">
+      <table class="pool${revealDraw ? ' is-revealing' : ''}">
+        <caption class="sr-only">Pool grid</caption>
+        <thead>
+          <tr><th class="corner" scope="col"><span class="axis-w">${ax.colShort}</span><span class="axis-l">${ax.rowShort}</span></th>
+            ${Array.from({ length: 10 }, (_, c) => html`<th scope="col" class="num rv rv-${c}">${W ? W[c] : '–'}</th>`)}</tr>
+        </thead>
+        <tbody>
+          ${b.grid.map((row, ri) => html`
+            <tr><th scope="row" class="num rv rv-${ri + 10}">${L ? L[ri] : '–'}</th>
+              ${row.map((nm, ci) => {
+                const w = wins[ri + ':' + ci];
+                const hit = q && nm && nm.toLowerCase().includes(q);
+                const cls = ['cell', w && w.wins ? 'has-win' : '', w && w.live ? 'is-live' : '', hit ? 'is-hit' : '', q && !hit ? 'is-dim' : ''].join(' ');
+                return html`<td class="${cls}"><button class="cell-btn" data-action="cell" data-r="${ri}" data-c="${ci}" aria-label="${nm || 'Empty square'}${w && w.total ? ', won ' + money(w.total) : ''}">
+                  <span class="cell-name">${nm || ''}</span>
+                  ${w && w.total ? html`<span class="cell-amt num">${money(w.total)}</span>` : ''}
+                  ${w && w.live ? html`<span class="cell-live-dot" aria-hidden="true"></span>` : ''}
+                </button></td>`;
+              })}
+            </tr>`)}
+        </tbody>
+      </table>
+    </div>
+    <p class="fine">${gridHint(ax)}${drawn() ? html` ${drawRecord()}` : ''}</p>`;
+}
+
+function gridHint(ax) {
+  const tap = quarters() ? 'Tap a square to see its quarters.' : 'Tap a square to see its games.';
+  if (!ax.homeAway) return `${tap} Across the top: the winning team’s last digit. Down the side: the losing team’s.`;
+  return ax.named
+    ? `${tap} Across the top: ${ax.colWho}’s last digit. Down the side: ${ax.rowWho}’s.`
+    : `${tap} Across the top: the home team’s last digit. Down the side: the away team’s.`;
+}
+
+function cellSheet(ri, ci) {
+  const b = view.board;
+  const nm = b.grid[ri][ci] || 'Empty square';
+  const list = (cellWins()[ri + ':' + ci] || { list: [] }).list;
+  const ax = axes(ev());
+  const digits = !(b.winDigits && b.loseDigits) ? 'Numbers not drawn yet'
+    : ax.homeAway && !ax.named ? `Home ends in ${b.winDigits[ci]}, away ends in ${b.loseDigits[ri]}`
+    : ax.homeAway ? `${ax.col} ends in ${b.winDigits[ci]}, ${ax.row} ends in ${b.loseDigits[ri]}`
+    : `Winner ends in ${b.winDigits[ci]}, loser ends in ${b.loseDigits[ri]}`;
+  openSheet(nm, html`
+    <p class="sheet-text">${digits}</p>
+    ${list.length ? html`<ul class="list">${list.map(resultLine)}</ul>` : html`<p class="muted">${quarters() ? 'No quarter has landed on this square yet.' : 'No games have landed on this square yet.'}</p>`}
+  `);
+}
+
+function resultLine(r) {
+  const label = r.unitLabel || unitName(ev(), keyOf(r));
+  let title;
+  if (quarters() || ev().axis === 'home-away') {
+    const sc = unitScore(r) || { home: '', away: '' };
+    title = html`${teamName(r.away)} <span class="num">${sc.away}</span>, ${teamName(r.home)} <span class="num">${sc.home}</span>`;
+  } else {
+    const win = r.home.winner ? r.home : r.away.winner ? r.away : (r.home.score >= r.away.score ? r.home : r.away);
+    const lose = win === r.home ? r.away : r.home;
+    title = html`${teamName(win)} <span class="num">${r.winScore}</span>, ${teamName(lose)} <span class="num">${r.loseScore}</span>`;
+  }
+  const live = r.prize == null && r.status === 'in';
+  return html`
+    <li class="list-row static">
+      <span class="list-main">
+        <span class="list-title">${title}</span>
+        <span class="list-meta">${label} · ${live ? 'In progress' : new Date(r.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+      </span>
+      ${live ? liveDot() : r.prize ? html`<span class="prize num">+${money(r.prize)}</span>` : html`<span class="muted">—</span>`}
+    </li>`;
+}
+
+// ── Money: totals, leaders, payouts, activity ─────────────────────────────
+function moneyTab() {
+  return html`${standingsTab()}
+    <h2 class="list-label">Payouts</h2>${payoutsTab()}
+    <h2 class="list-label">Activity</h2>${activityTab()}`;
+}
+
+function standingsTab() {
+  const t = view.totals;
+  return html`
+    <div class="stats">
+      <div class="stat"><span class="stat-val num">${money(t.paid)}</span><span class="stat-label">Paid out</span></div>
+      <div class="stat"><span class="stat-val num">${money(t.remaining)}</span><span class="stat-label">Still to play for</span></div>
+      ${quarters()
+        ? html`<div class="stat"><span class="stat-val num">${view.results.filter((r) => r.prize != null).length} of ${units().length}</span><span class="stat-label">Quarters paid</span></div>`
+        : html`<div class="stat"><span class="stat-val num">${t.gamesFinal}</span><span class="stat-label">Games final</span></div>`}
+    </div>
+    <h2 class="list-label">Leaders</h2>
+    ${view.leaderboard.length ? html`
+      <ol class="list standings">
+        ${view.leaderboard.map((r, i) => html`
+          <li><button class="list-row" data-action="person" data-name="${r.name}">
+            <span class="rank num">${i + 1}</span>
+            <span class="list-main"><span class="list-title">${r.name}</span>
+              <span class="list-meta">${r.wins} win${r.wins === 1 ? '' : 's'}${isMine(r.name) ? ' · you' : ''}</span></span>
+            <span class="prize num">${money(r.total)}</span>
+          </button></li>`)}
+      </ol>` : html`<div class="empty"><h2>No winners yet</h2><p>${quarters() ? 'Standings fill in at the end of each quarter.' : 'Standings fill in as games go final.'}</p></div>`}`;
+}
+
+function personSheet(nm) {
+  const list = view.results.filter((r) => r.holder === nm && (quarters() ? r.prize != null : r.status === 'post'));
+  const total = list.reduce((s, r) => s + (r.prize || 0), 0);
+  const word = quarters() ? 'quarter' : 'game';
+  openSheet(nm, html`
+    <p class="sheet-text"><b class="num">${money(total)}</b> from ${list.length} ${word}${list.length === 1 ? '' : 's'}</p>
+    <ul class="list">${list.map(resultLine)}</ul>`);
+}
+
+// ── Payouts ───────────────────────────────────────────────────────────────
+function payoutsTab() {
+  const rounds = view.board.payouts.rounds;
+  const q = quarters();
+  return html`
+    ${q ? html`<p class="hint">Paid on the score at the end of each quarter.</p>` : ''}
+    <ul class="list payouts">
+      ${units().map((u) => {
+        const rk = String(u.key);
+        const cfg = rounds[rk] || { enabled: false, amount: 0 };
+        const n = u.count;
+        const winners = view.results.filter((r) => keyOf(r) === rk && r.prize != null).length;
+        const meta = !cfg.enabled ? 'Not paid in this pool'
+          : q ? (winners ? '1 × · Paid' : '1 × · Not paid yet')
+          : `${n} game${n === 1 ? '' : 's'} · ${winners} paid`;
+        return html`<li><button class="list-row" data-action="round" data-round="${rk}" ${cfg.enabled ? '' : 'disabled'}>
+          <span class="list-main"><span class="list-title">${u.label}</span>
+            <span class="list-meta">${meta}</span></span>
+          <span class="amount num">${cfg.enabled ? money(cfg.amount) : '—'}</span>
+        </button></li>`;
+      })}
+    </ul>
+    <div class="total-row"><span>Total pool</span><span class="num">${money(view.totals.pool)}</span></div>
+    <p class="fine">${q
+      ? 'At the end of each quarter, the last digit of each team’s total score picks one square. Whoever holds it gets that quarter’s payout. Overtime counts toward the final score.'
+      : 'When a game ends, the last digit of each team’s score picks one square. Whoever holds it gets that round’s payout.'} Payouts are set by your organizer; this app doesn’t collect or send money.</p>`;
+}
+
+function roundSheet(rk) {
+  const list = view.results.filter((r) => keyOf(r) === String(rk) && r.prize != null);
+  const empty = quarters() ? 'This quarter hasn’t finished yet.' : 'No games in this round have finished yet.';
+  openSheet(`${unitName(ev(), rk)} ${quarters() ? 'winner' : 'winners'}`, list.length
+    ? html`<ul class="list">${list.map((r) => {
+      const sc = unitScore(r) || { home: r.home.score, away: r.away.score };
+      return html`<li class="list-row static"><span class="list-main"><span class="list-title">${r.holder}</span><span class="list-meta">${teamName(r.away)} ${sc.away}, ${teamName(r.home)} ${sc.home}</span></span><span class="prize num">+${money(r.prize || 0)}</span></li>`;
+    })}</ul>`
+    : html`<p class="muted">${empty}</p>`);
+}
+
+// ── Activity ──────────────────────────────────────────────────────────────
+function activityTab() {
+  if (!view.activity.length) return html`<p class="hint">Results, payouts and board changes show up here.</p>`;
+  const MAX = 8;
+  const items = showAllActivity ? view.activity : view.activity.slice(0, MAX);
+  return html`
+    <ol class="feed">
+      ${items.map((a) => html`
+        <li class="feed-item feed-${a.type}">
+          <span class="feed-marker" aria-hidden="true"></span>
+          <div class="feed-body"><p class="feed-text">${a.text}</p><time class="feed-time" datetime="${a.at}">${relTime(a.at)}</time></div>
+          ${a.amount ? html`<span class="prize num">+${money(a.amount)}</span>` : ''}
+        </li>`)}
+    </ol>
+    ${!showAllActivity && view.activity.length > MAX ? html`<button class="btn btn-ghost" data-action="more-activity">Show all ${view.activity.length}</button>` : ''}`;
+}
+
+// ── Events ────────────────────────────────────────────────────────────────
+function repaint(ctx) {
+  const main = document.getElementById('view');
+  const scroll = main.querySelector('.grid-scroll');
+  const sx = scroll ? scroll.scrollLeft : 0;
+  mount(main, shell(ctx.state));
+  applyTeamColor(document.documentElement, view.board.teamColor);
+  const s2 = main.querySelector('.grid-scroll');
+  if (s2) s2.scrollLeft = sx;
+}
+
+export async function onAction(action, el, ctx) {
+  if (action === 'tab') {
+    tab = el.dataset.tab;
+    sessionStorage.setItem('tab:' + view.board.id, tab);
+    repaint(ctx);
+    window.scrollTo(0, 0);
+  } else if (action === 'day') { selectedDay = el.dataset.day; repaint(ctx); }
+  else if (action === 'cell') cellSheet(+el.dataset.r, +el.dataset.c);
+  else if (action === 'person') personSheet(el.dataset.name);
+  else if (action === 'round') roundSheet(el.dataset.round);
+  else if (action === 'clear-find') { setFind(''); repaint(ctx); }
+  else if (action === 'more-activity') { showAllActivity = true; repaint(ctx); }
+  else if (action === 'follow') {
+    await api(`/boards/${view.board.id}/follow`, { method: 'POST', body: {}, shareToken: shareToken || sessionStorage.getItem('shareToken') });
+    (ctx.state.followed ||= {})[view.board.id] = true;
+    toast('Saved to My boards.');
+    repaint(ctx);
+  }
+}
+
+export function onSubmit(form, el, ctx) {
+  if (form === 'find') { setFind(new FormData(el).get('q') || ''); repaint(ctx); }
+}
+
+export function onInput(target, ctx) {
+  if (target.id === 'find-name') {
+    setFind(target.value);
+    const pos = target.selectionStart;
+    repaint(ctx);
+    const inp = document.getElementById('find-name');
+    if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); }
+  }
+}
+
+function setFind(v) {
+  findName = v.slice(0, 60);
+  if (findName.trim()) localStorage.setItem('find:' + view.board.id, findName);
+  else localStorage.removeItem('find:' + view.board.id);
+}
+
+// ── Polling: every minute while visible; every 15 seconds while the board waits for its
+// numbers, so people can watch the draw happen. ──────────────────────────────
+let polling = false;
+export function mounted(ctx) {
+  stopPolling();
+  polling = true;
+  const schedule = () => {
+    clearTimeout(pollTimer);
+    if (polling && !document.hidden) pollTimer = setTimeout(tick, !drawn() && !view.board.locked ? 15_000 : 60_000);
+  };
+  async function tick() {
+    if (document.hidden || !polling) return;
+    try {
+      const wasDrawn = drawn();
+      const before = winningsFor(view, findName);
+      view = await load(ctx.params);
+      const after = winningsFor(view, findName);
+      if (before && after && after.wins > before.wins) {
+        haptic('success');
+        toast(`${findName.trim()} just won ${money(after.total - before.total)}!`);
+      }
+      if (!wasDrawn && drawn()) {
+        revealDraw = true; tab = 'board';
+        haptic('draw');
+        toast('The numbers are in!');
+        repaint(ctx);
+        document.querySelector('.grid-scroll')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => { revealDraw = false; }, 4000);
+      } else if (!document.querySelector('.sheet') && document.activeElement?.id !== 'find-name') repaint(ctx);
+    } catch (err) {
+      if (err.status === 401 || err.status === 403 || err.status === 404) { stopPolling(); toast(errorText(err), 'error'); return; }
+    }
+    schedule();
+  }
+  applyTeamColor(document.documentElement, view.board.teamColor);
+  schedule();
+  function onVis() { if (!document.hidden) tick(); }
+  document.addEventListener('visibilitychange', onVis);
+  mounted._onVis = onVis;
+}
+function stopPolling() {
+  polling = false;
+  clearTimeout(pollTimer); pollTimer = null;
+  if (mounted._onVis) document.removeEventListener('visibilitychange', mounted._onVis);
+}
+export function unmount() { stopPolling(); applyTeamColor(document.documentElement, null); }

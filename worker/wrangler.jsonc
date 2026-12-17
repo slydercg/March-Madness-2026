@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "squares-pool",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "account_id": "b0c7e415d56aaeeac6c7fb50ec2fdd75",
+  "routes": [
+    { "pattern": "playsquarespool.com", "custom_domain": true },
+    { "pattern": "www.playsquarespool.com", "custom_domain": true }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "POOL_DB", "class_name": "PoolDB" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PoolDB"] }],
+  "observability": { "enabled": true },
+  // Non-secret settings. Secrets: `wrangler secret put ANTHROPIC_API_KEY`.
+  "vars": {
+    "RUNTIME": "cloudflare",
+    "NODE_ENV": "production",
+    "PUBLIC_ORIGIN": "https://playsquarespool.com",
+    "ALLOWED_ORIGINS": "https://playsquarespool.com,capacitor://localhost",
+    "WEBAUTHN_RP_ID": "playsquarespool.com",
+    "WEBAUTHN_RP_NAME": "Squares Pool",
+    "APPLE_APP_ID": "2GS9NJVMV8.com.playsquarespool.app",
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGyu7RFGBjyjgWm0"
+  }
+}

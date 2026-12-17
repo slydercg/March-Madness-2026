@@ -1,0 +1,54 @@
+# Security model
+
+Threats considered: account takeover, privilege escalation to board admin, cross-board data
+access (IDOR), tampering with payouts/grid after tipoff, XSS via participant names, CSRF,
+share-link leakage, malicious uploads / prompt injection via board photos, credential theft
+on device, scraping/DoS, and data exposure in logs.
+
+| Area | Control | Where |
+|---|---|---|
+| Passwords | scrypt (N=2^15, r=8, p=1, 16-byte salt), timing-safe compare; ≥10 chars + common-password deny list; constant-time path for unknown emails (no enumeration) | `security/crypto.js`, `routes/auth.js` |
+| Brute force | Per-IP limits (20 auth req / 15 min); account lockout after 8 failures for 15 min; generic error messages | `security/middleware.js`, `routes/auth.js` |
+| Passkeys | WebAuthn, `userVerification: required`, discoverable credentials (no allow-list → no email probing), single-use 5-min challenges, counter tracking; native iOS via ASAuthorization (Face ID/Touch ID) | `routes/auth.js`, `ios-plugin/` |
+| Sessions | 256-bit random opaque tokens; only SHA-256 stored; 30-day idle / 90-day absolute expiry; logout, "sign out everywhere", account deletion revoke all | `security/sessions.js` |
+| Web session cookie | `HttpOnly`, `Secure` (prod), `SameSite=Lax`, `__Host-` prefix in prod; never readable by JS | `security/sessions.js` |
+| Native session | Bearer token stored in iOS Keychain with `BIOMETRY_CURRENT_SET` access control — unreadable without Face ID, invalidated if biometrics change | `web/js/native.js` |
+| CSRF | Mutations require `X-Requested-With: fetch` (forces CORS preflight), JSON/multipart content types only, Origin allow-list; SameSite cookie | `security/middleware.js` |
+| CORS | Only `capacitor://localhost` (and configured origins) get CORS headers; credentials (cookies) are never allowed cross-origin | `app.js` |
+| Authorization | Every admin route re-checks per-board admin membership; non-admins and wrong-board admins get the same 404 as non-existent boards | `services/boards.js`, `routes/boards.js` |
+| Business invariants | 1–2 admins per board; admin keeps ≥1 board; unique name per admin; content frozen at tipoff (423) — all enforced in DB transactions server-side | `services/boards.js` |
+| Input validation | zod schemas with `.strict()` (unknown fields rejected → no mass assignment); grid 10×10, digits permutation of 0–9, bounded amounts; names stripped of control & bidi-override characters | `services/boards.js` |
+| XSS | Strict CSP (`script-src 'self'`, no inline scripts/handlers/styles, `object-src 'none'`, `frame-ancestors 'none'`); auto-escaping HTML templates in the client; ESPN logos limited to `a.espncdn.com` | `app.js`, `web/js/html.js` |
+| Share links | 256-bit tokens, hash-only storage, revocable, read-only, bound to one board; token in the URL **fragment** so it never reaches server logs, proxies or `Referer`; `Referrer-Policy: no-referrer` | `services/boards.js` |
+| Uploads | 8 MB cap, memory only (never on disk), type decided by magic bytes not Content-Type, 10 imports/hour/IP | `routes/boards.js`, `services/boardImport.js` |
+| AI import | Image treated as untrusted data; system prompt forbids following embedded instructions; output constrained by JSON schema **and** re-validated; result is only a draft the admin must review and save | `services/boardImport.js` |
+| Transport | HSTS (2 yrs, preload) in prod; `upgrade-insecure-requests`; production refuses to boot with an http origin; iOS ATS defaults (HTTPS only) | `config.js`, `app.js` |
+| Headers | nosniff, no-referrer, Permissions-Policy, no `X-Powered-By` | `app.js` |
+| Logging | Errors logged without request bodies; tokens never logged; clients get generic 500s | `security/middleware.js` |
+| Audit | Board create/update/digit draw/admin add-remove/share create-revoke/import/delete recorded with actor + time; shown to admins | `audit_log` |
+| Secrets | Env only (`.env.example`), `.env` git-ignored; container runs as non-root | `config.js`, `Dockerfile` |
+| Privacy | In-app account deletion; minimal PII (email, display name) | `routes/auth.js` |
+
+## Verified by tests (`npm test`)
+CSRF blocks (missing header, foreign Origin, form content-type) · admin routes 401/404 for
+non-admins · share token can't reach other boards or admin routes · revoked link stops
+working · 423 after tipoff · unknown fields rejected · bidi characters stripped · upload
+sniffing · security headers · account deletion revokes sessions · no account enumeration.
+
+## Still to do before launch
+- Third-party penetration test of the deployed stack.
+- `npm audit` in CI + Dependabot; pin the Node base image digest.
+- Off-box encrypted DB backups (Litestream → S3) and a restore drill.
+- Rate limiting is in-process: put the app behind a single instance or move limits to the edge (Cloudflare/WAF) when scaling out.
+- Optional: email verification + password reset flow (needs an email provider).
+
+## Sign-up CAPTCHA in the iOS app
+
+Turnstile only runs on the hostnames listed on its widget, and the app's pages load from
+`capacitor://localhost`, so the app can't render the widget itself ("Verification failed").
+Instead `web/js/captcha.js` frames `https://playsquarespool.com/captcha-frame.html`, which
+renders the widget on our domain and posts the token to the app with `postMessage`. That page
+is the only one the app may frame: `frame-ancestors 'self' capacitor://localhost` (see
+`FRAMEABLE_PAGES` in `server/src/security/headers.js`); every other page keeps
+`frame-ancestors 'none'`. The parent checks the message's origin and source window, and a
+token is single use, short-lived and only good for creating one account.

@@ -1,0 +1,89 @@
+import express from 'express';
+import helmet from 'helmet';
+import { config } from './config.js';
+import { authenticate, csrfGuard, errorHandler, limiters, HttpError } from './security/middleware.js';
+import { CSP_DIRECTIVES, PERMISSIONS_POLICY, FRAMEABLE_PAGES, APP_FRAME_ANCESTORS } from './security/headers.js';
+import { authRoutes } from './routes/auth.js';
+import { createCaptcha } from './security/captcha.js';
+import { boardRoutes } from './routes/boards.js';
+import { createBoardStore } from './services/boards.js';
+import { createFeedService } from './services/feeds.js';
+
+// webRoot: directory of the static client. Pass null on Cloudflare, where Workers
+// Assets serves web/ and this app only handles /api, /healthz and /.well-known.
+export function createApp({ db, tournament = createFeedService(), webRoot, captcha = createCaptcha() }) {
+  const app = express();
+  const boards = createBoardStore(db, tournament);
+
+  app.disable('x-powered-by');
+  app.set('trust proxy', config.trustProxy);
+
+  // On Cloudflare the edge sets CF-Connecting-IP (clients cannot override it), and
+  // there is no socket address, so rate limiting keys on that header instead.
+  if (config.onCloudflare) {
+    app.use((req, _res, next) => {
+      Object.defineProperty(req, 'ip', { value: req.get('cf-connecting-ip') || 'unknown' });
+      next();
+    });
+  }
+
+  app.use(helmet({
+    contentSecurityPolicy: { useDefaults: false, directives: CSP_DIRECTIVES },
+    strictTransportSecurity: config.isProd ? { maxAge: 63072000, includeSubDomains: true, preload: true } : false,
+    referrerPolicy: { policy: 'no-referrer' },
+    crossOriginEmbedderPolicy: false, // ESPN logos are cross-origin images
+  }));
+  app.use((_req, res, next) => {
+    res.set('Permissions-Policy', PERMISSIONS_POLICY);
+    next();
+  });
+
+  // iOS app (capacitor://localhost) calls the API cross-origin with a bearer token.
+  // No cookies are allowed cross-origin, so CORS cannot be used to ride a web session.
+  app.use('/api', (req, res, next) => {
+    const origin = req.get('origin');
+    if (origin && origin !== config.publicOrigin && config.allowedOrigins.includes(origin)) {
+      res.set('Access-Control-Allow-Origin', origin);
+      res.set('Vary', 'Origin');
+      res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Requested-With, X-Share-Token');
+      res.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE');
+      res.set('Access-Control-Max-Age', '600');
+      if (req.method === 'OPTIONS') return res.sendStatus(204);
+    }
+    next();
+  });
+
+  app.get('/healthz', (_req, res) => res.json({ ok: true }));
+  app.get('/app', (_req, res) => res.redirect(302, '/#/signin')); // QR code on the printed sheet
+
+  // Apple App Site Association — enables passkeys (webcredentials) for the iOS app.
+  app.get('/.well-known/apple-app-site-association', (_req, res) => {
+    const appId = config.appleAppId; // e.g. ABCDE12345.com.playsquarespool.app
+    if (!appId) return res.sendStatus(404);
+    res.json({ webcredentials: { apps: [appId] } });
+  });
+
+  app.use('/api', limiters.api, express.json({ limit: '64kb' }), authenticate(db), csrfGuard);
+  app.use('/api/auth', authRoutes({ db, boards, captcha }));
+  app.use('/api', boardRoutes({ db, boards, tournament }));
+  app.use('/api', (_req, _res, next) => next(new HttpError(404, 'not_found', 'Not found.')));
+
+  // The iOS app frames these pages (see headers.js): same policy, but the app may embed them.
+  if (webRoot) app.use((req, res, next) => {
+    if (!FRAMEABLE_PAGES.has(req.path)) return next();
+    const csp = res.get('Content-Security-Policy') || '';
+    res.set('Content-Security-Policy', csp.replace(/frame-ancestors [^;]*/, 'frame-ancestors ' + APP_FRAME_ANCESTORS.join(' ')));
+    res.removeHeader('X-Frame-Options');
+    next();
+  });
+  if (webRoot) app.use(express.static(webRoot, {
+    index: 'index.html',
+    extensions: ['html'], // /privacy serves privacy.html
+    setHeaders(res, file) {
+      res.set('Cache-Control', file.endsWith('index.html') ? 'no-cache' : 'public, max-age=300');
+    },
+  }));
+
+  app.use(errorHandler);
+  return app;
+}
