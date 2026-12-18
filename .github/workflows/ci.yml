@@ -67,6 +67,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # scan history, not just the head commit
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
