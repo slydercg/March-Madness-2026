@@ -395,7 +395,7 @@ button.list-row:disabled { cursor: default; color: var(--ink-3); }
   background: var(--surface-2); color: var(--ink-2); white-space: nowrap;
 }
 .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: 0.85; }
-.pill.is-ok { background: var(--accent-soft); color: var(--accent); }
+.pill.is-ok { background: color-mix(in srgb, var(--money) 14%, var(--surface)); color: var(--money); } /* always green: a positive status must not follow the board's team color */
 .pill.is-wait { color: var(--ink-2); }
 .pill.is-warn { background: color-mix(in srgb, var(--warn) 14%, var(--surface)); color: var(--warn); }
 .pill.is-bad { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); color: var(--danger); }

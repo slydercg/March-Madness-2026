@@ -282,7 +282,9 @@ async function changeEvent(sel) {
 function steps() {
   const b = data.board;
   const e = ev();
-  const filled = filledCount(b.grid || []);
+  const saved = filledCount(b.grid || []);
+  const filled = draft ? filledCount(draft.grid) : saved;
+  const gridUnsaved = draft && dirty && JSON.stringify(draft.grid.map((r) => r.map((c) => c.trim()))) !== JSON.stringify((b.grid || emptyGrid()).map((r) => r.map((c) => c || '')));
   const pool = savedPool();
   const live = data.shareLinks.filter((l) => !l.revokedAt).length;
   const game = e.singleGame && chosenGame(e);
@@ -290,7 +292,8 @@ function steps() {
     { id: 'event', label: 'Event and game', done: true,
       detail: game ? `${game.roundLabel || 'Game'} · ${game.teams}` : (b.seasonLabel || e.name) },
     { id: 'payouts', label: 'Payouts', done: pool > 0, detail: pool > 0 ? `${money(pool)} pool` : 'No payouts set' },
-    { id: 'names', label: 'Names', done: filled === 100, detail: `${filled}/100 sold` },
+    { id: 'names', label: 'Names', done: filled === 100 && !gridUnsaved,
+      detail: gridUnsaved ? `${filled}/100 sold · not saved yet. Tap Save.` : `${filled}/100 sold` },
     { id: 'draw', label: 'Draw numbers', done: !!b.winDigits, detail: b.winDigits ? (drawnAt() ? `Drawn ${fmtDateTime(drawnAt())}` : 'Entered by hand') : 'Not drawn yet' },
     { id: 'share', label: 'Share', done: live > 0, detail: live ? `${live} link${live === 1 ? '' : 's'} out` : 'No links yet' },
   ];
@@ -323,7 +326,9 @@ function setupCard() {
 
 // What's missing, in words, for the "share anyway?" question.
 function missing() {
-  return steps().filter((s) => !s.done && s.id !== 'share').map((s) => (s.id === 'names' ? `${100 - filledCount(data.board.grid)} squares are still open` : s.id === 'draw' ? 'the numbers aren’t drawn' : 'no payouts are set'));
+  return steps().filter((s) => !s.done && s.id !== 'share').map((s) => (s.id === 'names'
+    ? (/not saved/.test(s.detail) ? 'your names aren’t saved yet (tap Save first)' : `${100 - filledCount(data.board.grid)} squares are still open`)
+    : s.id === 'draw' ? 'the numbers aren’t drawn' : 'no payouts are set'));
 }
 
 const drawnAt = () => {
@@ -1019,8 +1024,8 @@ export async function onSubmit(form, el) {
     const r = placeNames(draft.grid, entries, { random: f.order !== 'order' });
     draft.grid = r.grid;
     closeSheet();
-    dirty = true; repaint();
-    toast(`Added ${r.placed} name${r.placed === 1 ? '' : 's'}. ${r.openAfter} open square${r.openAfter === 1 ? '' : 's'} left. Save to keep it.`);
+    await saveGridNow();
+    toast(`Added ${r.placed} name${r.placed === 1 ? '' : 's'} and saved. ${r.openAfter} open square${r.openAfter === 1 ? '' : 's'} left.`);
     return;
   }
   if (form === 'look') {
@@ -1079,6 +1084,30 @@ function onPaste(e) {
   draft.grid = r.grid;
   dirty = true; repaint();
   toast(`Added ${r.placed} name${r.placed === 1 ? '' : 's'} to open squares. ${r.openAfter} left. Save to keep it.`);
+}
+
+// Save only the grid, right away, and keep any other unsaved edits in the editor.
+// Pasting a list is the one big action on this page; nobody should lose 100 names
+// because they went on to draw numbers and share without pressing Save.
+async function saveGridNow() {
+  const id = data.board.id;
+  const grid = draft.grid.map((row) => row.map((s) => s.trim()));
+  const keep = { name: draft.name, winDigits: draft.winDigits, loseDigits: draft.loseDigits, payouts: draft.payouts };
+  const b = data.board;
+  const otherDirty = dirty && (
+    keep.name !== b.name
+    || JSON.stringify(keep.payouts) !== JSON.stringify(normPayouts(b.payouts))
+    || JSON.stringify(keep.winDigits) !== JSON.stringify(b.winDigits ? b.winDigits.map(String) : Array(10).fill(''))
+    || JSON.stringify(keep.loseDigits) !== JSON.stringify(b.loseDigits ? b.loseDigits.map(String) : Array(10).fill('')));
+  try {
+    await api(`/admin/boards/${id}`, { method: 'PATCH', body: { grid } });
+  } catch (e) {
+    dirty = true; repaint();
+    throw e; // the form error shows; the names stay in the editor for a manual Save
+  }
+  await load(id);
+  if (otherDirty) { Object.assign(draft, keep); dirty = true; }
+  repaint();
 }
 
 function beforeUnload(e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } }
