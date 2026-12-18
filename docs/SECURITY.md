@@ -28,7 +28,7 @@ on device, scraping/DoS, and data exposure in logs.
 | Logging | Errors logged without request bodies; tokens never logged; clients get generic 500s | `security/middleware.js` |
 | Audit | Board create/update/digit draw/admin add-remove/share create-revoke/import/delete recorded with actor + time; shown to admins | `audit_log` |
 | Secrets | Env only (`.env.example`), `.env` git-ignored; container runs as non-root | `config.js`, `Dockerfile` |
-| Privacy | In-app account deletion; minimal PII (email, display name) | `routes/auth.js` |
+| Privacy | In-app account deletion; minimal PII (email, display name); the public status page reports component health only, never counts or names | `routes/auth.js`, `routes/status.js` |
 
 ## Verified by tests (`npm test`)
 CSRF blocks (missing header, foreign Origin, form content-type) · admin routes 401/404 for

@@ -18,6 +18,7 @@ import * as adminView from './views/admin.js';
 import * as editorView from './views/editor.js';
 import * as paymentsView from './views/payments.js';
 import * as accountView from './views/account.js';
+import * as healthView from './views/health.js';
 
 export const state = { user: null, view: null, params: {}, booted: false };
 
@@ -36,6 +37,7 @@ const ROUTES = [
   { re: /^\/admin\/b\/([\w-]+)$/, view: editorView, params: (m) => ({ id: m[1] }), admin: true },
   { re: /^\/admin\/b\/([\w-]+)\/payments$/, view: paymentsView, params: (m) => ({ id: m[1] }), admin: true },
   { re: /^\/account$/, view: accountView },
+  { re: /^\/status$/, view: healthView, public: true },
 ];
 
 export function go(path) {
@@ -213,7 +215,27 @@ for (const type of ['input', 'change']) {
     if (state.view && state.view[h]) state.view[h](e.target, ctx(), e);
   });
 }
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { closeSheet(); return; }
+  // Tab lists (board sections, game days): Left/Right, Home and End move between tabs and
+  // select, as the ARIA tabs pattern asks; Tab itself leaves the list.
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+  const tab = e.target.closest?.('[role="tab"]');
+  const list = tab && tab.closest('[role="tablist"]');
+  if (!list) return;
+  const tabs = [...list.querySelectorAll('[role="tab"]')];
+  const i = tabs.indexOf(tab);
+  const next = e.key === 'Home' ? tabs[0] : e.key === 'End' ? tabs[tabs.length - 1]
+    : tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+  if (!next || next === tab) return;
+  e.preventDefault();
+  next.focus();
+  next.click();
+  // Selecting a tab repaints the view, which replaces the buttons: put focus back on the
+  // same tab by id once the new markup is in.
+  const id = next.id;
+  if (id) setTimeout(() => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.focus(); }, 120);
+});
 
 export function showFormError(form, err) {
   let box = form.querySelector('.form-error');

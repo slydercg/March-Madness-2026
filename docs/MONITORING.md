@@ -30,6 +30,22 @@ and query-string values. Passwords, share tokens and board contents never leave 
 4. Verify: open the site, run `throw new Error('sentry check')` in the browser console, and the
    issue appears in Sentry within a minute tagged `source: client`.
 
+## Uptime and the status page
+
+- **Sentry uptime monitor** `playsquarespool.com /healthz`
+  (https://slyder-consulting-group.sentry.io/monitors/11322157/): `GET /healthz` every 5 minutes
+  from outside Cloudflare, 10-second timeout, down after 2 consecutive failures, recovered after
+  1 success. A downtime creates an uptime issue in the `squares-pool` project, so the existing
+  "New issue (email)" alert rule emails the team. Added Dec 18, 2026. (Cloudflare's own Health
+  Checks need a Pro zone, which this site does not have.)
+- **`GET /api/status`** (public, cached 60 s) reports component health: API, database, one row
+  per score feed (`ok`, `degraded` when ESPN partly failed or a locked event's feed is older than
+  30 minutes, `down` when unreachable), email and push (`off` until configured) and the nightly
+  backup (`degraded` when none in 36 hours). Row counts, names and keys are never included.
+- **`#/status`** renders it, linked from the front page footer and from Account. During an
+  incident set the `STATUS_NOTICE` var in `worker/wrangler.jsonc` (plain text, not a secret) and
+  deploy; the page shows it as a notice at the top. Remove it and deploy again when it is over.
+
 ## Alerts
 
 Two issue alert rules exist on the project (Alerts → Alert Rules):

@@ -33,7 +33,7 @@ need email and push plumbing that later phases reuse.
 |---|---|---|---|
 | App Store smart link | 0.5 day | Blocked on Apple | `/app` becomes a Universal Link with App Store fallback once the app is live. Needs the Apple ID number from App Store Connect. |
 | Android | 5 days | Not started | Capacitor Android target, Play listing, Digital Asset Links for passkeys. Push via Firebase (the same outbox feeds it). |
-| Accessibility pass | 2 days | Not started | Dynamic Type, VoiceOver labels on the grid, focus order in sheets, reduced motion already honored. |
+| Accessibility pass | 2 days | Built | Dynamic Type: the root size follows iOS text size and every type size is in rem. Grid: a caption, header digits read as "Win 7" / "Lose 3", each square reads name, digits, winnings, live and "yours". Tabs follow the ARIA pattern (ids, `aria-controls`, roving tabindex, arrow keys). Sheets focus their title, trap Tab, make the page behind inert and return focus on close. Error toasts are alerts. axe: 0 violations on 8 pages. Reduced motion was already honored. |
 | Season archive | 1 day | Built | Boards whose season has rolled over, or whose games are all final, are flagged `past`: "My boards" files them under a collapsible "Past pools" list (open when nothing current remains), the board page says "Season over", and share links keep working. Past boards still serve as templates for the new season. |
 
 ## Built after launch
@@ -50,7 +50,7 @@ need email and push plumbing that later phases reuse.
 | Session hardening | 0.5 day | Built | "Change password" in Account (needs the current one) rotates this session and ends every other; "Where you're signed in" lists live sessions with device and last-active time, each revocable. |
 | support@ forward | 0.1 day | Not started | Same Email Routing rule as privacy@. |
 | ESPN data terms | n/a | Open question | The public scoreboard JSON has no published license. Keep the cache TTLs long, show the ESPN logo credit, and have a fallback feed in mind. |
-| Status page | 0.5 day | Not started | A Cloudflare health check on `/healthz` with a public status page. |
+| Status page | 0.5 day | Built | `GET /api/status` rolls up API, database, each score feed, email, push and the nightly backup; `#/status` shows it (linked from the front page and Account) with an optional `STATUS_NOTICE` banner. An independent Sentry uptime monitor checks `/healthz` every 5 minutes (docs/MONITORING.md). Cloudflare's own Health Checks need a Pro zone, so Sentry's was used. |
 
 ## Done in 1.0
 

@@ -34,7 +34,7 @@ function landingTpl() {
           <a class="btn btn-primary" href="#/signup/run">Run a pool</a>
           <a class="btn btn-secondary" href="#/" data-action="have-link">I got a link</a>
         </div>
-        <p class="fine">Free. No money changes hands in the app; payouts are between you and your group. Selling squares on paper? <a href="${sheetUrl()}" target="_blank" rel="noopener">Print a sheet</a> and import the photo later. · <a href="${privacyUrl()}" target="_blank" rel="noopener">Privacy</a></p>
+        <p class="fine">Free. No money changes hands in the app; payouts are between you and your group. Selling squares on paper? <a href="${sheetUrl()}" target="_blank" rel="noopener">Print a sheet</a> and import the photo later. · <a href="${privacyUrl()}" target="_blank" rel="noopener">Privacy</a> · <a href="#/status">Status</a></p>
       </div>
       ${demoBoard()}
       <form class="card link-form" data-form="open-link" id="open-link" novalidate>

@@ -63,6 +63,9 @@ Base path: `/api`. JSON in/out. All timestamps ISO-8601 UTC. Money is integer **
 
 `GET /media/<key>` serves uploaded files (sponsor logos) from our own origin with a one-year immutable cache; keys are random. On Cloudflare the Worker reads the `MEDIA` R2 bucket directly; on Node the files live in `MEDIA_DIR` (default `./data/media`, `off` disables uploads). Board JSON carries the path in `sponsor.logo`; the iOS app prefixes it with the API origin. Logo files are not part of the nightly database backup.
 
+## Status (public)
+- `GET /api/status` → `{status: "ok"|"degraded"|"down", checkedAt, notice: string|null, components: [{id, name, status: "ok"|"degraded"|"down"|"off", detail?, updatedAt?, event?}]}`. Cached 60 s. Components: `api`, `database`, `scores:<event>` (one per distinct feed), `email`, `push`, `backups` (Cloudflare only). `notice` is the `STATUS_NOTICE` var. The web app shows it at `#/status`.
+
 ## Backups (public, Cloudflare only)
 - `GET /api/backups` → `{enabled, last: {at, key, bytes, tables} | null}`: when the nightly R2 export last ran and per-table row counts. No data, no auth. Served by the Durable Object itself, not Express; the Node server has no such route. See docs/BACKUPS.md.
 
