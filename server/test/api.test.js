@@ -275,7 +275,9 @@ test('tipoff lock: content edits return 423 after tipoff; viewing still works', 
   const view = await call('GET', `/api/boards/${boardId}/view`, { token: viewer });
   assert.equal(view.status, 200);
   assert.equal(view.json.board.locked, true);
-  assert.ok(view.json.activity.some(a => a.type === 'locked'));
+  assert.deepEqual(view.json.activity, [], 'participants do not get the board history');
+  const adminView = await call('GET', `/api/boards/${boardId}/view`, { token: adminA });
+  assert.ok(adminView.json.activity.some(a => a.type === 'locked'));
   tipoff = '2099-03-16T22:40:00.000Z';
 });
 

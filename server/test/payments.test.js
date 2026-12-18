@@ -68,6 +68,18 @@ test('squares can be ticked off one at a time or as a whole grid; the summary fo
   assert.equal(grid.json.payments.paid, 4);
 });
 
+test('the price locks once a sold square is marked paid; handles still save', async () => {
+  const r = await call('PATCH', `/api/admin/boards/${boardId}/payments`, { token: admin, body: { squarePrice: 25 } });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, 'price_locked');
+  const same = await call('PATCH', `/api/admin/boards/${boardId}/payments`, { token: admin, body: { squarePrice: 20, payHandles: { zelle: '555-0100' } } });
+  assert.equal(same.status, 200, 'sending the unchanged price alongside handles is fine');
+  assert.equal(same.json.priceLocked, true);
+  assert.equal(same.json.board.payHandles.zelle, '555-0100');
+  const back = await call('PATCH', `/api/admin/boards/${boardId}/payments`, { token: admin, body: { payHandles: { venmo: 'pat-pays' } } });
+  assert.equal(back.status, 200);
+});
+
 test('participants see price, handles and paid flags; viewer and nobody can edit', async () => {
   const link = await call('POST', `/api/admin/boards/${boardId}/share-links`, { token: admin, body: {} });
   const res = await fetch(`${base}/api/share/view`, { headers: { 'X-Share-Token': link.json.token } });

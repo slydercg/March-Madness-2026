@@ -45,6 +45,9 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
     return t.games.length > 0 && t.games.every(g => g.status === 'post');
   }
 
+  // True once any sold square is ticked paid: the price can't change from then on.
+  const priceLocked = b => b.grid.some((row, r) => row.some((nm, c) => nm && b.paid && b.paid[r] && b.paid[r][c]));
+
   async function summary(b, role) {
     const l = await boards.isLocked(b);
     let t = null;
@@ -78,7 +81,9 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
       },
       role,
       ...computed,
-      activity: buildActivity(computed.results, auditRows, tipoff, now().getTime(), event.startWord),
+      // Board history is for the people running the board. Participants on a share link get
+      // the board, the games and the money; the change log would only be noise to them.
+      activity: role === 'admin' ? buildActivity(computed.results, auditRows, tipoff, now().getTime(), event.startWord) : [],
       event,
       games: t.games,
       rounds: t.rounds,
@@ -201,6 +206,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
       audit: boards.auditFor(b.id),
       importEnabled: config.importEnabled,
       payments: paymentSummary(b),
+      priceLocked: priceLocked(b),
       // How often the "Presented by" line was seen and tapped, so the admin can tell the sponsor.
       sponsorStats: b.sponsor && adStats ? adStats.totals(`sponsor:${b.id}`) : null,
       importQuota: importQuotaFor().remaining(req.user.id, b.id),
@@ -246,7 +252,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
       paid: PaidGrid.optional(), squares: PaidSquares.optional(),
     }).strict().refine(p => Object.keys(p).length > 0, 'Nothing to update'), req.body);
     const updated = boards.updatePayments(b, req.user.id, patch);
-    res.json({ board: updated, payments: paymentSummary(updated) });
+    res.json({ board: updated, payments: paymentSummary(updated), priceLocked: priceLocked(updated) });
   });
 
   admin.patch('/boards/:id', async (req, res) => {

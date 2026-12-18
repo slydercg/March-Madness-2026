@@ -3,20 +3,21 @@
 
 import { api } from '../api.js';
 import { html, mount } from '../html.js';
-import { money, toast, openSheet, closeSheet, chevronIcon } from '../ui.js';
+import { money, toast, openSheet, closeSheet, chevronIcon, errorText } from '../ui.js';
 import { payMethods } from '../pay.js';
 
 export const name = 'payments';
 export const back = (p) => `/admin/b/${p.id}`;
 export const title = () => 'Payments';
 
-let data = null;      // { board, payments }
+let data = null;      // { board, payments, priceLocked }
 let showAll = false;  // list everyone, not just people who still owe
 
 async function load(id) {
   const res = await api(`/admin/boards/${encodeURIComponent(id)}`);
-  data = { board: res.board, payments: res.payments };
+  data = { board: res.board, payments: res.payments, priceLocked: !!res.priceLocked };
 }
+const take = (res) => { data = { board: res.board, payments: res.payments, priceLocked: !!res.priceLocked }; };
 
 export async function render({ params }) {
   await load(params.id);
@@ -38,9 +39,12 @@ function tpl() {
       </header>
 
       <form class="card" data-form="pay-setup" novalidate>
-        <h2 class="card-title">Price and how to pay</h2>
+        <div class="card-head"><h2 class="card-title">Price and how to pay</h2><span class="muted" id="pay-status" role="status" aria-live="polite"></span></div>
         <label class="field"><span>Price per square</span>
-          <span class="money-in"><span aria-hidden="true">$</span><input class="num" name="squarePrice" type="number" min="0" max="10000" step="1" inputmode="numeric" value="${p.price}"></span></label>
+          <span class="money-in"><span aria-hidden="true">$</span><input class="num" name="squarePrice" type="number" min="0" max="10000" step="1" inputmode="numeric" value="${p.price}" ${data.priceLocked ? 'disabled' : ''} aria-describedby="price-hint"></span></label>
+        <p class="hint" id="price-hint">${data.priceLocked
+          ? `Locked at ${money(p.price)}: ${p.paid} square${p.paid === 1 ? ' is' : 's are'} already marked paid at this price. Unmark them to change it.`
+          : 'Each change saves on its own. The price locks the moment you mark a square paid, so set it before collecting.'}</p>
         <div class="pay-grid">
           <label class="field"><span>Venmo</span><input name="venmo" maxlength="60" value="${h.venmo || ''}" placeholder="@username" autocomplete="off" autocapitalize="off"></label>
           <label class="field"><span>Cash App</span><input name="cashapp" maxlength="60" value="${h.cashapp || ''}" placeholder="$cashtag" autocomplete="off" autocapitalize="off"></label>
@@ -48,7 +52,6 @@ function tpl() {
           <label class="field"><span>Zelle</span><input name="zelle" maxlength="60" value="${h.zelle || ''}" placeholder="phone or email" autocomplete="off" autocapitalize="off"></label>
         </div>
         <p class="hint">Shown to everyone on the board next to their squares, so they know what they owe and where to send it.</p>
-        <button class="btn btn-secondary btn-sm" type="submit">Save</button>
       </form>
 
       ${p.price ? html`
@@ -88,7 +91,7 @@ function person(nm) { return data.payments.people.find((x) => x.name === nm); }
 
 async function setSquares(squares, msg) {
   const res = await api(`/admin/boards/${data.board.id}/payments`, { method: 'PATCH', body: { squares } });
-  data = { board: res.board, payments: res.payments };
+  take(res);
   repaint();
   if (msg) toast(msg);
 }
@@ -126,6 +129,8 @@ export async function onAction(action, el) {
 }
 
 export async function onChange(t) {
+  // Price and handles save the moment a field is left; there is no Save button to find.
+  if (t.form && t.form.dataset.form === 'pay-setup') { await savePaySetup(t.form); return; }
   if (t.dataset.actionChange === 'square') {
     const nm = document.querySelector('.sheet-title')?.textContent;
     await setSquares([{ r: +t.dataset.r, c: +t.dataset.c, paid: t.checked }]);
@@ -134,16 +139,41 @@ export async function onChange(t) {
   }
 }
 
-export async function onSubmit(form, el) {
-  if (form !== 'pay-setup') return;
+async function savePaySetup(el) {
   const f = Object.fromEntries(new FormData(el));
-  const price = Math.max(0, Math.min(10000, Math.round(Number(f.squarePrice) || 0)));
+  const body = {};
+  const priceIn = el.querySelector('[name=squarePrice]');
+  if (priceIn && !priceIn.disabled) {
+    const price = Math.max(0, Math.min(10000, Math.round(Number(f.squarePrice) || 0)));
+    if (price !== data.payments.price) body.squarePrice = price;
+  }
   const payHandles = {};
   for (const k of ['venmo', 'cashapp', 'paypal', 'zelle']) payHandles[k] = String(f[k] || '').trim().replace(/^[@$]+/, '') || null;
-  const res = await api(`/admin/boards/${data.board.id}/payments`, { method: 'PATCH', body: { squarePrice: price, payHandles } });
-  data = { board: res.board, payments: res.payments };
-  repaint();
-  toast('Saved.');
+  const cur = data.board.payHandles || {};
+  if (['venmo', 'cashapp', 'paypal', 'zelle'].some((k) => (cur[k] || null) !== payHandles[k])) body.payHandles = payHandles;
+  if (!Object.keys(body).length) return;
+  const status = document.getElementById('pay-status');
+  if (status) status.textContent = 'Saving…';
+  try {
+    const res = await api(`/admin/boards/${data.board.id}/payments`, { method: 'PATCH', body });
+    take(res);
+    // Totals, "still owed" and the per-person list all follow the new price at once.
+    if (document.activeElement && el.contains(document.activeElement)) {
+      // Keep the field the organizer moved to: redraw everything but the form.
+      const keep = document.activeElement.name;
+      repaint();
+      const again = document.querySelector(`[name="${keep}"]`); if (again) again.focus();
+    } else repaint();
+    const s2 = document.getElementById('pay-status'); if (s2) { s2.textContent = 'Saved'; setTimeout(() => { if (s2.textContent === 'Saved') s2.textContent = ''; }, 1500); }
+  } catch (e) {
+    if (status) status.textContent = '';
+    toast(errorText(e), 'error');
+    if (e.code === 'price_locked') { await load(data.board.id); repaint(); }
+  }
+}
+
+export async function onSubmit(form, el) {
+  if (form === 'pay-setup') await savePaySetup(el); // Enter in a field
 }
 
 // Unused import guard for linters that flag it; chevron is used by sibling views.

@@ -668,7 +668,7 @@ function resultLine(r) {
 function moneyTab() {
   return html`${standingsTab()}
     <h2 class="list-label">Payouts</h2>${payoutsTab()}
-    <h2 class="list-label">Activity</h2>${activityTab()}`;
+    ${view.role === 'admin' ? html`<h2 class="list-label">Activity</h2>${activityTab()}` : ''}`;
 }
 
 function standingsTab() {

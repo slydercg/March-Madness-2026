@@ -34,7 +34,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(path, { method = 'GET', body, shareToken, form } = {}) {
+export async function api(path, { method = 'GET', body, shareToken, form, keepalive = false } = {}) {
   const headers = { 'X-Requested-With': 'fetch', Accept: 'application/json' };
   if (bearer) headers.Authorization = `Bearer ${bearer}`;
   if (shareToken) headers['X-Share-Token'] = shareToken;
@@ -45,7 +45,7 @@ export async function api(path, { method = 'GET', body, shareToken, form } = {})
   let res;
   try {
     // Native: bearer token only, never cookies. Web: same-origin session cookie.
-    res = await fetch(apiBase() + '/api' + path, { method, headers, body: payload, credentials: isNative() ? 'omit' : 'same-origin' });
+    res = await fetch(apiBase() + '/api' + path, { method, headers, body: payload, keepalive, credentials: isNative() ? 'omit' : 'same-origin' });
   } catch {
     window.dispatchEvent(new Event('api:unreachable'));
     throw new ApiError(0, { error: 'network', message: 'Can’t reach the server. Check your connection and try again.' });

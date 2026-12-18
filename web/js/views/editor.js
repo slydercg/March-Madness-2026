@@ -187,9 +187,7 @@ async function changeGame(sel) {
   const prev = chosenGame(e);
   const next = (e.gameOptions || []).find((g) => g.id === sel.value);
   if (!next || (prev && next.id === prev.id)) return;
-  if (dirty && !(await confirmDialog('Switch games? Unsaved changes in the editor are discarded.', { ok: 'Switch game' }))) {
-    sel.value = prev ? prev.id : ''; return;
-  }
+  await flushSave();
   sel.disabled = true;
   try {
     await api(`/admin/boards/${data.board.id}`, { method: 'PATCH', body: { gameId: next.id } });
@@ -258,9 +256,9 @@ async function changeEvent(sel) {
   const next = findEvent(sel.value);
   const cur = ev();
   if (!next || next.id === cur.id) return;
-  const msg = `Switch this board to ${next.name}? Payouts reset to the ${next.name} defaults. Names and numbers are kept.`
-    + (dirty ? ' Unsaved changes in the editor are discarded.' : '');
+  const msg = `Switch this board to ${next.name}? Payouts reset to the ${next.name} defaults. Names and numbers are kept.`;
   if (!(await confirmDialog(msg, { ok: 'Switch event' }))) { sel.value = cur.id; return; }
+  await flushSave();
   sel.disabled = true;
   try {
     await api(`/admin/boards/${data.board.id}`, { method: 'PATCH', body: { event: next.id } });
@@ -282,9 +280,7 @@ async function changeEvent(sel) {
 function steps() {
   const b = data.board;
   const e = ev();
-  const saved = filledCount(b.grid || []);
-  const filled = draft ? filledCount(draft.grid) : saved;
-  const gridUnsaved = draft && dirty && JSON.stringify(draft.grid.map((r) => r.map((c) => c.trim()))) !== JSON.stringify((b.grid || emptyGrid()).map((r) => r.map((c) => c || '')));
+  const filled = filledCount(draft ? draft.grid : (b.grid || []));
   const pool = savedPool();
   const live = data.shareLinks.filter((l) => !l.revokedAt).length;
   const game = e.singleGame && chosenGame(e);
@@ -292,8 +288,7 @@ function steps() {
     { id: 'event', label: 'Event and game', done: true,
       detail: game ? `${game.roundLabel || 'Game'} · ${game.teams}` : (b.seasonLabel || e.name) },
     { id: 'payouts', label: 'Payouts', done: pool > 0, detail: pool > 0 ? `${money(pool)} pool` : 'No payouts set' },
-    { id: 'names', label: 'Names', done: filled === 100 && !gridUnsaved,
-      detail: gridUnsaved ? `${filled}/100 sold · not saved yet. Tap Save.` : `${filled}/100 sold` },
+    { id: 'names', label: 'Names', done: filled === 100, detail: `${filled}/100 sold` },
     { id: 'draw', label: 'Draw numbers', done: !!b.winDigits, detail: b.winDigits ? (drawnAt() ? `Drawn ${fmtDateTime(drawnAt())}` : 'Entered by hand') : 'Not drawn yet' },
     { id: 'share', label: 'Share', done: live > 0, detail: live ? `${live} link${live === 1 ? '' : 's'} out` : 'No links yet' },
   ];
@@ -309,9 +304,9 @@ function savedPool() {
 function setupCard() {
   const list = steps();
   const done = list.filter((s) => s.done).length;
-  if (done === list.length) return '';
+  if (done === list.length) return html`<div id="setup-card"></div>`;
   return html`
-    <div class="card setup">
+    <div class="card setup" id="setup-card">
       <div class="card-head"><h2 class="card-title">Get your board ready</h2><span class="muted num">${done} of ${list.length} done</span></div>
       <ol class="setup-steps">
         ${list.map((s, i) => html`<li class="setup-step ${s.done ? 'is-done' : ''}">
@@ -326,9 +321,7 @@ function setupCard() {
 
 // What's missing, in words, for the "share anyway?" question.
 function missing() {
-  return steps().filter((s) => !s.done && s.id !== 'share').map((s) => (s.id === 'names'
-    ? (/not saved/.test(s.detail) ? 'your names aren’t saved yet (tap Save first)' : `${100 - filledCount(data.board.grid)} squares are still open`)
-    : s.id === 'draw' ? 'the numbers aren’t drawn' : 'no payouts are set'));
+  return steps().filter((s) => !s.done && s.id !== 'share').map((s) => (s.id === 'names' ? `${100 - filledCount(draft.grid)} squares are still open` : s.id === 'draw' ? 'the numbers aren’t drawn' : 'no payouts are set'));
 }
 
 const drawnAt = () => {
@@ -634,10 +627,7 @@ function tpl() {
       ${paymentsCard()}
 
       ${!locked() ? html`
-        <div class="savebar ${dirty ? 'is-dirty' : ''}" id="savebar">
-          <span class="savebar-text">${dirty ? 'Unsaved changes' : 'All changes saved'}</span>
-          <button class="btn btn-ghost btn-sm" data-action="discard" ${dirty ? '' : 'disabled'}>Discard</button>
-          <button class="btn btn-primary btn-sm" data-action="save" ${dirty ? '' : 'disabled'}>Save</button>
+        <div class="autosave" id="autosave" role="status" aria-live="polite">${autosaveText()}
         </div>` : ''}
 
       <div class="card" id="step-share">
@@ -733,14 +723,118 @@ function validate() {
   return err ? null : { w: w.value, l: l.value };
 }
 
-// ── Save bar / dirty tracking ─────────────────────────────────────────────
-function markDirty() {
-  dirty = true;
-  const bar = document.getElementById('savebar');
-  if (!bar) return;
-  bar.classList.add('is-dirty');
-  bar.querySelector('.savebar-text').textContent = 'Unsaved changes';
-  bar.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+// ── Autosave ──────────────────────────────────────────────────────────────
+// Every edit saves on its own: typing is sent a moment after it pauses, and a field is
+// flushed the instant it is left or a toggle flips. There is no Save button to find.
+// `dirty` now means "something is still waiting to reach the server".
+const SAVE_DELAY = 700;
+let saveTimer = null;
+let saving = null;       // the in-flight save, if any
+let saveAgain = false;   // edits arrived while one was in flight
+let saveState = 'saved'; // saved | saving | error
+let saveTries = 0;
+let savedFlash = null;
+
+function markDirty() { dirty = true; scheduleSave(); }
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { flushSave(); }, SAVE_DELAY);
+  paintAutosave();
+}
+// Save now: used when a field is left, a sheet closes, or the page is about to go away.
+function changedNow() { dirty = true; return flushSave(); }
+
+// Only what differs from the saved board, and only what is valid: a half-typed row of
+// numbers or an empty name waits (with its inline message) while everything else saves.
+function pendingBody() {
+  const b = data.board;
+  const body = {};
+  const name = draft.name.trim();
+  if (name && name !== b.name) body.name = name;
+  const grid = draft.grid.map((r) => r.map((c) => c.trim()));
+  if (JSON.stringify(grid) !== JSON.stringify((b.grid || emptyGrid()).map((r) => r.map((c) => c || '')))) body.grid = grid;
+  const w = digitsState(draft.winDigits);
+  const l = digitsState(draft.loseDigits);
+  if (w.ok && l.ok && (w.value === null) === (l.value === null)
+    && (JSON.stringify(w.value) !== JSON.stringify(b.winDigits ?? null) || JSON.stringify(l.value) !== JSON.stringify(b.loseDigits ?? null))) {
+    body.winDigits = w.value; body.loseDigits = l.value;
+  }
+  if (JSON.stringify(draft.payouts) !== JSON.stringify(normPayouts(b.payouts))) body.payouts = draft.payouts;
+  return body;
+}
+
+async function flushSave({ keepalive = false } = {}) {
+  clearTimeout(saveTimer);
+  if (!draft || !data || locked()) return;
+  if (saving) { saveAgain = true; return saving; }
+  validate(); // shows (or clears) the inline problem under the numbers
+  const body = pendingBody();
+  if (!Object.keys(body).length) {
+    // Nothing valid to send. Invalid fields keep `dirty` so the page warns before unload.
+    dirty = !validate();
+    if (!dirty) saveState = 'saved';
+    paintAutosave();
+    return;
+  }
+  const id = data.board.id;
+  saveState = 'saving'; paintAutosave();
+  saving = (async () => {
+    try {
+      const res = await api(`/admin/boards/${id}`, { method: 'PATCH', body, keepalive });
+      // The PATCH returns the stored board without the computed label/lock fields: merge.
+      data.board = { ...data.board, ...(res.board || {}) };
+      saveTries = 0;
+      dirty = Object.keys(pendingBody()).length > 0 || !validate();
+      saveState = 'saved';
+      paintAfterSave();
+    } catch (e) {
+      saveState = 'error';
+      if (e.code === 'locked' || e.status === 423) {
+        toast('This board has locked, so edits can’t be saved any more.', 'error');
+        await load(id); repaint();
+        return;
+      }
+      if (e.status >= 400 && e.status < 500 && e.status !== 429) {
+        // Something the server rejected: say so once; a later edit will try again.
+        toast(errorText(e), 'error');
+        return;
+      }
+      // Offline or a server hiccup: retry on a growing delay, never lose the edits.
+      saveTries += 1;
+      saveTimer = setTimeout(() => { flushSave(); }, Math.min(30_000, 1500 * 2 ** saveTries));
+    } finally {
+      saving = null;
+      paintAutosave();
+    }
+  })();
+  await saving;
+  if (saveAgain) { saveAgain = false; return flushSave(); }
+}
+
+function autosaveText() {
+  if (saveState === 'saving') return 'Saving…';
+  if (saveState === 'error') return html`Couldn’t save. Retrying… <button class="btn btn-ghost btn-sm" data-action="retry-save">Retry now</button>`;
+  if (dirty) return 'Saving…';
+  return 'Saved';
+}
+function paintAutosave() {
+  const el = document.getElementById('autosave');
+  if (!el) return;
+  mount(el, autosaveText());
+  el.classList.toggle('is-error', saveState === 'error');
+  el.classList.toggle('is-busy', saveState === 'saving' || dirty);
+  // "Saved" shows for a moment after each save, then gets out of the way.
+  clearTimeout(savedFlash);
+  if (saveState === 'saved' && !dirty) { el.classList.add('is-shown'); savedFlash = setTimeout(() => el.classList.remove('is-shown'), 1500); }
+  else el.classList.add('is-shown');
+}
+// After a save, refresh the parts of the page that read the saved board, without a full
+// repaint (which would pull focus from the field being typed in).
+function paintAfterSave() {
+  const card = document.getElementById('setup-card');
+  if (card) { const wrap = document.createElement('div'); mount(wrap, setupCard()); card.replaceWith(wrap.firstElementChild || wrap); }
+  const sold = document.querySelector('.sold'); if (sold) updateSold();
+  const draw = document.getElementById('step-draw'); if (draw) draw.className = `btn ${draft.winDigits.every((d) => d === '') ? 'btn-primary' : 'btn-secondary'} btn-sm`;
 }
 
 function repaint() {
@@ -818,17 +912,18 @@ export async function onChange(t, ctx) {
     paintLook();
     return;
   }
-  if (t.classList && t.classList.contains('name-in')) { repaintDup(); return; }
+  if (t.classList && t.classList.contains('name-in')) { repaintDup(); changedNow(); return; }
+  if (t.name === 'boardName' || (t.classList && t.classList.contains('digit')) || t.dataset.payAmount || t.dataset.rulePercent) { changedNow(); return; }
   if (t.dataset.payEnabled) {
     draft.payouts.rounds[t.dataset.payEnabled].enabled = t.checked;
-    markDirty(); repaint();
+    repaint(); changedNow();
   } else if (t.dataset.ruleEnabled) {
     const rule = RULES.find((x) => x.key === t.dataset.ruleEnabled);
     draft.payouts.rules = draft.payouts.rules || {};
     if (t.checked) draft.payouts.rules[rule.key] = { enabled: true, percent: Number(t.closest('.payout-line').querySelector('[data-rule-percent]').value) || rule.percent };
     else delete draft.payouts.rules[rule.key];
     if (!Object.keys(draft.payouts.rules).length) delete draft.payouts.rules;
-    markDirty(); repaint();
+    repaint(); changedNow();
   } else if (t.dataset.actionChange === 'event') {
     await changeEvent(t);
   } else if (t.dataset.actionChange === 'game') {
@@ -873,10 +968,10 @@ async function importPhoto(file) {
     if (Array.isArray(d.winDigits) && d.winDigits.length === 10) draft.winDigits = d.winDigits.map((x) => (x == null ? '' : String(x)));
     if (Array.isArray(d.loseDigits) && d.loseDigits.length === 10) draft.loseDigits = d.loseDigits.map((x) => (x == null ? '' : String(x)));
     imported = { cells, confidence: d.confidence ?? null, notes: d.notes || '' };
-    dirty = true;
     repaint();
     validate();
-    toast('Imported. Review, then save.');
+    toast('Imported. Fix anything it misread; each change saves on its own.');
+    markDirty();
   } catch (err) { closeSheet(); toast(errorText(err), 'error'); }
 }
 
@@ -884,44 +979,19 @@ export async function onAction(action, el, ctx) {
   const id = data.board.id;
   if (action === 'check-feed') {
     await loadFeed(true);
-  } else if (action === 'save') {
-    const v = validate();
-    if (!v) { toast('Fix the highlighted problem before saving.', 'error'); return; }
-    const body = {
-      name: draft.name.trim(),
-      grid: draft.grid.map((r) => r.map((s) => s.trim())),
-      winDigits: v.w, loseDigits: v.l,
-      payouts: draft.payouts,
-    };
-    // Send only what changed, so the board history says what actually happened.
-    const b = data.board;
-    const same = (k, cur) => JSON.stringify(body[k]) === JSON.stringify(cur ?? null);
-    if (same('name', b.name)) delete body.name;
-    if (same('grid', b.grid)) delete body.grid;
-    if (same('winDigits', b.winDigits) && same('loseDigits', b.loseDigits)) { delete body.winDigits; delete body.loseDigits; }
-    if (JSON.stringify(body.payouts) === JSON.stringify(normPayouts(b.payouts))) delete body.payouts;
-    if (!Object.keys(body).length) { dirty = false; repaint(); return; }
-    await api(`/admin/boards/${id}`, { method: 'PATCH', body });
-    dirty = false;
-    await load(id);
-    repaint();
-    toast('Saved.');
-  } else if (action === 'discard') {
-    resetDraft(); repaint();
+  } else if (action === 'save' || action === 'retry-save') {
+    saveTries = 0; await changedNow();
   } else if (action === 'draw') {
     const open = 100 - filledCount(draft.grid);
     const notes = [
       data.board.winDigits ? 'This replaces the numbers already drawn, and the new draw time is shown to everyone.' : '',
       open ? `${open} square${open === 1 ? ' is' : 's are'} still open. Most pools draw once every square is sold.` : '',
-      dirty ? 'The numbers are saved right away; your other unsaved changes stay in the editor.' : '',
       'Anyone with the board open will see the numbers appear.',
     ].filter(Boolean).join(' ');
     if (!(await confirmDialog(notes, { ok: data.board.winDigits ? 'Draw again' : 'Draw numbers' }))) return;
-    const res = await api(`/admin/boards/${id}/randomize-digits`, { method: 'POST', body: {} });
-    const b = res.board || res;
-    const keep = dirty ? draft : null;
+    await flushSave();
+    await api(`/admin/boards/${id}/randomize-digits`, { method: 'POST', body: {} });
     await load(id);
-    if (keep && b.winDigits) { keep.winDigits = b.winDigits.map(String); keep.loseDigits = b.loseDigits.map(String); draft = keep; dirty = true; }
     drawAnim = true;
     repaint();
     haptic('draw');
@@ -935,7 +1005,7 @@ export async function onAction(action, el, ctx) {
     pasteSheet();
   } else if (action === 'merge') {
     draft.grid = mergeSpellings(draft.grid, el.dataset.key, el.dataset.name);
-    dirty = true; repaint(); toast(`Now all “${el.dataset.name}”. Save to keep it.`);
+    repaint(); toast(`Now all “${el.dataset.name}”.`); await changedNow();
   } else if (action === 'show-share') {
     if (lastLink) shareSheet();
   } else if (action === 'copy-msg') {
@@ -970,7 +1040,7 @@ export async function onAction(action, el, ctx) {
     await reload(); await refreshUser(); toast('Admin removed.');
     if (!ctx.state.user || !data.admins.some((a) => a.id === ctx.state.user.id)) ctx.go('/boards');
   } else if (action === 'place-request') {
-    if (dirty && !(await confirmDialog('You have unsaved changes to the board. Placing a request saves the names on the server and your unsaved edits would be lost. Save first?', { ok: 'Discard my edits and place' }))) return;
+    await flushSave();
     const r = await api(`/admin/boards/${id}/requests/${el.dataset.id}/place`, { method: 'POST', body: el.dataset.paid ? { paid: true } : {} });
     await load(id);
     repaint();
@@ -1003,7 +1073,6 @@ async function reload() {
 
 export async function onSubmit(form, el) {
   const f = Object.fromEntries(new FormData(el));
-  if (form === 'save') return onAction('save', el, null);
   if (form === 'new-link') {
     const link = await api(`/admin/boards/${data.board.id}/share-links`, { method: 'POST', body: { label: (f.label || '').trim() } });
     lastLink = { url: link.url, message: shareMessage({ boardName: data.board.name, eventName: ev().name, url: link.url, open: openCount(data.board.grid) }) };
@@ -1024,8 +1093,9 @@ export async function onSubmit(form, el) {
     const r = placeNames(draft.grid, entries, { random: f.order !== 'order' });
     draft.grid = r.grid;
     closeSheet();
-    await saveGridNow();
-    toast(`Added ${r.placed} name${r.placed === 1 ? '' : 's'} and saved. ${r.openAfter} open square${r.openAfter === 1 ? '' : 's'} left.`);
+    repaint();
+    toast(`Added ${r.placed} name${r.placed === 1 ? '' : 's'}. ${r.openAfter} open square${r.openAfter === 1 ? '' : 's'} left.`);
+    await changedNow();
     return;
   }
   if (form === 'look') {
@@ -1071,7 +1141,7 @@ function onPaste(e) {
       return;
     }
     cells.forEach(([r, c, name]) => { draft.grid[r][c] = name; });
-    dirty = true; repaint();
+    repaint(); changedNow();
     return;
   }
   // A plain list: fill open squares in reading order from this square on, like "Paste a list".
@@ -1082,46 +1152,31 @@ function onPaste(e) {
   if (n > open) { toast(wontFitMessage(n, open), 'error'); return; }
   const r = placeNames(draft.grid, entries, { start: [r0, c0] });
   draft.grid = r.grid;
-  dirty = true; repaint();
-  toast(`Added ${r.placed} name${r.placed === 1 ? '' : 's'} to open squares. ${r.openAfter} left. Save to keep it.`);
-}
-
-// Save only the grid, right away, and keep any other unsaved edits in the editor.
-// Pasting a list is the one big action on this page; nobody should lose 100 names
-// because they went on to draw numbers and share without pressing Save.
-async function saveGridNow() {
-  const id = data.board.id;
-  const grid = draft.grid.map((row) => row.map((s) => s.trim()));
-  const keep = { name: draft.name, winDigits: draft.winDigits, loseDigits: draft.loseDigits, payouts: draft.payouts };
-  const b = data.board;
-  const otherDirty = dirty && (
-    keep.name !== b.name
-    || JSON.stringify(keep.payouts) !== JSON.stringify(normPayouts(b.payouts))
-    || JSON.stringify(keep.winDigits) !== JSON.stringify(b.winDigits ? b.winDigits.map(String) : Array(10).fill(''))
-    || JSON.stringify(keep.loseDigits) !== JSON.stringify(b.loseDigits ? b.loseDigits.map(String) : Array(10).fill('')));
-  try {
-    await api(`/admin/boards/${id}`, { method: 'PATCH', body: { grid } });
-  } catch (e) {
-    dirty = true; repaint();
-    throw e; // the form error shows; the names stay in the editor for a manual Save
-  }
-  await load(id);
-  if (otherDirty) { Object.assign(draft, keep); dirty = true; }
   repaint();
+  toast(`Added ${r.placed} name${r.placed === 1 ? '' : 's'} to open squares. ${r.openAfter} left.`);
+  changedNow();
 }
 
-function beforeUnload(e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } }
+function beforeUnload(e) {
+  if (!dirty && !saving) return;
+  flushSave({ keepalive: true });
+  if (saveState === 'error') { e.preventDefault(); e.returnValue = ''; }
+}
+function onHide() { if (document.hidden) flushSave({ keepalive: true }); }
 
 export function mounted() {
   loadFeed();
   applyTeamColor(document.documentElement, data.board.teamColor);
   paintLook();
   document.addEventListener('paste', onPaste);
+  document.addEventListener('visibilitychange', onHide);
   window.addEventListener('beforeunload', beforeUnload);
 }
 export function unmount() {
   applyTeamColor(document.documentElement, null);
   lastLink = null;
   document.removeEventListener('paste', onPaste);
+  document.removeEventListener('visibilitychange', onHide);
   window.removeEventListener('beforeunload', beforeUnload);
+  flushSave({ keepalive: true }); // leaving the page never drops an edit
 }
