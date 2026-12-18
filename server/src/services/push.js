@@ -28,6 +28,7 @@ export function createPushService({ db, senders = [createApnsSender()], tourname
     deviceFailed: db.prepare('UPDATE push_devices SET failed_at = ? WHERE token = ?'),
     audience: db.prepare(`SELECT user_id FROM board_admins WHERE board_id = ?
                           UNION SELECT user_id FROM board_followers WHERE board_id = ?`),
+    admins: db.prepare('SELECT user_id FROM board_admins WHERE board_id = ?'),
     users: db.prepare(`SELECT u.id, u.display_name FROM users u WHERE u.id IN
                        (SELECT user_id FROM board_admins WHERE board_id = ? UNION SELECT user_id FROM board_followers WHERE board_id = ?)`),
     boardsWithDevices: db.prepare(`SELECT DISTINCT b.* FROM boards b
@@ -61,6 +62,17 @@ export function createPushService({ db, senders = [createApnsSender()], tourname
       for (const { user_id } of q.audience.all(board.id, board.id)) {
         if (enqueue({ userId: user_id, boardId: board.id, kind: 'drawn', dedupeKey: `${key}:${user_id}`,
           title: 'Numbers are in', body: `${board.name}: the digits were just drawn. See your squares.`, url: boardUrl(board.id) })) n++;
+      }
+      return n;
+    },
+
+    /** Admins only: someone on the share link asked for squares. */
+    notifyRequest(board, request) {
+      let n = 0;
+      for (const { user_id } of q.admins.all(board.id)) {
+        if (enqueue({ userId: user_id, boardId: board.id, kind: 'request', dedupeKey: `request:${request.id}:${user_id}`,
+          title: 'Square request', body: `${request.name} wants ${request.count} square${request.count === 1 ? '' : 's'} on ${board.name}.`,
+          url: `/#/admin/b/${board.id}` })) n++;
       }
       return n;
     },

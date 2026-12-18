@@ -5,7 +5,7 @@
 import { api, mediaUrl } from '../api.js';
 import { html, mount } from '../html.js';
 import {
-  money, unitName, axes, fmtDayLong, fmtTime, dayKey, relTime, openSheet, toast,
+  money, unitName, axes, fmtDayLong, fmtTime, dayKey, relTime, openSheet, closeSheet, toast,
   tabIcons, liveDot, errorText,
 } from '../ui.js';
 import { boardEvent } from '../events.js';
@@ -139,7 +139,83 @@ function panel() {
 function boardTab() {
   const noNames = !view.board.grid.flat().some((n) => n && n.trim());
   const waiting = noNames ? html`<div class="empty"><h2>Names aren’t in yet</h2><p>Your organizer is still filling the board. This page updates by itself, so you can leave it open.</p></div>` : '';
-  return html`${waiting}${youSection()}${now()}${noNames ? '' : gridTab()}`;
+  return html`${requestCard()}${waiting}${youSection()}${now()}${noNames ? '' : gridTab()}`;
+}
+
+// ── Get squares: ask the organizer for squares without an account ─────────
+const openSquares = () => view.board.grid.flat().filter((n) => !String(n || '').trim()).length;
+const REQ_KEY = () => 'req:' + view.board.id;
+function pendingRequest() {
+  try { return JSON.parse(localStorage.getItem(REQ_KEY()) || 'null'); } catch { return null; }
+}
+const canRequest = () => view.role !== 'admin' && !view.board.locked && openSquares() > 0 && !view.board.past;
+
+function requestCard() {
+  if (!canRequest()) return '';
+  const open = openSquares();
+  const price = view.board.squarePrice;
+  const req = pendingRequest();
+  // Once the organizer has placed the name, the request is done: drop the note and track the name.
+  if (req && myCells(req.name.toLowerCase()).length) {
+    localStorage.removeItem(REQ_KEY());
+    if (!findName) setFind(req.name);
+  } else if (req) {
+    return html`
+      <section class="ask is-sent" aria-label="Your square request">
+        <p><b>Request sent.</b> ${req.name} asked for ${req.count} square${req.count === 1 ? '' : 's'}. Your organizer adds names by hand; this page updates by itself once you’re on the board.</p>
+        <div class="btn-row tight">
+          ${price && payMethods(view.board.payHandles).length ? html`<button class="btn btn-secondary btn-sm" data-action="request-pay">How to pay</button>` : ''}
+          <button class="btn btn-ghost btn-sm" data-action="request-again">Ask for more</button>
+        </div>
+      </section>`;
+  }
+  const onBoard = !!findName && myCells().length > 0;
+  return html`
+    <section class="ask ${onBoard ? 'is-quiet' : ''}" aria-label="Get squares">
+      <div class="ask-main">
+        <b>${onBoard ? 'Want more?' : 'Want in?'}</b> <span class="num">${open}</span> square${open === 1 ? '' : 's'} still open${price ? html` at <span class="num">${money(price)}</span> each` : ''}.
+        ${onBoard ? '' : html`<span class="muted">Ask your organizer to add you; no account needed.</span>`}
+      </div>
+      <button class="btn ${onBoard ? 'btn-secondary' : 'btn-primary'} btn-sm" data-action="request">${onBoard ? 'Ask for more' : 'Get squares'}</button>
+    </section>`;
+}
+
+function requestSheet() {
+  const open = openSquares();
+  const max = Math.min(open, 25);
+  const price = view.board.squarePrice;
+  openSheet('Get squares', html`
+    <form data-form="request" class="form" novalidate>
+      <label class="field"><span>Your name, as it should appear on the board</span>
+        <input name="name" required minlength="2" maxlength="40" autocomplete="name" placeholder="e.g. Pat R." value="${findName}" autofocus></label>
+      <label class="field"><span>How many squares</span>
+        <input class="num" name="count" type="number" inputmode="numeric" min="1" max="${max}" value="1" required></label>
+      <label class="field"><span>Phone or email <span class="muted">(optional, so the organizer can reach you)</span></span>
+        <input name="contact" maxlength="80" autocomplete="tel" inputmode="tel"></label>
+      <label class="field"><span>Note <span class="muted">(optional)</span></span>
+        <input name="note" maxlength="200" placeholder="e.g. Put one in Grandma’s name"></label>
+      <p class="hint">${price ? html`${money(price)} per square. ` : ''}Your organizer places the squares by hand and will tick them paid when your money arrives.${open < 10 ? html` Only <span class="num">${open}</span> left.` : ''}</p>
+      <button class="btn btn-primary btn-block" type="submit">Send request</button>
+    </form>`);
+}
+
+// After a request: what to pay and where, with the amount and a note prefilled where the app allows.
+function requestDoneSheet(req) {
+  const b = view.board;
+  const amount = req.count * (b.squarePrice || 0);
+  const note = `${b.name} squares x${req.count} · ${req.name}`;
+  const methods = payMethods(b.payHandles, { amount, note });
+  openSheet('Request sent', html`
+    <p class="sheet-text">Thanks, ${req.name.replace(/\.$/, '')}. Your organizer will add your ${req.count} square${req.count === 1 ? '' : 's'} to the board. Keep this page; it updates by itself.</p>
+    ${amount ? html`
+      <div class="pay-line">
+        <p><b class="num">${money(amount)}</b> for ${req.count} square${req.count === 1 ? '' : 's'} at ${money(b.squarePrice)} each.</p>
+        ${methods.length ? html`<p class="pay-how">Pay your organizer: <span class="pay-methods">${methods.map((m) => m.href
+          ? html`<a class="pay-chip" href="${m.href}" target="_blank" rel="noopener noreferrer">${m.label} <b>${m.value}</b></a>`
+          : html`<span class="pay-chip">${m.label} <b>${m.value}</b></span>`)}</span></p>
+          <p class="fine">The amount and a note are filled in for you where the app allows it. Squares Pool never handles the money.</p>` : html`<p class="fine">Your organizer will tell you how to pay.</p>`}
+      </div>` : ''}
+    <button class="btn btn-primary btn-block" data-action="close-sheet">Done</button>`);
 }
 
 const myQuery = () => findName.trim().toLowerCase();
@@ -718,6 +794,8 @@ export async function onAction(action, el, ctx) {
   else if (action === 'round') roundSheet(el.dataset.round);
   else if (action === 'clear-find') { setFind(''); repaint(ctx); }
   else if (action === 'more-activity') { showAllActivity = true; repaint(ctx); }
+  else if (action === 'request' || action === 'request-again') requestSheet();
+  else if (action === 'request-pay') { const r = pendingRequest(); if (r) requestDoneSheet(r); }
   else if (action === 'follow') {
     await api(`/boards/${view.board.id}/follow`, { method: 'POST', body: {}, shareToken: shareToken || sessionStorage.getItem('shareToken') });
     (ctx.state.followed ||= {})[view.board.id] = true;
@@ -726,8 +804,26 @@ export async function onAction(action, el, ctx) {
   }
 }
 
-export function onSubmit(form, el, ctx) {
+export async function onSubmit(form, el, ctx) {
   if (form === 'find') { setFind(new FormData(el).get('q') || ''); repaint(ctx); }
+  if (form === 'request') {
+    const f = Object.fromEntries(new FormData(el));
+    const body = { name: String(f.name || '').trim(), count: Number(f.count) || 0 };
+    if (String(f.contact || '').trim()) body.contact = String(f.contact).trim();
+    if (String(f.note || '').trim()) body.note = String(f.note).trim();
+    if (body.name.length < 2) throw new Error('Enter the name to put on the board.');
+    if (!(body.count >= 1)) throw new Error('How many squares do you want?');
+    const res = await api(`/boards/${encodeURIComponent(view.board.id)}/requests`, {
+      method: 'POST', body, shareToken: shareToken || sessionStorage.getItem('shareToken'),
+    });
+    const req = { id: res.request.id, name: res.request.name, count: res.request.count, at: res.request.createdAt };
+    localStorage.setItem(REQ_KEY(), JSON.stringify(req));
+    setFind(req.name);
+    haptic('success');
+    closeSheet();
+    repaint(ctx);
+    requestDoneSheet(req);
+  }
 }
 
 export function onInput(target, ctx) {

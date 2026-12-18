@@ -173,6 +173,24 @@ export const MIGRATIONS = [
   `
   ALTER TABLE boards ADD COLUMN sponsor_logo TEXT;
   `,
+  // v10: square requests from people on the share link ("put me down for 3"). The admin places
+  // or declines them; placing writes the name onto open squares and records which (cells).
+  `
+  CREATE TABLE square_requests (
+    id TEXT PRIMARY KEY,
+    board_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    count INTEGER NOT NULL,
+    contact TEXT,
+    note TEXT,
+    status TEXT NOT NULL DEFAULT 'pending',
+    cells TEXT,
+    created_at TEXT NOT NULL,
+    resolved_at TEXT,
+    resolved_by TEXT
+  );
+  CREATE INDEX square_requests_board ON square_requests(board_id, status, created_at);
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,

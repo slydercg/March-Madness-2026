@@ -56,6 +56,7 @@ async function load(id) {
     payments: res.payments || null,
     sponsorStats: res.sponsorStats || null,
     importQuota: res.importQuota || null,
+    requests: res.requests || { pending: [], recent: [] },
   };
   resetDraft();
 }
@@ -461,6 +462,57 @@ function pasteSheet() {
 }
 
 // Payment tracking lives on its own page; this is the summary and the way in.
+// ── Square requests: people on the share link asked to be added ───────────
+const isPhone = (c) => /^[+()\d][\d\s().-]{6,}$/.test(String(c || '').trim());
+const isEmail = (c) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(c || '').trim());
+function contactLink(c) {
+  if (!c) return '';
+  if (isPhone(c)) return html`<a href="tel:${c.replace(/[^\d+]/g, '')}">${c}</a>`;
+  if (isEmail(c)) return html`<a href="mailto:${c}">${c}</a>`;
+  return html`<span>${c}</span>`;
+}
+// Text a placed person their squares (phone contacts only). The board link is the public one.
+function placedText(r) {
+  const cells = (r.cells || []).map((x) => `row ${x.r + 1}, col ${x.c + 1}`).join('; ');
+  return `You’re in! ${r.count} square${r.count === 1 ? '' : 's'} on ${data.board.name}: ${cells}. Open the board link to see your numbers once they’re drawn.`;
+}
+
+function requestsCard() {
+  const { pending, recent } = data.requests;
+  if (!pending.length && !recent.length) return '';
+  const open = openCount(data.board.grid);
+  const price = data.board.squarePrice || 0;
+  return html`
+    <div class="card" id="step-requests">
+      <div class="card-head"><h2 class="card-title">Square requests ${pending.length ? html`<span class="sold num">${pending.length} waiting</span>` : ''}</h2>
+        <span class="muted"><span class="num">${open}</span> open</span></div>
+      ${pending.length ? html`<ul class="list">
+        ${pending.map((r) => {
+          const fits = r.count <= open && !locked();
+          return html`<li class="list-row static req-row">
+            <span class="list-main">
+              <span class="list-title">${r.name} · <span class="num">${r.count}</span> square${r.count === 1 ? '' : 's'}${price ? html` · <span class="num">${money(r.count * price)}</span>` : ''}</span>
+              <span class="list-meta">${relTime(r.createdAt)}${r.contact ? html` · ${contactLink(r.contact)}` : ''}${r.note ? html` · “${r.note}”` : ''}</span>
+              ${!fits ? html`<span class="list-meta is-warn">${locked() ? 'The board is locked.' : `Only ${open} open; ask them for fewer or free up squares.`}</span>` : ''}
+            </span>
+            <span class="btn-row tight">
+              ${price ? html`<button class="btn btn-primary btn-sm" data-action="place-request" data-id="${r.id}" data-paid="1" ${fits ? '' : 'disabled'}>Place, paid</button>` : ''}
+              <button class="btn ${price ? 'btn-secondary' : 'btn-primary'} btn-sm" data-action="place-request" data-id="${r.id}" ${fits ? '' : 'disabled'}>${price ? 'Place, unpaid' : 'Place'}</button>
+              <button class="btn btn-ghost btn-sm" data-action="decline-request" data-id="${r.id}">Decline</button>
+            </span>
+          </li>`;
+        })}
+      </ul>` : html`<p class="muted">Nothing waiting.</p>`}
+      <p class="hint">Placing a request writes the name onto the next open squares, top-left first, like a paper sheet. People asked for these from your share link without signing in.</p>
+      ${recent.length ? html`<details class="req-recent"><summary class="muted">Recently handled (${recent.length})</summary>
+        <ul class="list">${recent.map((r) => html`<li class="list-row static">
+          <span class="list-main"><span class="list-title">${r.name} · <span class="num">${r.count}</span></span>
+            <span class="list-meta">${r.status === 'placed' ? 'Placed' : 'Declined'} ${relTime(r.resolvedAt)}${r.contact ? html` · ${contactLink(r.contact)}` : ''}</span></span>
+          ${r.status === 'placed' && isPhone(r.contact) ? html`<a class="btn btn-ghost btn-sm" href="sms:${r.contact.replace(/[^\d+]/g, '')}?&body=${encodeURIComponent(placedText(r))}">Text them</a>` : ''}
+        </li>`)}</ul></details>` : ''}
+    </div>`;
+}
+
 function paymentsCard() {
   const p = data.payments;
   const owing = p ? p.people.filter((x) => x.paid < x.squares).length : 0;
@@ -538,6 +590,8 @@ function tpl() {
         </div>
         <p class="digit-error form-error" id="digit-error" hidden></p>
       </div>
+
+      ${requestsCard()}
 
       <div class="card" id="step-payouts">
         <h2 class="card-title">Payouts</h2>
@@ -639,6 +693,9 @@ function describe(a) {
     'board.import_draft': 'imported names from a photo',
     'board.payments': 'updated payments',
     'board.look_changed': 'changed the color or sponsor',
+    'request.create': 'asked for squares from the share link',
+    'request.placed': 'placed a square request on the board',
+    'request.declined': 'declined a square request',
     'share.create': 'made a share link',
     'share.revoke': 'revoked a share link',
     'admin.add': 'added a co-admin',
@@ -889,7 +946,7 @@ export async function onAction(action, el, ctx) {
   } else if (action === 'text-link') {
     const url = el.dataset.url;
     // The group text already ends with the link; send it as the whole message.
-    const msg = document.getElementById('share-msg')?.value || shareMessage({ boardName: data.board.name, eventName: ev().name, url });
+    const msg = document.getElementById('share-msg')?.value || shareMessage({ boardName: data.board.name, eventName: ev().name, url, open: openCount(data.board.grid) });
     const body = msg.includes(url) ? msg : `${msg} ${url}`;
     const r = await shareLink({ title: data.board.name, text: body.replace(url, '').trim(), url });
     if (r === 'fallback') location.href = 'sms:?&body=' + encodeURIComponent(body);
@@ -904,6 +961,20 @@ export async function onAction(action, el, ctx) {
     await api(`/admin/boards/${id}/admins/${el.dataset.id}`, { method: 'DELETE' });
     await reload(); await refreshUser(); toast('Admin removed.');
     if (!ctx.state.user || !data.admins.some((a) => a.id === ctx.state.user.id)) ctx.go('/boards');
+  } else if (action === 'place-request') {
+    if (dirty && !(await confirmDialog('You have unsaved changes to the board. Placing a request saves the names on the server and your unsaved edits would be lost. Save first?', { ok: 'Discard my edits and place' }))) return;
+    const r = await api(`/admin/boards/${id}/requests/${el.dataset.id}/place`, { method: 'POST', body: el.dataset.paid ? { paid: true } : {} });
+    await load(id);
+    repaint();
+    const cells = (r.request.cells || []).map((x) => `${x.r + 1}·${x.c + 1}`).join(', ');
+    toast(`${r.request.name} placed on ${r.request.count} square${r.request.count === 1 ? '' : 's'} (${cells})${el.dataset.paid ? ', marked paid' : ''}.`);
+    haptic('success');
+  } else if (action === 'decline-request') {
+    if (!(await confirmDialog('Decline this request? The person is not told; you may want to text them.', { ok: 'Decline' }))) return;
+    await api(`/admin/boards/${id}/requests/${el.dataset.id}/decline`, { method: 'POST', body: {} });
+    await load(id);
+    repaint();
+    toast('Request declined.');
   } else if (action === 'remove-logo') {
     await api(`/admin/boards/${data.board.id}/sponsor-logo`, { method: 'DELETE' });
     await reload(); toast('Logo removed.');
@@ -927,7 +998,7 @@ export async function onSubmit(form, el) {
   if (form === 'save') return onAction('save', el, null);
   if (form === 'new-link') {
     const link = await api(`/admin/boards/${data.board.id}/share-links`, { method: 'POST', body: { label: (f.label || '').trim() } });
-    lastLink = { url: link.url, message: shareMessage({ boardName: data.board.name, eventName: ev().name, url: link.url }) };
+    lastLink = { url: link.url, message: shareMessage({ boardName: data.board.name, eventName: ev().name, url: link.url, open: openCount(data.board.grid) }) };
     shareSheet();
     const keep = dirty ? draft : null;
     await load(data.board.id);

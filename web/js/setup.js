@@ -135,6 +135,7 @@ export function qrSvg(text, { margin = 4, title = 'QR code' } = {}) {
 }
 
 /** The ready-to-send group text. */
-export function shareMessage({ boardName, eventName, url }) {
-  return `Here’s our ${boardName} squares board${eventName ? ` for the ${eventName}` : ''}. Open it and pick your name to see your squares, your numbers and who’s winning: ${url}`;
+export function shareMessage({ boardName, eventName, url, open = 0 }) {
+  const want = open > 0 ? ' Want in? Tap “Get squares” on the board and I’ll add you.' : '';
+  return `Here’s our ${boardName} squares board${eventName ? ` for the ${eventName}` : ''}. Open it and pick your name to see your squares, your numbers and who’s winning.${want} ${url}`;
 }

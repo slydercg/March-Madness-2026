@@ -81,6 +81,7 @@ Board views include `board.squarePrice`, `board.payHandles` and `board.paid` (10
 | GET | `/share/view` | `X-Share-Token` only (no auth needed). Returns `BoardView` with `role:"link"` |
 | POST | `/boards/:id/follow` | auth + `X-Share-Token` → save to "My boards" |
 | DELETE | `/boards/:id/follow` | auth |
+| POST | `/boards/:id/requests` | `X-Share-Token` for that board **or** auth as a follower/admin. Body `{name (2–40), count (1–25), contact? (≤80), note? (≤200)}`. "Put me down for N squares" without an account. 423 once the board is locked; 400 when fewer squares are open than asked for (message says how many); 409 past 200 pending requests on the board; rate limited 10 per IP per 15 minutes. Returns `201 {request:{id,name,count,createdAt}, amount, pay:{squarePrice, payHandles}, open}` so the client can show what to pay and where. Admins are pushed "Square request". |
 
 `BoardSummary` = `{ id, name, season, role:"admin"|"viewer", locked, past, updatedAt }`
 
@@ -113,13 +114,15 @@ Games per round used for pool totals: `{0:4,1:32,2:16,3:8,4:4,5:2,6:1}`.
 |---|---|---|---|
 | GET | `/admin/boards` | – | `{boards:[BoardSummary & {admins:[{id,displayName,email}], shareLinks:n}]}` |
 | POST | `/admin/boards` | `{name, event?, gameId?, templateId?}` | creates board for current season; caller becomes admin. Name unique per admin (case-insensitive) → 409. `templateId` (a board you admin, else 404) copies its names, team color, sponsor, square price and pay handles, and its payouts when the event is the same; numbers and paid marks are never copied |
-| GET | `/admin/boards/:id` | – | full board + admins + shareLinks + audit (last 50) + `payments` + `sponsorStats` (`{impressions, taps}` for the board's "Presented by" line, `null` without a sponsor) |
+| GET | `/admin/boards/:id` | – | full board + admins + shareLinks + audit (last 50) + `payments` + `sponsorStats` (`{impressions, taps}` for the board's "Presented by" line, `null` without a sponsor) + `requests: {pending:[SquareRequest], recent:[SquareRequest]}` (`SquareRequest` = `{id, name, count, contact, note, status: "pending"|"placed"|"declined", cells: [{r,c}]|null, createdAt, resolvedAt}`; recent = last 20 handled, pruned after 90 days) |
 | PATCH | `/admin/boards/:id` | any of `{name, grid, winDigits, loseDigits, payouts}` | 423 after tipoff |
 | POST | `/admin/boards/:id/randomize-digits` | – | server CSPRNG shuffle of both axes; 423 after tipoff |
 | PATCH | `/admin/boards/:id/look` | any of `{teamColor: "#rrggbb"\|null, sponsor: {name, url?: "https://…"\|null}\|null}` | `{board}`. Cosmetic, so allowed after tipoff. Sponsor URLs must be https. |
 | POST | `/admin/boards/:id/sponsor-logo` | multipart `image` (jpeg/png/webp ≤ 2 MB) | stores the sponsor's logo (needs a saved sponsor name, else 400) and returns `{board}` with `sponsor.logo` = `/media/sponsor/<boardId>/<random>.<ext>`; a previous logo is deleted. Allowed after lock. 503 when no media store is configured |
 | DELETE | `/admin/boards/:id/sponsor-logo` | – | removes the logo → `{board}`. Clearing the sponsor via `/look` removes it too |
 | PATCH | `/admin/boards/:id/payments` | any of `{squarePrice: 0..10000, payHandles: {venmo?, cashapp?, paypal?, zelle?}\|null, paid: 10×10 booleans, squares: [{r, c, paid}]}` | `{board, payments}`. Payment tracking; allowed after tipoff. Handles are stored without a leading `@`/`$`. `payments` = `{price, handles, sold, paid, unpaid, collected, outstanding, people:[{name, squares, paid, owed, cells:[{r,c,paid}]}]}` (people sorted by amount owed). `GET /admin/boards/:id` returns the same `payments` summary. |
+| POST | `/admin/boards/:id/requests/:rid/place` | `{paid?: boolean, name?: string}` | writes the request's name (or `name`) onto the next open squares in reading order, optionally ticking them paid; 423 after tipoff, 400 if not enough squares are open or the request was already handled. `{board, request, payments, requests}`. Audit `request.placed` |
+| POST | `/admin/boards/:id/requests/:rid/decline` | – | closes the request without changing the board. `{request, requests}`. Audit `request.declined` |
 | DELETE | `/admin/boards/:id` | – | 409 if this is the caller's only board |
 | POST | `/admin/boards/:id/admins` | `{email}` | add co-admin (existing account). Max 2 admins → 409 |
 | DELETE | `/admin/boards/:id/admins/:userId` | – | 409 if last admin, or if it would leave that user with 0 boards |

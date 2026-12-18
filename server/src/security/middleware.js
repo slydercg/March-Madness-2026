@@ -71,6 +71,7 @@ const LIMITS = {
   report: { windowMs: 60e3, limit: 10 },       // client error reports per IP per minute
   ads: { windowMs: 60e3, limit: 60 },          // ad impression/tap beacons per IP per minute
   upload: { windowMs: 60 * 60e3, limit: 30 },  // logo uploads per IP per hour
+  request: { windowMs: 15 * 60e3, limit: 10 }, // square requests per IP per 15 minutes
 };
 const made = {};
 export const limiters = Object.fromEntries(Object.keys(LIMITS).map(name => [name, (req, res, next) => {

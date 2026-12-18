@@ -36,6 +36,12 @@ need email and push plumbing that later phases reuse.
 | Accessibility pass | 2 days | Not started | Dynamic Type, VoiceOver labels on the grid, focus order in sheets, reduced motion already honored. |
 | Season archive | 1 day | Built | Boards whose season has rolled over, or whose games are all final, are flagged `past`: "My boards" files them under a collapsible "Past pools" list (open when nothing current remains), the board page says "Season over", and share links keep working. Past boards still serve as templates for the new season. |
 
+## Built after launch
+
+| Item | Status | Notes |
+|---|---|---|
+| Square requests from the share link | Built Dec 18 | A visitor taps "Get squares" on the share page, gives a name and a count (no account), and sees the total with the organizer's Venmo, Cash App or PayPal link prefilled with the amount and a note. The admin gets a push and a "Square requests" card in the editor: Place (paid or unpaid) writes the name onto the next open squares; Decline closes it. The share-page note turns into the person's squares once they're placed. |
+
 ## Ongoing
 
 | Item | Effort | Status | Notes |

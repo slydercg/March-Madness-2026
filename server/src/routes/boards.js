@@ -10,14 +10,17 @@ import { computeBoardResults, buildActivity } from '../services/pool.js';
 import { EVENT_IDS, DEFAULT_EVENT, getEvent, gameOption } from '../services/events.js';
 import { importBoardImage, sniffImageType, ImportError } from '../services/boardImport.js';
 import { createImportQuota } from '../services/importQuota.js';
+import { createRequestStore, RequestBody, openCells } from '../services/requests.js';
+import { locked as lockedErr } from '../security/middleware.js';
 import { EXT } from '../services/media.js';
 import { randomToken } from '../security/crypto.js';
 
 const shareUrl = token => `${config.publicOrigin}/#/s/${token}`;
 
-export function boardRoutes({ db, boards, tournament, push = null, adStats = null, importQuota = null, media = null }) {
+export function boardRoutes({ db, boards, tournament, push = null, adStats = null, importQuota = null, media = null, requests = null }) {
   const r = express.Router();
   const importQuotaFor = () => (importQuota ??= createImportQuota(db));
+  const requestsFor = () => (requests ??= createRequestStore(db));
 
   // Single-game boards are labelled by their game: "2026–27 CFP · First Round · Indiana at BYU".
   async function labelOf(b) {
@@ -131,6 +134,32 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
     res.json({ ok: true });
   });
 
+  // "Put me down for N squares": anyone holding the share link (or a follower) asks; the admin
+  // places or declines in the editor. No account needed. Refused once the board is locked or
+  // when fewer squares are open than asked for.
+  r.post('/boards/:id/requests', limiters.request, async (req, res) => {
+    const board = boards.get(req.params.id);
+    const shareBoardId = req.get('x-share-token') ? boards.resolveShareToken(req.get('x-share-token')) : null;
+    const role = boards.role(req.params.id, req.user?.id) || (board && shareBoardId === board.id ? 'link' : null);
+    if (!board || !role) throw notFound('Board not found.');
+    const body = validate(RequestBody, req.body);
+    const l = await boards.isLocked(board);
+    if (l.locked) throw lockedErr('This board has locked; no more squares can be added.');
+    const open = openCells(board.grid).length;
+    if (body.count > open) {
+      throw bad(open ? `Only ${open} square${open === 1 ? ' is' : 's are'} still open.` : 'This board is full.', { count: 'Ask for fewer squares.' });
+    }
+    const request = requestsFor().create(board.id, body);
+    boards.audit(board.id, req.user?.id || null, 'request.create', { requestId: request.id, count: request.count });
+    if (push && push.notifyRequest(board, request) > 0) push.flush().catch(e => console.error('[push]', e?.message || e));
+    res.status(201).json({
+      request: { id: request.id, name: request.name, count: request.count, createdAt: request.createdAt },
+      amount: request.count * (board.squarePrice || 0),
+      pay: { squarePrice: board.squarePrice || 0, payHandles: board.payHandles || null },
+      open: open - request.count,
+    });
+  });
+
   r.delete('/boards/:id/follow', requireUser, (req, res) => {
     boards.unfollow(req.params.id, req.user.id);
     res.json({ ok: true });
@@ -175,7 +204,38 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
       // How often the "Presented by" line was seen and tapped, so the admin can tell the sponsor.
       sponsorStats: b.sponsor && adStats ? adStats.totals(`sponsor:${b.id}`) : null,
       importQuota: importQuotaFor().remaining(req.user.id, b.id),
+      requests: requestsFor().listFor(b.id),
     });
+  });
+
+  // Square requests. Placing one writes the name onto the next open squares in reading order
+  // (so a board fills top-left to bottom-right, like a paper sheet) and can tick them paid.
+  admin.post('/boards/:id/requests/:rid/place', async (req, res) => {
+    const b = boards.requireAdmin(req.params.id, req.user.id);
+    const opts = validate(z.object({ paid: z.boolean().optional(), name: BoardName.optional() }).strict(), req.body || {});
+    const store = requestsFor();
+    const request = store.get(b.id, req.params.rid);
+    if (request.status !== 'pending') throw bad('That request was already handled.');
+    const open = openCells(b.grid);
+    if (request.count > open.length) {
+      throw bad(open.length ? `Only ${open.length} square${open.length === 1 ? ' is' : 's are'} open; this request asks for ${request.count}.` : 'The board is full.');
+    }
+    const name = opts.name || request.name;
+    const cells = open.slice(0, request.count);
+    const grid = b.grid.map(row => row.slice());
+    for (const [r, c] of cells) grid[r][c] = name;
+    let updated = await boards.update(b, req.user.id, { grid }, 'request.placed');
+    if (opts.paid) updated = boards.updatePayments(updated, req.user.id, { squares: cells.map(([r, c]) => ({ r, c, paid: true })) });
+    const done = store.resolve(b.id, request.id, req.user.id, 'placed', cells.map(([r, c]) => ({ r, c })));
+    res.json({ board: updated, request: done, payments: paymentSummary(updated), requests: store.listFor(b.id) });
+  });
+
+  admin.post('/boards/:id/requests/:rid/decline', (req, res) => {
+    const b = boards.requireAdmin(req.params.id, req.user.id);
+    const store = requestsFor();
+    const done = store.resolve(b.id, req.params.rid, req.user.id, 'declined');
+    boards.audit(b.id, req.user.id, 'request.declined', { requestId: done.id, count: done.count });
+    res.json({ request: done, requests: store.listFor(b.id) });
   });
 
   // Payment tracking. Collected outside the app, so allowed after the board locks.
@@ -255,6 +315,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
 
   admin.delete('/boards/:id', (req, res) => {
     const b = boards.requireAdmin(req.params.id, req.user.id);
+    requestsFor().forgetBoard(b.id);
     boards.remove(b, req.user.id);
     if (b.sponsorLogoKey && media) media.delete(b.sponsorLogoKey).catch(() => {});
     res.json({ ok: true });
