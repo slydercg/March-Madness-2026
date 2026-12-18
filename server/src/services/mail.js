@@ -51,3 +51,21 @@ Squares Pool
 https://playsquarespool.com`,
   };
 }
+
+/** The "confirm your address" message sent at sign-up and from Account. */
+export function emailVerificationMessage({ to, link, hours }) {
+  return {
+    to,
+    subject: 'Confirm your email for Squares Pool',
+    text: `Thanks for joining Squares Pool. Please confirm that ${to} is your address by opening this link within ${hours} hours:
+
+${link}
+
+Confirming lets you share boards with your group and recover your account if you forget your password.
+
+If you didn't create a Squares Pool account, you can ignore this email.
+
+Squares Pool
+https://playsquarespool.com`,
+  };
+}

@@ -21,6 +21,7 @@ setInterval(() => {
   db.prepare('DELETE FROM sessions WHERE expires_at < ? OR absolute_expires_at < ?').run(t, t);
   db.prepare('DELETE FROM webauthn_flows WHERE expires_at < ?').run(t);
   db.prepare('DELETE FROM password_resets WHERE expires_at < ?').run(t);
+  db.prepare('DELETE FROM email_verifications WHERE expires_at < ?').run(t);
   app.locals.push.run(hydrate).catch(e => console.error('[push]', e?.message || e));
 }, 3600e3).unref();
 

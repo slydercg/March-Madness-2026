@@ -10,7 +10,8 @@ on device, scraping/DoS, and data exposure in logs.
 | Passwords | scrypt (N=2^15, r=8, p=1, 16-byte salt), timing-safe compare; ≥10 chars + common-password deny list; constant-time path for unknown emails (no enumeration) | `security/crypto.js`, `routes/auth.js` |
 | Brute force | Per-IP limits (20 auth req / 15 min); account lockout after 8 failures for 15 min; generic error messages | `security/middleware.js`, `routes/auth.js` |
 | Passkeys | WebAuthn, `userVerification: required`, discoverable credentials (no allow-list → no email probing), single-use 5-min challenges, counter tracking; native iOS via ASAuthorization (Face ID/Touch ID) | `routes/auth.js`, `ios-plugin/` |
-| Sessions | 256-bit random opaque tokens; only SHA-256 stored; 30-day idle / 90-day absolute expiry; logout, "sign out everywhere", account deletion revoke all | `security/sessions.js` |
+| Sessions | 256-bit random opaque tokens; only SHA-256 stored; 30-day idle / 90-day absolute expiry; logout, "sign out everywhere", account deletion revoke all; Account lists live sessions (device label, last active) and revokes one at a time; a password change or reset ends every other session and rotates the current one | `security/sessions.js`, `routes/auth.js` |
+| Email ownership | Sign-up mails a 32-byte single-use confirmation token (hashed, 24 h); `emailVerified` on the user; `REQUIRE_VERIFIED_EMAIL=1` gates share-link creation on it | `routes/auth.js` |
 | Web session cookie | `HttpOnly`, `Secure` (prod), `SameSite=Lax`, `__Host-` prefix in prod; never readable by JS | `security/sessions.js` |
 | Native session | Bearer token stored in iOS Keychain with `BIOMETRY_CURRENT_SET` access control — unreadable without Face ID, invalidated if biometrics change | `web/js/native.js` |
 | CSRF | Mutations require `X-Requested-With: fetch` (forces CORS preflight), JSON/multipart content types only, Origin allow-list; SameSite cookie | `security/middleware.js` |
@@ -40,7 +41,6 @@ sniffing · security headers · account deletion revokes sessions · no account 
 - `npm audit` in CI + Dependabot: done (`.github/workflows/ci.yml`, `.github/dependabot.yml`). gitleaks scans history in CI. Still to do by hand in GitHub → Settings → Code security: turn on secret scanning, push protection and Dependabot security updates (free on this public repository). Pin the Node base image digest.
 - Off-box encrypted DB backups (Litestream → S3) and a restore drill.
 - Rate limiting is in-process: put the app behind a single instance or move limits to the edge (Cloudflare/WAF) when scaling out.
-- Email verification (the mailer and token table from password reset are ready for it).
 
 ## Password reset
 
@@ -53,6 +53,29 @@ rules, clears the lockout counter, **ends every existing session** for the accou
 `account.password_reset` audit row, and signs the browser or app in. Both endpoints sit behind
 the auth rate limiter; `/forgot` additionally allows 5 requests per IP per hour. Passkeys are
 untouched by a reset.
+
+## Password change and sessions
+
+`POST /api/auth/password` needs the current password (wrong answers count like a failed login
+but never end the session), applies the sign-up password rules, refuses the unchanged password,
+then in one transaction stores the new hash, clears the lockout counter, **deletes every session
+of the account** and writes `account.password_change` to the audit log; the response opens a
+fresh session for the caller, so a token or cookie captured before the change is dead
+afterwards. `GET /api/auth/sessions` lists the account's live sessions with a coarse device
+label derived from the User-Agent recorded at sign-in (never the IP, never the token hash) and
+`DELETE /api/auth/sessions/:id` ends one; ids are random and scoped to the owner, so another
+user's id is a 404.
+
+## Email verification
+
+Sign-up (and "Send the link again" in Account, 5 per IP per hour) mails
+`PUBLIC_ORIGIN/#/verify/<token>`: 32 random bytes, SHA-256 at rest, 24-hour expiry, one live
+token per account, deleted on use. `POST /api/auth/verify` works signed out, marks the account
+verified only if its email still matches the one the token was minted for, and writes
+`account.email_verified` to the audit log. Accounts from before the migration are marked
+verified. Nothing is withheld from an unverified account until `REQUIRE_VERIFIED_EMAIL=1`, which
+turns creating a share link into `403 email_unverified`; that switch waits for Workers Paid,
+since Cloudflare Email Sending on the Free plan only delivers to verified destination addresses.
 
 ## Error monitoring
 

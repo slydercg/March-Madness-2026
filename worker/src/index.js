@@ -90,6 +90,7 @@ class PoolDBBase extends DurableObject {
     this.db.prepare('DELETE FROM sessions WHERE expires_at < ? OR absolute_expires_at < ?').run(t, t);
     this.db.prepare('DELETE FROM webauthn_flows WHERE expires_at < ?').run(t);
     this.db.prepare('DELETE FROM password_resets WHERE expires_at < ?').run(t);
+    this.db.prepare('DELETE FROM email_verifications WHERE expires_at < ?').run(t);
     this.db.prepare('DELETE FROM import_attempts WHERE at < ?').run(new Date(Date.now() - 7 * 86400e3).toISOString());
     this.db.prepare("DELETE FROM square_requests WHERE status <> 'pending' AND resolved_at < ?").run(new Date(Date.now() - 90 * 86400e3).toISOString());
     let next = HOUSEKEEPING_MS;

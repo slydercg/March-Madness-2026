@@ -191,6 +191,26 @@ export const MIGRATIONS = [
   );
   CREATE INDEX square_requests_board ON square_requests(board_id, status, created_at);
   `,
+  // v11: email verification and session hardening. Accounts created before this migration
+  // are treated as verified (they predate the check). Sessions get a public id (so Account
+  // can list and revoke them without touching the token hash) and the device they were
+  // opened from.
+  `
+  ALTER TABLE users ADD COLUMN email_verified_at TEXT;
+  UPDATE users SET email_verified_at = created_at;
+  CREATE TABLE email_verifications (
+    token_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    email TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+  );
+  CREATE INDEX email_verifications_user ON email_verifications(user_id);
+  ALTER TABLE sessions ADD COLUMN id TEXT;
+  ALTER TABLE sessions ADD COLUMN user_agent TEXT;
+  UPDATE sessions SET id = lower(hex(randomblob(8)));
+  CREATE UNIQUE INDEX sessions_id ON sessions(id);
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,

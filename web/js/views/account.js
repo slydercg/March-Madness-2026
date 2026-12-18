@@ -1,6 +1,6 @@
 import { api, isNative, setBearer, getBearer, privacyUrl } from '../api.js';
 import { html } from '../html.js';
-import { fmtDateTime, toast, confirmDialog, openSheet, closeSheet } from '../ui.js';
+import { fmtDateTime, relTime, toast, confirmDialog, openSheet, closeSheet } from '../ui.js';
 import { createPasskey, passkeysSupported } from '../passkeys.js';
 import { biometricAvailable, hasStoredSession, storeSession, clearStoredSession } from '../native.js';
 import { pushSupported, pushWanted, pushPermission, enablePush, disablePush } from '../push.js';
@@ -10,8 +10,8 @@ export const title = 'Account';
 export const back = () => '/boards';
 
 export async function render({ state }) {
-  const [{ passkeys }, bioOk, bioOn, pushPerm] = await Promise.all([
-    api('/auth/passkeys'), biometricAvailable(), hasStoredSession(), pushPermission(),
+  const [{ passkeys }, { sessions }, bioOk, bioOn, pushPerm] = await Promise.all([
+    api('/auth/passkeys'), api('/auth/sessions'), biometricAvailable(), hasStoredSession(), pushPermission(),
   ]);
   const pushOn = pushWanted() && pushPerm === 'granted';
   const u = state.user;
@@ -21,6 +21,19 @@ export async function render({ state }) {
         <h1 class="page-title">${u.displayName}</h1>
         <p class="page-sub">${u.email}${u.isAdmin ? ' · Pool admin' : ''}</p>
       </header>
+
+      ${u.emailVerified ? '' : html`
+        <div class="card card-notice">
+          <div class="card-head"><h2 class="card-title">Confirm your email</h2><span class="pill is-warn">Not confirmed</span></div>
+          <p class="hint">We sent a link to <strong>${u.email}</strong> when you signed up. Confirming lets you share boards and recover your account. Nothing there? Check spam, or send it again.</p>
+          <button class="btn btn-secondary btn-sm" data-action="resend-verify">Send the link again</button>
+        </div>`}
+
+      <div class="card">
+        <div class="card-head"><h2 class="card-title">Password</h2>
+          <button class="btn btn-secondary btn-sm" data-action="change-password">Change password</button></div>
+        <p class="hint">Changing it signs out every other device. This one stays signed in.</p>
+      </div>
 
       <div class="card">
         <div class="card-head"><h2 class="card-title">Passkeys</h2>
@@ -50,10 +63,16 @@ export async function render({ state }) {
         </div>` : ''}
 
       <div class="card">
-        <h2 class="card-title">Sessions</h2>
+        <h2 class="card-title">Where you’re signed in</h2>
+        <ul class="list">${sessions.map((s) => html`
+          <li class="list-row static"><span class="list-main">
+            <span class="list-title">${s.device}${s.current ? html` <span class="pill is-ok">This device</span>` : ''}</span>
+            <span class="list-meta">${s.current ? 'Active now' : 'Last active ' + relTime(s.lastSeenAt)} · signed in ${fmtDateTime(s.createdAt)}</span></span>
+            ${s.current ? '' : html`<button class="btn btn-ghost btn-sm" data-action="revoke-session" data-id="${s.id}">Sign out</button>`}
+          </li>`)}</ul>
         <div class="btn-row">
           <button class="btn btn-secondary" data-action="logout">Sign out</button>
-          <button class="btn btn-secondary" data-action="logout-all">Sign out everywhere</button>
+          ${sessions.length > 1 ? html`<button class="btn btn-secondary" data-action="logout-all">Sign out everywhere</button>` : ''}
         </div>
       </div>
 
@@ -92,6 +111,23 @@ export async function onAction(action, el, ctx) {
     if (!(await confirmDialog('This signs you out on every device, including this one.', { ok: 'Sign out everywhere' }))) return;
     await api('/auth/logout-all', { method: 'POST', body: {} });
     await signedOut(ctx);
+  } else if (action === 'resend-verify') {
+    const r = await api('/auth/verify/resend', { method: 'POST', body: {} });
+    if (r.alreadyVerified) { ctx.setUser({ ...ctx.state.user, emailVerified: true }); toast('Your email is already confirmed.'); ctx.rerender(); return; }
+    toast(`Sent. Check ${ctx.state.user.email} for the link.`, 'success');
+  } else if (action === 'revoke-session') {
+    await api(`/auth/sessions/${encodeURIComponent(el.dataset.id)}`, { method: 'DELETE' });
+    toast('That device was signed out.'); ctx.rerender();
+  } else if (action === 'change-password') {
+    openSheet('Change password', html`
+      <form data-form="change-password" class="form" novalidate>
+        <input type="text" name="username" autocomplete="username" value="${ctx.state.user.email}" hidden>
+        <label class="field"><span>Current password</span><input name="currentPassword" type="password" autocomplete="current-password" required autofocus></label>
+        <label class="field"><span>New password</span><input name="newPassword" type="password" autocomplete="new-password" required minlength="10">
+          <span class="hint">At least 10 characters. A short sentence works well.</span></label>
+        <p class="hint">Saving signs out every other device. Your passkeys keep working.</p>
+        <button class="btn btn-primary btn-block" type="submit">Save new password</button>
+      </form>`);
   } else if (action === 'delete-account') {
     openSheet('Delete account', html`
       <form data-form="delete-account" class="form" novalidate>
@@ -103,6 +139,19 @@ export async function onAction(action, el, ctx) {
 }
 
 export async function onSubmit(form, el, ctx) {
+  if (form === 'change-password') {
+    const f = Object.fromEntries(new FormData(el));
+    const res = await api('/auth/password', { method: 'POST', body: { currentPassword: f.currentPassword, newPassword: f.newPassword, client: isNative() ? 'native' : 'web' } });
+    // This session was rotated: adopt the new token and refresh the Face ID copy of it.
+    if (res.token) {
+      setBearer(res.token);
+      if (await hasStoredSession()) await storeSession(ctx.state.user.email, res.token);
+    }
+    closeSheet();
+    toast('Your password was changed. Other devices were signed out.', 'success');
+    ctx.rerender();
+    return;
+  }
   if (form === 'delete-account') {
     await api('/auth/account', { method: 'DELETE', body: { password: new FormData(el).get('password') } });
     closeSheet();
