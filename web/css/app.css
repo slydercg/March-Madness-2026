@@ -620,3 +620,10 @@ a.pay-chip:hover { border-color: var(--accent); }
 .list-row.is-settled .list-title { color: var(--ink-3); }
 .list-main.as-button { background: none; border: 0; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .sheet-text.is-unpaid { color: var(--warn, #b45309); }
+
+/* ── Bonus rules ──────────────────────────────────────────────────────── */
+.card-subtitle { font-size: var(--fs-md, 15px); font-weight: 600; margin: var(--s4) 0 var(--s1); }
+.rule-help { display: block; font-size: 12px; font-weight: 400; color: var(--ink-3); }
+.pct-in input { width: 64px; }
+.rules { margin: 0 0 var(--s3); padding-left: 18px; font-size: 13px; color: var(--ink-2); display: grid; gap: var(--s2); }
+.unit-extras { display: flex; flex-wrap: wrap; gap: var(--s3); }

@@ -12,13 +12,43 @@ export function emptyGrid() {
   return Array.from({ length: 10 }, () => Array(10).fill(''));
 }
 
+// Bonus rules (payouts.rules): shares of each unit's amount, whole dollars.
+export const TOUCHING_MAX = 4;
+export function bonusAmounts(amount, rules) {
+  const pct = (k) => (rules?.[k]?.enabled ? Math.round(amount * rules[k].percent / 100) : 0);
+  return { reverse: pct('reverse'), touching: pct('touching') };
+}
+
+// The most a board can pay: every unit, plus the reverse square and up to four touching squares.
 export function poolTotal(payouts, eventId = DEFAULT_EVENT, games = []) {
   let total = 0;
   for (const u of unitsFor(eventId, games)) {
     const cfg = payouts.rounds[u.key];
-    if (cfg?.enabled) total += cfg.amount * u.count;
+    if (!cfg?.enabled) continue;
+    const b = bonusAmounts(cfg.amount, payouts.rules);
+    total += (cfg.amount + b.reverse + TOUCHING_MAX * b.touching) * u.count;
   }
   return total;
+}
+
+// Bonus squares for a winning square: the reverse (digits swapped, when different) and the
+// touching squares (no wrap-around). Each carries its own holder and prize.
+export function bonusSquares(board, sq, colScore, rowScore, amount, final) {
+  const rules = board.payouts.rules;
+  const b = bonusAmounts(amount, rules);
+  const out = [];
+  if (b.reverse) {
+    const rev = squareFor(board, rowScore, colScore);
+    if (rev && (rev.row !== sq.row || rev.col !== sq.col)) out.push({ kind: 'reverse', ...rev, prize: final ? b.reverse : null });
+  }
+  if (b.touching) {
+    for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      const row = sq.row + dr, col = sq.col + dc;
+      if (row < 0 || row > 9 || col < 0 || col > 9) continue;
+      out.push({ kind: 'touching', row, col, winDigit: board.winDigits[col], loseDigit: board.loseDigits[row], holder: board.grid[row][col] || '', prize: final ? b.touching : null });
+    }
+  }
+  return out;
 }
 
 /**
@@ -84,24 +114,29 @@ export function computeBoardResults(board, games) {
   const tally = new Map();
   let paid = 0;
 
+  const credit = (holder, prize, payoutKey) => {
+    if (!prize || !holder) return;
+    paid += prize;
+    const t = tally.get(holder) || { name: holder, total: 0, wins: 0, byRound: {} };
+    t.total += prize;
+    t.wins += 1;
+    t.byRound[payoutKey] = (t.byRound[payoutKey] || 0) + prize;
+    tally.set(holder, t);
+  };
+
   const record = (g, payoutKey, unitLabel, final, colScore, rowScore) => {
     const sq = squareFor(board, colScore, rowScore);
     if (!sq) return;
     const cfg = board.payouts.rounds[payoutKey];
     const prize = final && cfg?.enabled ? cfg.amount : null;
+    const extras = cfg?.enabled ? bonusSquares(board, sq, colScore, rowScore, cfg.amount, final) : [];
     results.push({
       gameId: g.id, round: g.round, payoutKey, unitLabel, date: g.date,
       status: final ? 'post' : 'in', home: g.home, away: g.away,
-      winScore: colScore, loseScore: rowScore, ...sq, prize,
+      winScore: colScore, loseScore: rowScore, ...sq, prize, extras,
     });
-    if (prize && sq.holder) {
-      paid += prize;
-      const t = tally.get(sq.holder) || { name: sq.holder, total: 0, wins: 0, byRound: {} };
-      t.total += prize;
-      t.wins += 1;
-      t.byRound[payoutKey] = (t.byRound[payoutKey] || 0) + prize;
-      tally.set(sq.holder, t);
-    }
+    credit(sq.holder, prize, payoutKey);
+    for (const x of extras) credit(x.holder, x.prize, payoutKey);
   };
 
   for (const g of games) {
@@ -149,6 +184,11 @@ export function buildActivity(results, auditRows, tipoff, nowMs, startWord = 'ti
         text: r.prize ? `${who} wins ${money(r.prize)} — ${line} (${r.unitLabel})`
                       : `${who}'s square hit — ${line} (${r.unitLabel}, no payout)`,
       });
+      for (const x of r.extras || []) {
+        if (!x.prize) continue;
+        const kind = x.kind === 'reverse' ? 'the reverse square' : 'a touching square';
+        items.push({ at: r.date, type: 'result', amount: x.prize, text: `${x.holder || 'Unclaimed square'} wins ${money(x.prize)} for ${kind} — ${line} (${r.unitLabel})` });
+      }
     } else {
       items.push({ at: r.date, type: 'live', text: `${who} is holding the square — ${line}, in progress (${r.unitLabel})` });
     }

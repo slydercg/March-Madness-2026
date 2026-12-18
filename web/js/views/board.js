@@ -37,6 +37,19 @@ const ev = () => boardEvent(view);
 const quarters = () => ev().scoring === 'quarters';
 const units = () => ev().payoutUnits || [];
 const keyOf = (r) => String(r.payoutKey ?? r.round);
+const KIND_LABEL = { reverse: 'reverse square', touching: 'touching square' };
+// Every square a result pays or would pay: the winner plus its reverse and touching squares,
+// each as its own record with kind, holder and prize.
+function allWins() {
+  const out = [];
+  for (const r of view.results) {
+    out.push({ ...r, kind: 'win' });
+    for (const x of r.extras || []) out.push({ ...r, ...x, kind: x.kind, extras: undefined });
+  }
+  return out;
+}
+const rulesOf = () => (view.board.payouts && view.board.payouts.rules) || {};
+const ruleOn = (k) => !!(rulesOf()[k] && rulesOf()[k].enabled);
 
 async function load(params) {
   if (params.shareToken) {
@@ -386,9 +399,11 @@ function unitRow(u, g, cfg) {
     meta = html`${scoreText} · Square <span class="num">${squareText(r)}</span>`;
     side = html`<span class="unit-side"><b class="holder">${r.holder || 'Empty square'}</b><span class="muted">—</span></span>`;
   }
+  const extras = r && r.extras ? r.extras.filter((x) => x.prize != null) : [];
   return html`<li class="list-row static unit-row">
     <span class="list-main"><span class="list-title">${label}${cfg.enabled && r ? html` <span class="label-aside muted">${money(cfg.amount)}</span>` : ''}</span>
-      <span class="list-meta">${meta}</span></span>
+      <span class="list-meta">${meta}</span>
+      ${extras.length ? html`<span class="list-meta unit-extras">${extras.map((x) => html`<span>${KIND_LABEL[x.kind]}: <b>${x.holder || 'Empty'}</b> +${money(x.prize)}</span>`)}</span>` : ''}</span>
     ${side}
   </li>`;
 }
@@ -471,7 +486,7 @@ function scoreDigits(n) {
 // ── Grid ──────────────────────────────────────────────────────────────────
 function cellWins() {
   const map = {};
-  for (const r of view.results) {
+  for (const r of allWins()) {
     if (r.row == null || r.col == null) continue;
     const k = r.row + ':' + r.col;
     (map[k] ||= { total: 0, wins: 0, live: false, list: [] });
@@ -558,11 +573,12 @@ function resultLine(r) {
     title = html`${teamName(win)} <span class="num">${r.winScore}</span>, ${teamName(lose)} <span class="num">${r.loseScore}</span>`;
   }
   const live = r.prize == null && r.status === 'in';
+  const kind = r.kind && r.kind !== 'win' ? ` · ${KIND_LABEL[r.kind]}` : '';
   return html`
     <li class="list-row static">
       <span class="list-main">
         <span class="list-title">${title}</span>
-        <span class="list-meta">${label} · ${live ? 'In progress' : new Date(r.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+        <span class="list-meta">${label}${kind} · ${live ? 'In progress' : new Date(r.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
       </span>
       ${live ? liveDot() : r.prize ? html`<span class="prize num">+${money(r.prize)}</span>` : html`<span class="muted">—</span>`}
     </li>`;
@@ -599,7 +615,7 @@ function standingsTab() {
 }
 
 function personSheet(nm) {
-  const list = view.results.filter((r) => r.holder === nm && (quarters() ? r.prize != null : r.status === 'post'));
+  const list = allWins().filter((r) => r.holder === nm && (quarters() ? r.prize != null : r.status === 'post'));
   const total = list.reduce((s, r) => s + (r.prize || 0), 0);
   const word = quarters() ? 'quarter' : 'game';
   openSheet(nm, html`
@@ -629,7 +645,8 @@ function payoutsTab() {
         </button></li>`;
       })}
     </ul>
-    <div class="total-row"><span>Total pool</span><span class="num">${money(view.totals.pool)}</span></div>
+    ${rulesText()}
+    <div class="total-row"><span>${ruleOn('reverse') || ruleOn('touching') ? 'Total pool (up to)' : 'Total pool'}</span><span class="num">${money(view.totals.pool)}</span></div>
     ${view.board.squarePrice ? html`<div class="total-row"><span>Per square</span><span class="num">${money(view.board.squarePrice)}</span></div>
       ${payMethods(view.board.payHandles).length ? html`<p class="pay-how">Pay your organizer: ${payChips()}</p>` : ''}` : ''}
     <p class="fine">${q
@@ -637,13 +654,23 @@ function payoutsTab() {
       : 'When a game ends, the last digit of each team’s score picks one square. Whoever holds it gets that round’s payout.'} Payouts are set by your organizer; this app doesn’t collect or send money.</p>`;
 }
 
+// The board's bonus rules, in words.
+function rulesText() {
+  const r = rulesOf();
+  const parts = [];
+  if (r.reverse && r.reverse.enabled) parts.push(html`<li><b>Reverse square</b> pays ${r.reverse.percent}% of each payout: the square where the two digits are swapped${ev().axis === 'home-away' ? ' (away digit across, home digit down)' : ' (loser’s digit across, winner’s down)'}. If both digits match, there is no reverse.</li>`);
+  if (r.touching && r.touching.enabled) parts.push(html`<li><b>Touching squares</b> pay ${r.touching.percent}% of each payout to each square directly above, below, left and right of the winner. Edges and corners have fewer neighbors.</li>`);
+  if (!parts.length) return '';
+  return html`<h2 class="list-label">Bonus rules</h2><ul class="rules">${parts}</ul>`;
+}
+
 function roundSheet(rk) {
-  const list = view.results.filter((r) => keyOf(r) === String(rk) && r.prize != null);
+  const list = allWins().filter((r) => keyOf(r) === String(rk) && r.prize != null);
   const empty = quarters() ? 'This quarter hasn’t finished yet.' : 'No games in this round have finished yet.';
   openSheet(`${unitName(ev(), rk)} ${quarters() ? 'winner' : 'winners'}`, list.length
     ? html`<ul class="list">${list.map((r) => {
       const sc = unitScore(r) || { home: r.home.score, away: r.away.score };
-      return html`<li class="list-row static"><span class="list-main"><span class="list-title">${r.holder}</span><span class="list-meta">${teamName(r.away)} ${sc.away}, ${teamName(r.home)} ${sc.home}</span></span><span class="prize num">+${money(r.prize || 0)}</span></li>`;
+      return html`<li class="list-row static"><span class="list-main"><span class="list-title">${r.holder || 'Empty square'}${r.kind !== 'win' ? html` <span class="label-aside muted">${KIND_LABEL[r.kind]}</span>` : ''}</span><span class="list-meta">${teamName(r.away)} ${sc.away}, ${teamName(r.home)} ${sc.home}</span></span><span class="prize num">+${money(r.prize || 0)}</span></li>`;
     })}</ul>`
     : html`<p class="muted">${empty}</p>`);
 }

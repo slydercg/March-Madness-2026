@@ -74,15 +74,21 @@ export function createPushService({ db, senders = [createApnsSender()], tourname
       const people = q.users.all(board.id, board.id);
       let n = 0;
       for (const r of results) {
-        if (r.status !== 'post' || !r.prize || !r.holder) continue;
-        const holder = String(r.holder).trim().toLowerCase();
-        for (const u of people) {
-          const name = String(u.display_name).trim().toLowerCase();
-          if (!name || !(holder === name || holder.includes(name) || name.includes(holder))) continue;
-          const money = `$${Number(r.prize).toLocaleString('en-US')}`;
-          if (enqueue({ userId: u.id, boardId: board.id, kind: 'won', dedupeKey: `won:${board.id}:${r.gameId}:${r.payoutKey}:${u.id}`,
-            title: `You won ${money}!`, body: `${board.name}: your square hit for the ${r.unitLabel || 'final'} (${r.winScore}–${r.loseScore}).`,
-            url: boardUrl(board.id) })) n++;
+        if (r.status !== 'post') continue;
+        // The winning square, then any bonus squares (reverse, touching) the board's rules pay.
+        const wins = [{ holder: r.holder, prize: r.prize, key: '', what: 'your square hit' }];
+        for (const x of r.extras || []) wins.push({ holder: x.holder, prize: x.prize, key: `:${x.kind}:${x.row}:${x.col}`, what: x.kind === 'reverse' ? 'your square is the reverse' : 'your square is touching the winner' });
+        for (const w of wins) {
+          if (!w.prize || !w.holder) continue;
+          const holder = String(w.holder).trim().toLowerCase();
+          for (const u of people) {
+            const name = String(u.display_name).trim().toLowerCase();
+            if (!name || !(holder === name || holder.includes(name) || name.includes(holder))) continue;
+            const money = `$${Number(w.prize).toLocaleString('en-US')}`;
+            if (enqueue({ userId: u.id, boardId: board.id, kind: 'won', dedupeKey: `won:${board.id}:${r.gameId}:${r.payoutKey}${w.key}:${u.id}`,
+              title: `You won ${money}!`, body: `${board.name}: ${w.what} for the ${r.unitLabel || 'final'} (${r.winScore}–${r.loseScore}).`,
+              url: boardUrl(board.id) })) n++;
+          }
         }
       }
       return n;

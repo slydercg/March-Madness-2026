@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeBoardResults, squareFor, poolTotal, DEFAULT_PAYOUTS, buildActivity } from '../src/services/pool.js';
+import { computeBoardResults, squareFor, poolTotal, DEFAULT_PAYOUTS, buildActivity, bonusAmounts } from '../src/services/pool.js';
 
 const grid = Array.from({ length: 10 }, (_, r) => Array.from({ length: 10 }, (_, c) => `P${r}${c}`));
 const board = {
@@ -64,4 +64,45 @@ test('activity feed lists results newest first and the lock event', () => {
   assert.match(items[0].text, /P00 wins \$10/);
   assert.ok(items.some(i => i.type === 'locked'));
   assert.ok(items.some(i => i.text === 'Numbers were drawn for the grid'));
+});
+
+test('bonus rules: the reverse square and touching squares share each payout', () => {
+  const b = structuredClone(board);
+  b.payouts.rules = { reverse: { enabled: true, percent: 50 }, touching: { enabled: true, percent: 10 } };
+  // 75-61: win 5 → col 0, lose 1 → row 0 (a corner: only two touching squares).
+  const { results, leaderboard, totals } = computeBoardResults(b, [game('a', 0, 'post', 75, 61, true)]);
+  const r = results[0];
+  assert.equal(r.prize, 10);
+  const rev = r.extras.find(x => x.kind === 'reverse');
+  // Reverse: col digit 1 → col 7, row digit 5 → row 8.
+  assert.deepEqual([rev.row, rev.col, rev.holder, rev.prize], [8, 7, 'P87', 5]);
+  const touch = r.extras.filter(x => x.kind === 'touching');
+  assert.deepEqual(touch.map(x => x.holder).sort(), ['P01', 'P10']);
+  assert.ok(touch.every(x => x.prize === 1));
+  assert.equal(totals.paid, 10 + 5 + 1 + 1);
+  assert.equal(leaderboard.find(p => p.name === 'P87').total, 5);
+  // Live games carry the squares but no prize yet.
+  const live = computeBoardResults(b, [game('b', 1, 'in', 14, 7)]).results[0];
+  assert.ok(live.extras.length >= 3);
+  assert.ok(live.extras.every(x => x.prize === null));
+});
+
+test('bonus rules: no reverse when both digits match; pool total counts the maximum', () => {
+  const b = structuredClone(board);
+  b.payouts.rules = { reverse: { enabled: true, percent: 50 } };
+  const { results } = computeBoardResults(b, [game('a', 6, 'post', 77, 67, true)]); // 7–7
+  assert.equal(results[0].extras.length, 0);
+  // Default NCAA pool is $1,500; each unit's bonus is rounded to whole dollars on its own.
+  const counts = { 0: 4, 1: 32, 2: 16, 3: 8, 4: 4, 5: 2, 6: 1 };
+  const expect = (rules) => Object.entries(b.payouts.rounds).reduce((t, [k, c]) => {
+    const x = bonusAmounts(c.amount, rules);
+    return t + (c.amount + x.reverse + 4 * x.touching) * counts[k];
+  }, 0);
+  assert.equal(poolTotal(b.payouts), expect(b.payouts.rules));
+  assert.ok(poolTotal(b.payouts) > 1500 * 1.49 && poolTotal(b.payouts) < 1500 * 1.51);
+  b.payouts.rules.touching = { enabled: true, percent: 10 };
+  assert.equal(poolTotal(b.payouts), expect(b.payouts.rules));
+  const feed = buildActivity(computeBoardResults(b, [game('a', 0, 'post', 75, 61, true)]).results, [], '2000-01-01T00:00:00Z', Date.now());
+  assert.ok(feed.some(i => /reverse square/.test(i.text)));
+  assert.ok(feed.some(i => /touching square/.test(i.text)));
 });
