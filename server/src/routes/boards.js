@@ -10,10 +10,12 @@ import { computeBoardResults, buildActivity } from '../services/pool.js';
 import { EVENT_IDS, DEFAULT_EVENT, getEvent, gameOption } from '../services/events.js';
 import { importBoardImage, sniffImageType, ImportError } from '../services/boardImport.js';
 import { createImportQuota } from '../services/importQuota.js';
+import { EXT } from '../services/media.js';
+import { randomToken } from '../security/crypto.js';
 
 const shareUrl = token => `${config.publicOrigin}/#/s/${token}`;
 
-export function boardRoutes({ db, boards, tournament, push = null, adStats = null, importQuota = null }) {
+export function boardRoutes({ db, boards, tournament, push = null, adStats = null, importQuota = null, media = null }) {
   const r = express.Router();
   const importQuotaFor = () => (importQuota ??= createImportQuota(db));
 
@@ -192,7 +194,33 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
     const b = boards.requireAdmin(req.params.id, req.user.id);
     const look = validate(z.object({ teamColor: TeamColor.optional(), sponsor: Sponsor.optional() }).strict()
       .refine(p => Object.keys(p).length > 0, 'Nothing to update'), req.body);
-    res.json({ board: boards.updateLook(b, req.user.id, look) });
+    const { droppedLogo, ...board } = boards.updateLook(b, req.user.id, look);
+    if (droppedLogo && media) media.delete(droppedLogo).catch(() => {});
+    res.json({ board });
+  });
+
+  // Sponsor logo: a small square image kept in the media store and shown next to "Presented by".
+  // Cosmetic, so allowed after the lock. The old file goes when a new one lands.
+  const logoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 0 } });
+  admin.post('/boards/:id/sponsor-logo', limiters.upload, logoUpload.single('image'), async (req, res) => {
+    const b = boards.requireAdmin(req.params.id, req.user.id);
+    if (!media) throw new HttpError(503, 'server', 'Logo upload is not configured on this server.');
+    if (!b.sponsor) throw bad('Save the sponsor’s name first, then add the logo.');
+    if (!req.file) throw bad('Choose an image for the logo.');
+    const type = sniffImageType(req.file.buffer);
+    if (!type) throw bad('Use a JPEG, PNG or WebP image.');
+    const key = `sponsor/${b.id}/${randomToken(12)}.${EXT[type]}`;
+    await media.put(key, req.file.buffer, type);
+    const { board, dropped } = boards.setSponsorLogo(b, req.user.id, key);
+    if (dropped) media.delete(dropped).catch(() => {});
+    res.json({ board });
+  });
+
+  admin.delete('/boards/:id/sponsor-logo', async (req, res) => {
+    const b = boards.requireAdmin(req.params.id, req.user.id);
+    const { board, dropped } = boards.setSponsorLogo(b, req.user.id, null);
+    if (dropped && media) media.delete(dropped).catch(() => {});
+    res.json({ board });
   });
 
   // Score-feed health for the admin "Game & score feed" panel. Admins of any board only.
@@ -217,6 +245,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
   admin.delete('/boards/:id', (req, res) => {
     const b = boards.requireAdmin(req.params.id, req.user.id);
     boards.remove(b, req.user.id);
+    if (b.sponsorLogoKey && media) media.delete(b.sponsorLogoKey).catch(() => {});
     res.json({ ok: true });
   });
 

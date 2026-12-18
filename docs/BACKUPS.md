@@ -68,3 +68,7 @@ transaction and refuses a backup newer than the running schema.
   import, BLOBs intact, and import refuses unknown or newer formats.
 - `worker/test/backup.test.mjs` (`npm test` in `worker/`): the R2 job against a fake bucket:
   object keys, gzip metadata, `latest` refresh and 30-day pruning.
+
+## Not covered
+
+Uploaded sponsor logos (the `squares-pool-media` bucket) are not in the export. The database keeps each board's logo key, so after a restore a missing file simply shows no logo until the organizer uploads it again.

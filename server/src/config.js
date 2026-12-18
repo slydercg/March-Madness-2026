@@ -14,6 +14,8 @@ export const config = {
   appleAppId: env.APPLE_APP_ID || null,
   port: Number(env.PORT || 8787),
   dbPath: env.DB_PATH || (isProd ? '/data/pool.db' : './data/pool.db'),
+  // Uploaded files on Node (sponsor logos); Cloudflare uses the MEDIA R2 bucket instead.
+  mediaDir: env.MEDIA_DIR || (isProd ? '/data/media' : './data/media'),
   // Public HTTPS origin of the web app, e.g. https://playsquarespool.com.
   publicOrigin: env.PUBLIC_ORIGIN || 'http://localhost:8787',
   // Origins allowed to make credentialed mutating requests. The iOS app uses

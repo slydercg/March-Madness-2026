@@ -50,6 +50,10 @@ Base path: `/api`. JSON in/out. All timestamps ISO-8601 UTC. Money is integer **
 | GET | `/ads/stats?days=90` | signed in, email in `OWNER_EMAILS` (else 404) | `{days, adsense, houseAds, units:[{unit, kind, impressions, taps, days, firstDay, lastDay}]}` |
 | GET | `/ads.txt` | none | AdSense ownership line; 404 until `ADSENSE_CLIENT` is set |
 
+## Media (public)
+
+`GET /media/<key>` serves uploaded files (sponsor logos) from our own origin with a one-year immutable cache; keys are random. On Cloudflare the Worker reads the `MEDIA` R2 bucket directly; on Node the files live in `MEDIA_DIR` (default `./data/media`, `off` disables uploads). Board JSON carries the path in `sponsor.logo`; the iOS app prefixes it with the API origin. Logo files are not part of the nightly database backup.
+
 ## Backups (public, Cloudflare only)
 - `GET /api/backups` → `{enabled, last: {at, key, bytes, tables} | null}`: when the nightly R2 export last ran and per-table row counts. No data, no auth. Served by the Durable Object itself, not Express; the Node server has no such route. See docs/BACKUPS.md.
 
@@ -111,6 +115,8 @@ Games per round used for pool totals: `{0:4,1:32,2:16,3:8,4:4,5:2,6:1}`.
 | PATCH | `/admin/boards/:id` | any of `{name, grid, winDigits, loseDigits, payouts}` | 423 after tipoff |
 | POST | `/admin/boards/:id/randomize-digits` | – | server CSPRNG shuffle of both axes; 423 after tipoff |
 | PATCH | `/admin/boards/:id/look` | any of `{teamColor: "#rrggbb"\|null, sponsor: {name, url?: "https://…"\|null}\|null}` | `{board}`. Cosmetic, so allowed after tipoff. Sponsor URLs must be https. |
+| POST | `/admin/boards/:id/sponsor-logo` | multipart `image` (jpeg/png/webp ≤ 2 MB) | stores the sponsor's logo (needs a saved sponsor name, else 400) and returns `{board}` with `sponsor.logo` = `/media/sponsor/<boardId>/<random>.<ext>`; a previous logo is deleted. Allowed after lock. 503 when no media store is configured |
+| DELETE | `/admin/boards/:id/sponsor-logo` | – | removes the logo → `{board}`. Clearing the sponsor via `/look` removes it too |
 | PATCH | `/admin/boards/:id/payments` | any of `{squarePrice: 0..10000, payHandles: {venmo?, cashapp?, paypal?, zelle?}\|null, paid: 10×10 booleans, squares: [{r, c, paid}]}` | `{board, payments}`. Payment tracking; allowed after tipoff. Handles are stored without a leading `@`/`$`. `payments` = `{price, handles, sold, paid, unpaid, collected, outstanding, people:[{name, squares, paid, owed, cells:[{r,c,paid}]}]}` (people sorted by amount owed). `GET /admin/boards/:id` returns the same `payments` summary. |
 | DELETE | `/admin/boards/:id` | – | 409 if this is the caller's only board |
 | POST | `/admin/boards/:id/admins` | `{email}` | add co-admin (existing account). Max 2 admins → 409 |

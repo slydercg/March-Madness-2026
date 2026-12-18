@@ -169,6 +169,10 @@ export const MIGRATIONS = [
   CREATE INDEX import_attempts_user ON import_attempts(user_id, at);
   CREATE INDEX import_attempts_board ON import_attempts(board_id, at);
   `,
+  // v9: the sponsor's logo, as a key in the media store (served at /media/<key>).
+  `
+  ALTER TABLE boards ADD COLUMN sponsor_logo TEXT;
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,

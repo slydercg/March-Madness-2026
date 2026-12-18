@@ -542,6 +542,11 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--
 .board > .sponsor { margin: 0 0 var(--s4); }
 a.sponsor:hover .sponsor-name { text-decoration: underline; }
 .sponsor-reach { color: var(--ink-2); }
+.logo-row { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; padding: var(--s3); margin: var(--s2) 0 var(--s3); border: 1px solid var(--line); border-radius: var(--radius); }
+.logo-row .sponsor-logo { width: 44px; height: 44px; }
+.logo-empty { border: 1px dashed var(--line); background: transparent; }
+.logo-text { display: grid; flex: 1; min-width: 160px; font-size: var(--fs-sm); }
+.logo-text .muted { font-size: var(--fs-xs); }
 .sponsor-reach b { color: var(--ink); }
 
 /* ── Ad slot (js/ads.js): one unit above the tab bar, never in the editor ─ */

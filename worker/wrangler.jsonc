@@ -19,7 +19,11 @@
   // The domain must be onboarded under Compute → Email Service → Email Sending first.
   "send_email": [{ "name": "EMAIL" }],
   // Nightly database backups land here (docs/BACKUPS.md). Bucket created Dec 17, 2026.
-  "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "squares-pool-backups" }],
+  "r2_buckets": [
+    { "binding": "BACKUPS", "bucket_name": "squares-pool-backups" },
+    // Uploaded sponsor logos, served at /media/<key> (docs/API.md). Bucket created Dec 18, 2026.
+    { "binding": "MEDIA", "bucket_name": "squares-pool-media" }
+  ],
   "observability": { "enabled": true },
   // Non-secret settings. Secrets: `wrangler secret put ANTHROPIC_API_KEY`, and for push
   // `APNS_TEAM_ID`, `APNS_KEY_ID`, `APNS_PRIVATE_KEY` (the .p8 contents) — see docs/PUSH.md.

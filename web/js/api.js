@@ -62,5 +62,7 @@ export async function api(path, { method = 'GET', body, shareToken, form } = {})
 export const privacyUrl = () => (apiBase() || '') + '/privacy';
 // Printable blank sheet (scripts/print-sheet.mjs) for pools that fill in names on paper.
 export const sheetUrl = () => (apiBase() || '') + '/squares-sheet.pdf';
+// Uploaded files (sponsor logos) are paths like /media/…; the app loads them from the server.
+export const mediaUrl = (path) => (path ? (apiBase() || '') + path : '');
 
 export const client = () => (isNative() ? 'native' : 'web');

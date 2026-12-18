@@ -47,7 +47,7 @@ test('a board made from a template copies names, payouts, look and payment setup
   assert.deepEqual(b.grid, src.grid);
   assert.deepEqual(b.payouts, src.payouts);
   assert.equal(b.teamColor, '#123456');
-  assert.deepEqual(b.sponsor, { name: 'Tony’s Pizza', url: 'https://tonys.example' });
+  assert.deepEqual(b.sponsor, { name: 'Tony’s Pizza', url: 'https://tonys.example', logo: null }); // the logo file is not shared between boards
   assert.equal(b.squarePrice, 10);
   assert.deepEqual(b.payHandles, { venmo: 'tam' });
   assert.equal(b.winDigits, null);
