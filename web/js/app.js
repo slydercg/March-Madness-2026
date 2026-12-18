@@ -16,6 +16,7 @@ import * as boardsView from './views/boards.js';
 import * as boardView from './views/board.js';
 import * as adminView from './views/admin.js';
 import * as editorView from './views/editor.js';
+import * as paymentsView from './views/payments.js';
 import * as accountView from './views/account.js';
 
 export const state = { user: null, view: null, params: {}, booted: false };
@@ -32,6 +33,7 @@ const ROUTES = [
   { re: /^\/s\/([\w-]+)$/, view: boardView, params: (m) => ({ shareToken: m[1] }), public: true },
   { re: /^\/admin$/, view: adminView, admin: true },
   { re: /^\/admin\/b\/([\w-]+)$/, view: editorView, params: (m) => ({ id: m[1] }), admin: true },
+  { re: /^\/admin\/b\/([\w-]+)\/payments$/, view: paymentsView, params: (m) => ({ id: m[1] }), admin: true },
   { re: /^\/account$/, view: accountView },
 ];
 

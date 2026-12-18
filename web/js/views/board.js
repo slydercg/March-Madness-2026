@@ -10,6 +10,7 @@ import {
 } from '../ui.js';
 import { boardEvent } from '../events.js';
 import { applyTeamColor } from '../color.js';
+import { payMethods, balanceFor } from '../pay.js';
 import { winningsFor } from '../status.js';
 import { haptic } from '../native.js';
 
@@ -183,6 +184,7 @@ function youSection() {
           <div><dt>Wins</dt><dd class="num">${wins}</dd></div>
         </dl>
       </div>
+      ${payStatus(findName)}
       ${leading.length ? html`<p class="banner banner-win">${liveDot()} You’re winning ${leading[0].label} right now${leading[0].amount ? html` · <b class="num">${money(leading[0].amount)}</b>` : ''}</p>` : ''}
       ${drawn() ? html`
         <div class="numchips" aria-label="Your numbers">
@@ -192,6 +194,26 @@ function youSection() {
         </div>` : html`<p class="hint">Your numbers appear here once they’re drawn.</p>`}
       ${form}
     </section>`;
+}
+
+// How to pay the organizer, as chips. Links open the payment app; Zelle is text only.
+function payChips() {
+  return html`<span class="pay-methods">${payMethods(view.board.payHandles).map((m) => m.href
+    ? html`<a class="pay-chip" href="${m.href}" target="_blank" rel="noopener noreferrer">${m.label} <b>${m.value}</b></a>`
+    : html`<span class="pay-chip">${m.label} <b>${m.value}</b></span>`)}</span>`;
+}
+
+// Your own balance: squares, what is paid, and where to send the rest. Nobody else's.
+function payStatus(nm) {
+  const b = view.board;
+  if (!b.squarePrice) return '';
+  const bal = balanceFor(b, nm);
+  if (!bal) return '';
+  if (bal.paid === bal.squares) return html`<p class="pay-line is-paid">All ${bal.squares} square${bal.squares === 1 ? '' : 's'} paid. Thanks!</p>`;
+  return html`<div class="pay-line">
+    <p><b class="num">${money(bal.owed)}</b> due for ${bal.squares - bal.paid} of ${bal.squares} square${bal.squares === 1 ? '' : 's'} at ${money(b.squarePrice)} each.</p>
+    ${payMethods(b.payHandles).length ? html`<p class="pay-how">Pay your organizer: ${payChips()}</p>` : ''}
+  </div>`;
 }
 
 // Squares that are winning a game or quarter in progress.
@@ -516,8 +538,10 @@ function cellSheet(ri, ci) {
     : ax.homeAway && !ax.named ? `Home ends in ${b.winDigits[ci]}, away ends in ${b.loseDigits[ri]}`
     : ax.homeAway ? `${ax.col} ends in ${b.winDigits[ci]}, ${ax.row} ends in ${b.loseDigits[ri]}`
     : `Winner ends in ${b.winDigits[ci]}, loser ends in ${b.loseDigits[ri]}`;
+  const paidLine = b.squarePrice && b.grid[ri][ci] ? html`<p class="sheet-text ${b.paid[ri][ci] ? 'is-paid' : 'is-unpaid'}">${b.paid[ri][ci] ? 'Paid' : `Not paid yet · ${money(b.squarePrice)}`}</p>` : '';
   openSheet(nm, html`
     <p class="sheet-text">${digits}</p>
+    ${paidLine}
     ${list.length ? html`<ul class="list">${list.map(resultLine)}</ul>` : html`<p class="muted">${quarters() ? 'No quarter has landed on this square yet.' : 'No games have landed on this square yet.'}</p>`}
   `);
 }
@@ -606,6 +630,8 @@ function payoutsTab() {
       })}
     </ul>
     <div class="total-row"><span>Total pool</span><span class="num">${money(view.totals.pool)}</span></div>
+    ${view.board.squarePrice ? html`<div class="total-row"><span>Per square</span><span class="num">${money(view.board.squarePrice)}</span></div>
+      ${payMethods(view.board.payHandles).length ? html`<p class="pay-how">Pay your organizer: ${payChips()}</p>` : ''}` : ''}
     <p class="fine">${q
       ? 'At the end of each quarter, the last digit of each team’s total score picks one square. Whoever holds it gets that quarter’s payout. Overtime counts toward the final score.'
       : 'When a game ends, the last digit of each team’s score picks one square. Whoever holds it gets that round’s payout.'} Payouts are set by your organizer; this app doesn’t collect or send money.</p>`;

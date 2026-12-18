@@ -39,6 +39,27 @@ export const Sponsor = z.object({
 }).strict().nullable();
 export const Payouts = z.object({ rounds: z.record(z.string().max(8), RoundCfg) }).strict();
 
+// Payment tracking (docs/API.md "Payments"). Whole dollars, like payouts.
+export const SquarePrice = z.number().int().min(0).max(10000);
+const Handle = z.string().trim().max(60).transform(s => s.replace(/^@+/, '')).nullable();
+export const PayHandles = z.object({
+  venmo: Handle.optional(), cashapp: Handle.optional(), paypal: Handle.optional(), zelle: Handle.optional(),
+}).strict();
+export const PaidGrid = z.array(z.array(z.boolean()).length(10)).length(10);
+export const PaidSquares = z.array(z.object({ r: z.number().int().min(0).max(9), c: z.number().int().min(0).max(9), paid: z.boolean() }).strict()).min(1).max(100);
+
+const emptyPaid = () => Array.from({ length: 10 }, () => Array(10).fill(false));
+export function parsePaid(str) {
+  if (!str || str.length !== 100) return emptyPaid();
+  return Array.from({ length: 10 }, (_, r) => Array.from({ length: 10 }, (_, c) => str[r * 10 + c] === '1'));
+}
+export const serializePaid = grid => grid.map(row => row.map(v => (v ? '1' : '0')).join('')).join('');
+const cleanHandles = h => {
+  const out = {};
+  for (const k of ['venmo', 'cashapp', 'paypal', 'zelle']) if (h && h[k]) out[k] = h[k];
+  return Object.keys(out).length ? out : null;
+};
+
 export function hydrate(row) {
   if (!row) return null;
   return {
@@ -54,6 +75,9 @@ export function hydrate(row) {
     payouts: JSON.parse(row.payouts),
     teamColor: row.team_color || null,
     sponsor: row.sponsor_name ? { name: row.sponsor_name, url: row.sponsor_url || null } : null,
+    squarePrice: row.square_price || 0,
+    payHandles: row.pay_handles ? JSON.parse(row.pay_handles) : null,
+    paid: parsePaid(row.paid_squares),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -203,6 +227,23 @@ export function createBoardStore(db, tournament) {
         .run(next.teamColor, next.sponsor ? next.sponsor.name : null, next.sponsor ? next.sponsor.url || null : null,
           now().toISOString(), board.id);
       audit(board.id, userId, 'board.look_changed', { fields: Object.keys(look) });
+      return this.get(board.id);
+    },
+
+    // Payment tracking: price, handles and paid flags. Money is collected outside the app, so
+    // this stays editable after the board locks (people pay up during the games).
+    updatePayments(board, userId, patch) {
+      const next = {
+        squarePrice: patch.squarePrice !== undefined ? patch.squarePrice : board.squarePrice,
+        payHandles: patch.payHandles !== undefined ? cleanHandles(patch.payHandles) : board.payHandles,
+        paid: patch.paid !== undefined ? patch.paid.map(r => [...r]) : board.paid.map(r => [...r]),
+      };
+      for (const sq of patch.squares || []) next.paid[sq.r][sq.c] = sq.paid;
+      db.prepare('UPDATE boards SET square_price = ?, pay_handles = ?, paid_squares = ?, updated_at = ? WHERE id = ?')
+        .run(next.squarePrice, next.payHandles ? JSON.stringify(next.payHandles) : null, serializePaid(next.paid), now().toISOString(), board.id);
+      const changed = Object.keys(patch).filter(k => patch[k] !== undefined);
+      if (patch.squares) changed.push(`${patch.squares.length} square${patch.squares.length === 1 ? '' : 's'}`);
+      audit(board.id, userId, 'board.payments', { fields: changed });
       return this.get(board.id);
     },
 
