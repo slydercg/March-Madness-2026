@@ -14,6 +14,7 @@ import { pushRoutes } from './routes/push.js';
 import { reportRoutes } from './routes/report.js';
 import { adsRoutes } from './routes/ads.js';
 import { createAdStats } from './services/ads.js';
+import { createDiskMedia, mediaHeaders, KEY_RE } from './services/media.js';
 
 // webRoot: directory of the static client. Pass null on Cloudflare, where Workers
 // Assets serves web/ and this app only handles /api, /healthz and /.well-known.
@@ -21,8 +22,14 @@ import { createAdStats } from './services/ads.js';
 // push: a push service from services/push.js; app.locals.push exposes it to the housekeeping job.
 // report(err, context): unexpected server errors and client error reports go here (the Worker
 // forwards them to Sentry; Node only logs). context: { method, path, userId } or a client report.
+// Node keeps uploads next to the database; set MEDIA_DIR to move them, or 'off' to disable.
+function defaultMedia() {
+  if (config.onCloudflare || config.mediaDir === 'off') return null;
+  return createDiskMedia(config.mediaDir);
+}
+
 export function createApp({ db, tournament = createFeedService(), webRoot, captcha = createCaptcha(),
-  mail = createMailer(), push = createPushService({ db, tournament }), report = null }) {
+  mail = createMailer(), push = createPushService({ db, tournament }), report = null, media = defaultMedia() }) {
   const app = express();
   const boards = createBoardStore(db, tournament);
   const adStats = createAdStats(db);
@@ -69,6 +76,14 @@ export function createApp({ db, tournament = createFeedService(), webRoot, captc
   });
 
   app.get('/healthz', (_req, res) => res.json({ ok: true }));
+  // Uploaded files (sponsor logos). On Cloudflare the Worker serves these itself from R2.
+  app.get('/media/*key', async (req, res) => {
+    const key = [].concat(req.params.key).join('/');
+    const f = media && KEY_RE.test(key) ? await media.get(key) : null;
+    if (!f) return res.sendStatus(404);
+    res.set(mediaHeaders(f.type));
+    res.send(Buffer.from(f.body));
+  });
   // AdSense ownership proof; only exists once a publisher id is configured (docs/ADS.md).
   app.get('/ads.txt', (_req, res) => {
     if (!config.ads.adsenseClient) return res.sendStatus(404);
@@ -87,7 +102,7 @@ export function createApp({ db, tournament = createFeedService(), webRoot, captc
   app.use('/api/auth', authRoutes({ db, boards, captcha, mail }));
   app.use('/api', pushRoutes({ push }));
   app.use('/api', reportRoutes({ report }));
-  app.use('/api', boardRoutes({ db, boards, tournament, push, adStats }));
+  app.use('/api', boardRoutes({ db, boards, tournament, push, adStats, media }));
   app.use('/api', adsRoutes({ boards, adStats }));
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'not_found', 'Not found.')));
 

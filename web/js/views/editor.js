@@ -1,7 +1,7 @@
 // Board editor (admins only). Content edits are refused by the server after
 // the event starts (423); the UI mirrors that by disabling inputs and saying why.
 
-import { api, sheetUrl } from '../api.js';
+import { api, sheetUrl, mediaUrl } from '../api.js';
 import { html, mount, raw } from '../html.js';
 import {
   money, axes, fmtDayLong, fmtTime, fmtDateTime, fmtWhen, relTime, openSheet, closeSheet, toast,
@@ -369,6 +369,14 @@ function lookCard() {
       <label class="field"><span>Sponsor website (optional)</span>
         <input name="sponsorUrl" type="url" maxlength="200" value="${sp.url || ''}" placeholder="https://" inputmode="url"></label>
       <p class="hint">Shown as one “Presented by” line at the top of the board. You can change this after the board locks.</p>
+      ${sp.name ? html`
+        <div class="logo-row">
+          ${sp.logo ? html`<img class="sponsor-logo logo-preview" src="${mediaUrl(sp.logo)}" alt="Current sponsor logo" width="36" height="36">` : html`<span class="sponsor-logo logo-empty" aria-hidden="true"></span>`}
+          <span class="logo-text"><b>Logo</b><span class="muted">${sp.logo ? 'Shows next to the sponsor’s name.' : 'Optional. Square works best, JPEG, PNG or WebP, up to 2 MB.'}</span></span>
+          <label class="btn btn-secondary btn-sm">${sp.logo ? 'Replace' : 'Upload logo'}
+            <input class="visually-hidden-file" type="file" accept="image/jpeg,image/png,image/webp" data-action-change="sponsor-logo"></label>
+          ${sp.logo ? html`<button class="btn btn-ghost btn-sm" type="button" data-action="remove-logo">Remove</button>` : ''}
+        </div>` : html`<p class="hint muted">Save a sponsor name to add their logo.</p>`}
       ${data.sponsorStats && (data.sponsorStats.impressions || data.sponsorStats.taps) ? html`
         <p class="hint sponsor-reach">Your sponsor line has been seen <b class="num">${data.sponsorStats.impressions.toLocaleString('en-US')}</b> ${data.sponsorStats.impressions === 1 ? 'time' : 'times'}${sp.url ? html` and tapped <b class="num">${data.sponsorStats.taps.toLocaleString('en-US')}</b> ${data.sponsorStats.taps === 1 ? 'time' : 'times'}` : ''}. Good to pass along to them.</p>` : ''}
       <button class="btn btn-secondary btn-sm" type="submit">Save color and sponsor</button>
@@ -724,6 +732,19 @@ function updateSold() {
 }
 
 export async function onChange(t, ctx) {
+  if (t.dataset && t.dataset.actionChange === 'sponsor-logo') {
+    const file = t.files && t.files[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) { toast('That image is over 2 MB. Try a smaller one.', 'error'); t.value = ''; return; }
+    const form = new FormData();
+    form.append('image', file);
+    try {
+      await api(`/admin/boards/${data.board.id}/sponsor-logo`, { method: 'POST', form });
+      await reload();
+      toast('Logo added.');
+    } catch (e) { toast(errorText(e), 'error'); }
+    return;
+  }
   if (t.closest && t.closest('#look-card')) {
     if (t.name === 'customColor') { const r = t.form.querySelector('input[name="teamColor"]:checked'); if (r) r.checked = false; }
     t.form.querySelectorAll('.swatch').forEach((l) => l.classList.toggle('is-on', !!l.querySelector('input:checked') || (t.name === 'customColor' && l.classList.contains('is-custom'))));
@@ -883,6 +904,9 @@ export async function onAction(action, el, ctx) {
     await api(`/admin/boards/${id}/admins/${el.dataset.id}`, { method: 'DELETE' });
     await reload(); await refreshUser(); toast('Admin removed.');
     if (!ctx.state.user || !data.admins.some((a) => a.id === ctx.state.user.id)) ctx.go('/boards');
+  } else if (action === 'remove-logo') {
+    await api(`/admin/boards/${data.board.id}/sponsor-logo`, { method: 'DELETE' });
+    await reload(); toast('Logo removed.');
   } else if (action === 'delete-board') {
     if (!(await confirmDialog(`Delete “${data.board.name}”? This can’t be undone.`, { ok: 'Delete board', danger: true }))) return;
     await api(`/admin/boards/${id}`, { method: 'DELETE' });

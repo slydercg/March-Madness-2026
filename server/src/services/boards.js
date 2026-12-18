@@ -80,7 +80,8 @@ export function hydrate(row) {
     loseDigits: row.lose_digits ? JSON.parse(row.lose_digits) : null,
     payouts: JSON.parse(row.payouts),
     teamColor: row.team_color || null,
-    sponsor: row.sponsor_name ? { name: row.sponsor_name, url: row.sponsor_url || null } : null,
+    sponsor: row.sponsor_name ? { name: row.sponsor_name, url: row.sponsor_url || null, logo: row.sponsor_logo ? `/media/${row.sponsor_logo}` : null } : null,
+    sponsorLogoKey: row.sponsor_logo || null,
     squarePrice: row.square_price || 0,
     payHandles: row.pay_handles ? JSON.parse(row.pay_handles) : null,
     paid: parsePaid(row.paid_squares),
@@ -236,11 +237,23 @@ export function createBoardStore(db, tournament) {
         teamColor: look.teamColor !== undefined ? look.teamColor : board.teamColor,
         sponsor: look.sponsor !== undefined ? look.sponsor : board.sponsor,
       };
-      db.prepare('UPDATE boards SET team_color = ?, sponsor_name = ?, sponsor_url = ?, updated_at = ? WHERE id = ?')
-        .run(next.teamColor, next.sponsor ? next.sponsor.name : null, next.sponsor ? next.sponsor.url || null : null,
+      // Clearing the sponsor drops its logo too; the caller deletes the file (see droppedLogo).
+      const keepLogo = next.sponsor ? board.sponsorLogoKey : null;
+      db.prepare('UPDATE boards SET team_color = ?, sponsor_name = ?, sponsor_url = ?, sponsor_logo = ?, updated_at = ? WHERE id = ?')
+        .run(next.teamColor, next.sponsor ? next.sponsor.name : null, next.sponsor ? next.sponsor.url || null : null, keepLogo,
           now().toISOString(), board.id);
       audit(board.id, userId, 'board.look_changed', { fields: Object.keys(look) });
-      return this.get(board.id);
+      const updated = this.get(board.id);
+      updated.droppedLogo = keepLogo ? null : board.sponsorLogoKey;
+      return updated;
+    },
+
+    // The sponsor logo lives in the media store; the board keeps only its key. Returns the
+    // board and the key that is no longer referenced, for the caller to delete.
+    setSponsorLogo(board, userId, key) {
+      db.prepare('UPDATE boards SET sponsor_logo = ?, updated_at = ? WHERE id = ?').run(key, now().toISOString(), board.id);
+      audit(board.id, userId, key ? 'board.logo_set' : 'board.logo_removed');
+      return { board: this.get(board.id), dropped: board.sponsorLogoKey && board.sponsorLogoKey !== key ? board.sponsorLogoKey : null };
     },
 
     // Payment tracking: price, handles and paid flags. Money is collected outside the app, so

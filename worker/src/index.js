@@ -12,6 +12,7 @@ import { createPushService } from '../../server/src/services/push.js';
 import { hydrate } from '../../server/src/services/boards.js';
 import { runBackup } from './backup.js';
 import { staticHeaders, FRAMEABLE_PAGES } from '../../server/src/security/headers.js';
+import { createBucketMedia, mediaHeaders, KEY_RE } from '../../server/src/services/media.js';
 import { DoDatabase, migrate } from './do-sqlite.js';
 import WEB_FILES from './web-files.js';
 
@@ -66,7 +67,8 @@ class PoolDBBase extends DurableObject {
     // Email Service binding (wrangler.jsonc "send_email"). Absent locally: the mailer then logs.
     const mail = createMailer({ send: env.EMAIL ? (m) => env.EMAIL.send(m) : null });
     this.push = createPushService({ db: this.db, tournament: feeds });
-    currentApp = createApp({ db: this.db, tournament: feeds, webRoot: null, mail, push: this.push, report: env.SENTRY_DSN ? reportToSentry : null });
+    currentApp = createApp({ db: this.db, tournament: feeds, webRoot: null, mail, push: this.push, report: env.SENTRY_DSN ? reportToSentry : null,
+      media: env.MEDIA ? createBucketMedia(env.MEDIA) : null });
     server ??= createServer((req, res) => currentApp(req, res)).listen(APP_PORT);
   }
 
@@ -136,6 +138,8 @@ export default Sentry.withSentry(sentryOptions, {
     // Printed on the squares sheet's QR code. Points at sign-in today; once the iOS app is
     // in the App Store this becomes the smart link (Universal Link / App Store fallback).
     if (url.pathname === '/app') return Response.redirect(url.origin + '/#/signin', 302);
+    // Uploaded files (sponsor logos) straight from R2, without a trip through the Durable Object.
+    if (url.pathname.startsWith('/media/')) return serveMedia(request, url.pathname.slice(7), env);
     if (DYNAMIC.test(url.pathname)) {
       // One database for the whole app. Boards are isolated by id inside it, exactly as on Node.
       return env.POOL_DB.get(env.POOL_DB.idFromName('main')).fetch(request);
@@ -143,6 +147,13 @@ export default Sentry.withSentry(sentryOptions, {
     return serveStatic(request, url.pathname, env);
   },
 });
+
+async function serveMedia(request, key, env) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
+  const f = env.MEDIA && KEY_RE.test(key) ? await createBucketMedia(env.MEDIA).get(key) : null;
+  if (!f) return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  return new Response(request.method === 'HEAD' ? null : f.body, { headers: mediaHeaders(f.type) });
+}
 
 const decoded = new Map();
 

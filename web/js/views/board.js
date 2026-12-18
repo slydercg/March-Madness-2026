@@ -2,7 +2,7 @@
 // Used for signed-in viewers/admins (#/b/:id) and share links (#/s/:token).
 // Designed for the 10-second check-in: "where are my squares, and am I winning?"
 
-import { api } from '../api.js';
+import { api, mediaUrl } from '../api.js';
 import { html, mount } from '../html.js';
 import {
   money, unitName, axes, fmtDayLong, fmtTime, dayKey, relTime, openSheet, toast,
@@ -113,7 +113,7 @@ function shell(state) {
 function sponsorSlot(b) {
   const sp = b.sponsor;
   if (!sp) return '';
-  const inner = html`<span class="sponsor-label">Presented by</span><span class="sponsor-name">${sp.name}</span>`;
+  const inner = html`${sp.logo ? html`<img class="sponsor-logo" src="${mediaUrl(sp.logo)}" alt="" width="36" height="36" loading="lazy">` : ''}<span class="sponsor-label">Presented by</span><span class="sponsor-name">${sp.name}</span>`;
   return sp.url
     ? html`<a class="sponsor" href="${sp.url}" target="_blank" rel="sponsored noopener noreferrer" data-ad-unit="sponsor:${b.id}">${inner}</a>`
     : html`<p class="sponsor" data-ad-unit="sponsor:${b.id}">${inner}</p>`;
