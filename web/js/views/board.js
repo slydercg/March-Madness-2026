@@ -173,7 +173,7 @@ function requestCard() {
   return html`
     <section class="ask ${onBoard ? 'is-quiet' : ''}" aria-label="Get squares">
       <div class="ask-main">
-        <b>${onBoard ? 'Want more?' : 'Want in?'}</b> <span class="num">${open}</span> square${open === 1 ? '' : 's'} still open${price ? html` at <span class="num">${money(price)}</span> each` : ''}.
+        <span><b>${onBoard ? 'Want more?' : 'Want in?'}</b> <span class="num">${open}</span> square${open === 1 ? '' : 's'} still open${price ? html` at <span class="num">${money(price)}</span> each` : ''}.</span>
         ${onBoard ? '' : html`<span class="muted">Ask your organizer to add you; no account needed.</span>`}
       </div>
       <button class="btn ${onBoard ? 'btn-secondary' : 'btn-primary'} btn-sm" data-action="request">${onBoard ? 'Ask for more' : 'Get squares'}</button>
