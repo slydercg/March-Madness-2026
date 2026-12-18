@@ -3,10 +3,11 @@
 import { config } from '../config.js';
 
 // Google AdSense, on the website only and only once a publisher id is configured (docs/ADS.md).
+// The Worker puts Google's script tag in the page head as soon as the id is set (site verification).
 // Google's policy does not allow AdSense inside iframes, so the ad script runs on the page and
 // these hosts join the policy. The creatives themselves render inside Google's own cross-origin
 // frames, which this policy does not govern. Without a publisher id none of this is sent.
-const ADSENSE = config.ads.adsenseClient && config.ads.adsenseSlot ? {
+const ADSENSE = config.ads.adsenseClient ? {
   scriptSrc: ['https://pagead2.googlesyndication.com', 'https://googleads.g.doubleclick.net', 'https://tpc.googlesyndication.com',
     'https://www.googletagservices.com', 'https://adservice.google.com', 'https://ep2.adtrafficquality.google'],
   frameSrc: ['https://googleads.g.doubleclick.net', 'https://tpc.googlesyndication.com', 'https://*.safeframe.googlesyndication.com',

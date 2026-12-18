@@ -140,7 +140,7 @@ export default Sentry.withSentry(sentryOptions, {
       // One database for the whole app. Boards are isolated by id inside it, exactly as on Node.
       return env.POOL_DB.get(env.POOL_DB.idFromName('main')).fetch(request);
     }
-    return serveStatic(request, url.pathname);
+    return serveStatic(request, url.pathname, env);
   },
 });
 
@@ -152,7 +152,7 @@ function newNonce() {
 }
 
 // Serves the embedded client with the same security headers the Node server sends.
-function serveStatic(request, path) {
+function serveStatic(request, path, env = {}) {
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
   // Clean URLs for standalone pages: /privacy serves privacy.html.
   const key = path === '/' ? '/index.html' : (!WEB_FILES[path] && WEB_FILES[path + '.html'] ? path + '.html' : path);
@@ -174,5 +174,19 @@ function serveStatic(request, path) {
     if (request.headers.get('If-None-Match') === file.etag) return new Response(null, { status: 304, headers });
   }
   if (!decoded.has(key)) decoded.set(key, Uint8Array.from(atob(file.b64), c => c.charCodeAt(0)));
-  return new Response(request.method === 'HEAD' ? null : decoded.get(key), { headers });
+  if (request.method === 'HEAD') return new Response(null, { headers });
+  if (key === '/index.html' && env.ADSENSE_CLIENT) return new Response(withAdsenseTag(decoded.get(key), env.ADSENSE_CLIENT), { headers });
+  return new Response(decoded.get(key), { headers });
+}
+
+// Google's AdSense snippet goes in the <head> of the website's pages, where Google looks for it
+// to verify the site. Only the Worker adds it, so the copy of index.html bundled into the iOS app
+// never carries it (Google's policy keeps AdSense out of app web views). docs/ADS.md.
+const htmlText = new Map();
+function withAdsenseTag(bytes, clientId) {
+  if (!htmlText.has(clientId)) {
+    const tag = `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(clientId)}" crossorigin="anonymous"></script>`;
+    htmlText.set(clientId, new TextDecoder().decode(bytes).replace('<title>', tag + '\n  <title>'));
+  }
+  return htmlText.get(clientId);
 }
