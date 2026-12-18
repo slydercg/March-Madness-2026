@@ -39,6 +39,9 @@
     "APNS_BUNDLE_ID": "com.playsquarespool.app",
     // Sentry project slyder-consulting-group/squares-pool. A DSN is a public key, not a secret;
     // clear it to turn error monitoring off.
-    "SENTRY_DSN": "https://37b60894a3637d14876d89374e3dc347@o4511510384214016.ingest.us.sentry.io/4512619338792960"
+    "SENTRY_DSN": "https://37b60894a3637d14876d89374e3dc347@o4511510384214016.ingest.us.sentry.io/4512619338792960",
+    // Google AdSense publisher id (public). Serves /ads.txt for site verification; ads and the
+    // wider CSP start only once ADSENSE_SLOT is set as well (docs/ADS.md).
+    "ADSENSE_CLIENT": "ca-pub-6698652009485251"
   }
 }
