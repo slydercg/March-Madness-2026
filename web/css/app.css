@@ -72,6 +72,12 @@ button, input, select { font: inherit; color: inherit; }
   margin: var(--s4) 0 var(--s2); display: flex; align-items: baseline; gap: var(--s2);
 }
 .label-aside { font-weight: 500; color: var(--ink-3); }
+.past-pools > summary { cursor: pointer; list-style: none; -webkit-user-select: none; user-select: none; }
+.past-pools > summary::-webkit-details-marker { display: none; }
+.past-pools > summary:hover .label-aside { color: var(--ink-2); }
+.past-pools > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.past-pools .when-open, .past-pools[open] .when-closed { display: none; }
+.past-pools[open] .when-open { display: inline; }
 .fine { font-size: 13px; color: var(--ink-3); }
 .hint { font-size: 13px; color: var(--ink-3); }
 .stack { display: grid; gap: var(--s2); }

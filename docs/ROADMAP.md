@@ -34,7 +34,7 @@ need email and push plumbing that later phases reuse.
 | App Store smart link | 0.5 day | Blocked on Apple | `/app` becomes a Universal Link with App Store fallback once the app is live. Needs the Apple ID number from App Store Connect. |
 | Android | 5 days | Not started | Capacitor Android target, Play listing, Digital Asset Links for passkeys. Push via Firebase (the same outbox feeds it). |
 | Accessibility pass | 2 days | Not started | Dynamic Type, VoiceOver labels on the grid, focus order in sheets, reduced motion already honored. |
-| Season archive | 1 day | Not started | Finished boards move to a "Past pools" list and stay viewable through the share link. |
+| Season archive | 1 day | Built | Boards whose season has rolled over, or whose games are all final, are flagged `past`: "My boards" files them under a collapsible "Past pools" list (open when nothing current remains), the board page says "Season over", and share links keep working. Past boards still serve as templates for the new season. |
 
 ## Ongoing
 
