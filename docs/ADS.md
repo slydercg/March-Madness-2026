@@ -51,10 +51,13 @@ list is logged and ignored rather than half-applied. On Cloudflare the value is 
    the privacy page (already updated) and some real content on the site.
 2. In AdSense, block the categories listed in MONETIZATION.md (gambling, sportsbooks, alcohol,
    dating) under Brand safety → Content → Blocking controls, and create one **display ad unit**.
-3. Set two vars: `ADSENSE_CLIENT` (`ca-pub-…`) and `ADSENSE_SLOT` (the unit's number). Deploy.
-   `GET /ads.txt` then answers with the ownership line Google checks, and the security policy
-   gains Google's ad hosts (see `server/src/security/headers.js`). Nothing about Google is sent
-   until both vars are set.
+3. Set `ADSENSE_CLIENT` (`ca-pub-…`) and deploy. The Worker then puts Google's script tag in
+   the head of every page it serves (the iOS app's bundled copy of the page never gets it),
+   `GET /ads.txt` answers with the ownership line, the `google-adsense-account` meta tag is in
+   the page, and the security policy gains Google's ad hosts (`server/src/security/headers.js`).
+   Any of Google's three verification methods works. Once the site is approved, set
+   `ADSENSE_SLOT` (the ad unit's number) and deploy again: that is when ads appear in the slot.
+   With neither var set, nothing about Google is sent.
 4. Watch the browser console on a board page for a few days: if Google adds a host we have not
    listed, the policy blocks it and the console names it. Add it to the `ADSENSE` block in
    `headers.js`.
