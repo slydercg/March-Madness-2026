@@ -112,6 +112,7 @@ export const EVENTS = {
     seasonLabel: (s) => `${s} tournament`,
     projectedTipoff: (s) => ncaa.projectedTipoff(s),
     endpoint: 'mens-college-basketball scoreboard (tournament days)',
+    backup: 'basketball', // NCAA.com scoreboard, used when ESPN is down
     requests: (s) => ncaa.scanDays(s).map(day => ({
       url: `${ESPN}/basketball/mens-college-basketball/scoreboard?dates=${day.replaceAll('-', '')}&groups=100&limit=200`,
       day,
@@ -128,6 +129,7 @@ export const EVENTS = {
     seasonLabel: (s) => `${s}–${String(s + 1).slice(2)} College Football Playoff`,
     projectedTipoff: (s) => `${s}-12-19T17:00:00.000Z`,
     endpoint: 'college-football scoreboard (postseason)',
+    backup: 'football',
     requests: (s) => [{ url: `${ESPN}/football/college-football/scoreboard?seasontype=3&dates=${s}&groups=80&limit=300` }],
     parse: (data, s) => parseFootball(data, s, ev => cfpRound(headlineOf(ev))),
   },
@@ -144,6 +146,7 @@ export const EVENTS = {
     // Before ESPN lists the title game: the second Monday of January, 7:30 PM ET.
     projectedTipoff: (s) => projectedCfpFinal(s),
     endpoint: 'college-football scoreboard (postseason)',
+    backup: 'football',
     requests: (s) => [{ url: `${ESPN}/football/college-football/scoreboard?seasontype=3&dates=${s}&groups=80&limit=300` }],
     parse: (data, s) => parseFootball(data, s, ev => cfpRound(headlineOf(ev))),
   },

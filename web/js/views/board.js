@@ -96,6 +96,7 @@ function shell(state) {
         ${canSave ? html`<button class="btn btn-primary btn-sm" data-action="follow">Save to my boards</button>` : ''}
       </header>
       ${sponsorSlot(b)}
+      ${delayBanner()}
       ${oweBanner()}
       ${view.role === 'link' && !state.user ? html`
         <p class="banner">You’re viewing a read-only link. <a href="#/signup">Create an account</a> to keep this board in one place.</p>` : ''}
@@ -286,6 +287,17 @@ function youSection() {
         </div>` : html`<p class="hint">Your numbers appear here once they’re drawn.</p>`}
       ${form}
     </section>`;
+}
+
+// Scores are not keeping up: ESPN is failing and the backup has not taken over (or there is
+// no backup for this sport). Winners and payouts freeze until a feed answers again.
+function delayBanner() {
+  const f = view.feed || {};
+  if (f.provider === 'ncaa') {
+    return html`<p class="banner banner-delay" role="status">${liveDot()} Live scores are coming from NCAA.com while ESPN is down. Quarter-by-quarter payouts catch up when ESPN returns.</p>`;
+  }
+  if (!f.delayed) return '';
+  return html`<p class="banner banner-delay" role="status">Scores delayed · last update ${relTime(f.freshAt || f.updatedAt)}. Winners and payouts update as soon as the score feed answers again.</p>`;
 }
 
 // What you still owe, pinned above the tabs so it is seen on every section. Only for the

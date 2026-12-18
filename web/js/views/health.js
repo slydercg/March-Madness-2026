@@ -41,7 +41,7 @@ export async function render() {
             <span class="pill ${PILL[c.status] || 'is-wait'}">${WORDS[c.status] || c.status}</span>
           </li>`)}</ul>
       </div>
-      <p class="hint">Scores come from ESPN’s public scoreboard and refresh every few minutes during games. Your board, names and payouts are stored by us and backed up nightly. Something wrong that isn’t shown here? Email support@playsquarespool.com.</p>
+      <p class="hint">Scores come from ESPN’s public scoreboard and refresh every few minutes during games; if ESPN fails during a college game, NCAA.com’s scoreboard takes over for live scores and the board says so. Your board, names and payouts are stored by us and backed up nightly. Something wrong that isn’t shown here? Email support@playsquarespool.com.</p>
       <p class="fine">Checked ${fmtDateTime(s.checkedAt)}. This page refreshes when you reopen it.</p>
     </section>`;
 }

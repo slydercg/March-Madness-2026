@@ -27,13 +27,15 @@ export function statusRoutes({ db, tournament, mail, push, extras = null }) {
       const ev = getEvent(id);
       try {
         const s = await tournament.status(id);
-        const ageMs = s.updatedAt ? t.getTime() - Date.parse(s.updatedAt) : null;
+        const freshAt = s.freshAt || s.updatedAt;
+        const ageMs = freshAt ? t.getTime() - Date.parse(freshAt) : null;
         const stale = s.status === 'ok' && s.locked && ageMs != null && ageMs > STALE_FEED_MS;
         return {
           id: `scores:${id}`, name: `${ev.short} scores`, event: id,
           status: s.status === 'error' ? 'down' : s.status === 'degraded' || stale ? 'degraded' : 'ok',
           detail: s.status === 'projected' ? 'Schedule not published yet' : s.message,
-          updatedAt: s.updatedAt || null,
+          source: s.source || null, delayed: !!s.delayed,
+          updatedAt: freshAt || null,
         };
       } catch {
         return { id: `scores:${id}`, name: `${ev.short} scores`, event: id, status: 'down', detail: 'Feed check failed', updatedAt: null };

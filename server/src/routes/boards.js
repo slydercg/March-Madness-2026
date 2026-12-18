@@ -87,7 +87,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
       event,
       games: t.games,
       rounds: t.rounds,
-      feed: { source: t.source, updatedAt: t.updatedAt, partial: t.partial || t.stale },
+      feed: { source: t.source, provider: t.provider || null, updatedAt: t.updatedAt, freshAt: t.freshAt || t.updatedAt, partial: t.partial || t.stale, stale: !!t.stale, delayed: !!t.delayed },
       tournamentUpdatedAt: t.updatedAt,
     };
   }

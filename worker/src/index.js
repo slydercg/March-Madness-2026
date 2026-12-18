@@ -63,7 +63,7 @@ class PoolDBBase extends DurableObject {
       migrate(this.db);
       if (!(await ctx.storage.getAlarm())) await ctx.storage.setAlarm(Date.now() + HOUSEKEEPING_MS);
     });
-    feeds ??= createFeedService();
+    feeds ??= createFeedService({ store: { get: (k) => ctx.storage.get(k), put: (k, v) => ctx.storage.put(k, v) } });
     // Email Service binding (wrangler.jsonc "send_email"). Absent locally: the mailer then logs.
     const mail = createMailer({ send: env.EMAIL ? (m) => env.EMAIL.send(m) : null });
     this.push = createPushService({ db: this.db, tournament: feeds });

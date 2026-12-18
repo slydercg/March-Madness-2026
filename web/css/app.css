@@ -475,6 +475,7 @@ button.list-row:disabled { cursor: default; color: var(--ink-3); }
 }
 @media (pointer: coarse) { .numchip { min-height: 44px; } }
 .numchips-more { font-size: var(--fs-sm); color: var(--ink-3); }
+.banner-delay { background: color-mix(in srgb, var(--warn) 14%, var(--surface)); color: var(--ink); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .banner-owe { display: grid; gap: var(--s2); border-left: 4px solid var(--warn); }
 .banner-owe p { margin: 0; }
 .banner-owe .fine { color: var(--ink-3); }

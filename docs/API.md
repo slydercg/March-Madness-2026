@@ -64,7 +64,7 @@ Base path: `/api`. JSON in/out. All timestamps ISO-8601 UTC. Money is integer **
 `GET /media/<key>` serves uploaded files (sponsor logos) from our own origin with a one-year immutable cache; keys are random. On Cloudflare the Worker reads the `MEDIA` R2 bucket directly; on Node the files live in `MEDIA_DIR` (default `./data/media`, `off` disables uploads). Board JSON carries the path in `sponsor.logo`; the iOS app prefixes it with the API origin. Logo files are not part of the nightly database backup.
 
 ## Status (public)
-- `GET /api/status` → `{status: "ok"|"degraded"|"down", checkedAt, notice: string|null, components: [{id, name, status: "ok"|"degraded"|"down"|"off", detail?, updatedAt?, event?}]}`. Cached 60 s. Components: `api`, `database`, `scores:<event>` (one per distinct feed), `email`, `push`, `backups` (Cloudflare only). `notice` is the `STATUS_NOTICE` var. The web app shows it at `#/status`.
+- `GET /api/status` → `{status: "ok"|"degraded"|"down", checkedAt, notice: string|null, components: [{id, name, status: "ok"|"degraded"|"down"|"off", detail?, updatedAt?, event?}]}`. Cached 60 s. Components: `api`, `database`, `scores:<event>` (one per distinct feed; also `source` and `delayed` as on the feed panel), `email`, `push`, `backups` (Cloudflare only). `notice` is the `STATUS_NOTICE` var. The web app shows it at `#/status`.
 
 ## Backups (public, Cloudflare only)
 - `GET /api/backups` → `{enabled, last: {at, key, bytes, tables} | null}`: when the nightly R2 export last ran and per-table row counts. No data, no auth. Served by the Durable Object itself, not Express; the Node server has no such route. See docs/BACKUPS.md.
@@ -208,7 +208,7 @@ Same shape as before, plus `event` (id). Games now also carry:
   - The board locks at **its game's** kickoff, its results come from that game only, and `seasonLabel` names the game (for example "2026–27 CFP · First Round · Indiana at BYU").
 - Board view (`GET /api/boards/:id/view`, `GET /api/share/view`) gains:
   - `event`: EventDef for the board's event and season
-  - `feed`: `{ source: "espn"|"projected", updatedAt, partial }`
+  - `feed`: `{ source: "espn"|"projected", provider: "espn"|"espn-mirror"|"snapshot"|"ncaa"|null, updatedAt, freshAt, partial, stale, delayed }`. `freshAt` is when scores last came from a live source; `stale` means the last good copy is being served; `delayed` means stale for more than 90 s during a game day with no backup able to help (the board shows a "Scores delayed" banner); `provider: "ncaa"` means NCAA.com scores are overlaid while ESPN is down (quarter line scores pause). See docs/MONITORING.md → Score feed failover.
   - each `results[]` item gains `payoutKey` (key into `payouts.rounds` and `event.payoutUnits`) and `unitLabel` (for example "Halftime" or "Wild Card"). Quarter-scored events produce up to 4 results for the one game.
   - `leaderboard[].byRound` is keyed by `payoutKey`.
   - `board.teamColor` (`"#rrggbb"` or null), `board.sponsor` (`{name, url}` or null), and `board.drawnAt`: when the numbers now on the board were drawn by the server, or null if there are none or they were typed in by hand.
@@ -224,6 +224,7 @@ Score-feed health for the admin "Game & score feed" panel. `refresh=1` bypasses 
   "gamesFound": 11, "gamesByRound": { "1": 4, "2": 4, "3": 2, "4": 1 },
   "tipoff": "2026-12-19T01:00:00.000Z", "locked": false,
   "nextGame": Game | null, "lastFinal": Game | null,
+  "stale": false, "delayed": false, "freshAt": "...", "source": "espn" | "espn-mirror" | "snapshot" | "ncaa" | null,
   "updatedAt": "...", "checkedAt": "..."
 }
 ```

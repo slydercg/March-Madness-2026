@@ -1,0 +1,23 @@
+{
+  "inputMD5Sum": "x", "updated_at": "12-18-2026 21:40:12",
+  "games": [
+    { "game": {
+      "gameID": "6411231", "gameState": "live", "currentPeriod": "3rd", "contestClock": "08:12", "finalMessage": "",
+      "startTimeEpoch": "1797642000", "startDate": "12-18-2026", "startTime": "08:00PM ET", "title": "Indiana BYU",
+      "home": { "score": "17", "winner": false, "names": { "short": "BYU", "seo": "byu", "full": "Brigham Young University", "char6": "BYU" } },
+      "away": { "score": "24", "winner": false, "names": { "short": "Indiana", "seo": "indiana", "full": "Indiana University", "char6": "IND" } }
+    } },
+    { "game": {
+      "gameID": "6411232", "gameState": "final", "currentPeriod": "FINAL", "contestClock": "00:00", "finalMessage": "FINAL",
+      "startTimeEpoch": "1797591600", "startDate": "12-18-2026", "startTime": "06:00AM ET", "title": "Texas Tech Texas",
+      "home": { "score": "31", "winner": true, "names": { "short": "Texas Tech", "seo": "texas-tech", "full": "Texas Tech University", "char6": "TXTECH" } },
+      "away": { "score": "28", "winner": false, "names": { "short": "Texas", "seo": "texas", "full": "University of Texas at Austin", "char6": "TEXAS" } }
+    } },
+    { "game": {
+      "gameID": "6411233", "gameState": "pre", "currentPeriod": "", "contestClock": "", "finalMessage": "",
+      "startTimeEpoch": "1797699600", "startDate": "12-19-2026", "startTime": "12:00PM ET", "title": "Iowa Tennessee",
+      "home": { "score": "", "winner": false, "names": { "short": "Tennessee", "seo": "tennessee", "full": "University of Tennessee", "char6": "TENN" } },
+      "away": { "score": "", "winner": false, "names": { "short": "Iowa", "seo": "iowa", "full": "University of Iowa", "char6": "IOWA" } }
+    } }
+  ]
+}
