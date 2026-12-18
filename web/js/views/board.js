@@ -13,6 +13,7 @@ import { applyTeamColor } from '../color.js';
 import { payMethods, balanceFor } from '../pay.js';
 import { winningsFor } from '../status.js';
 import { haptic } from '../native.js';
+import { showAds, hideAds, watchImpressions } from '../ads.js';
 
 export const name = 'board';
 export const back = (p) => (p.shareToken ? null : '/boards');
@@ -114,8 +115,8 @@ function sponsorSlot(b) {
   if (!sp) return '';
   const inner = html`<span class="sponsor-label">Presented by</span><span class="sponsor-name">${sp.name}</span>`;
   return sp.url
-    ? html`<a class="sponsor" href="${sp.url}" target="_blank" rel="sponsored noopener noreferrer">${inner}</a>`
-    : html`<p class="sponsor">${inner}</p>`;
+    ? html`<a class="sponsor" href="${sp.url}" target="_blank" rel="sponsored noopener noreferrer" data-ad-unit="sponsor:${b.id}">${inner}</a>`
+    : html`<p class="sponsor" data-ad-unit="sponsor:${b.id}">${inner}</p>`;
 }
 
 // How the numbers got there, so everyone can see the draw was fair.
@@ -699,6 +700,7 @@ function repaint(ctx) {
   const sx = scroll ? scroll.scrollLeft : 0;
   mount(main, shell(ctx.state));
   applyTeamColor(document.documentElement, view.board.teamColor);
+  watchImpressions(main);
   const s2 = main.querySelector('.grid-scroll');
   if (s2) s2.scrollLeft = sx;
 }
@@ -749,6 +751,8 @@ let polling = false;
 export function mounted(ctx) {
   stopPolling();
   polling = true;
+  watchImpressions(document.getElementById('view'));
+  showAds({ event: view.board.event, boardId: view.board.id });
   const schedule = () => {
     clearTimeout(pollTimer);
     if (polling && !document.hidden) pollTimer = setTimeout(tick, !drawn() && !view.board.locked ? 15_000 : 60_000);
@@ -788,4 +792,4 @@ function stopPolling() {
   clearTimeout(pollTimer); pollTimer = null;
   if (mounted._onVis) document.removeEventListener('visibilitychange', mounted._onVis);
 }
-export function unmount() { stopPolling(); applyTeamColor(document.documentElement, null); }
+export function unmount() { stopPolling(); hideAds(); applyTeamColor(document.documentElement, null); }

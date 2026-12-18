@@ -12,7 +12,7 @@ import { importBoardImage, sniffImageType, ImportError } from '../services/board
 
 const shareUrl = token => `${config.publicOrigin}/#/s/${token}`;
 
-export function boardRoutes({ db, boards, tournament, push = null }) {
+export function boardRoutes({ db, boards, tournament, push = null, adStats = null }) {
   const r = express.Router();
 
   // Single-game boards are labelled by their game: "2026–27 CFP · First Round · Indiana at BYU".
@@ -137,8 +137,12 @@ export function boardRoutes({ db, boards, tournament, push = null }) {
   });
 
   admin.post('/boards', async (req, res) => {
-    const { name, event, gameId } = validate(z.object({ name: BoardName, event: EventId.default(DEFAULT_EVENT), gameId: GameId.optional() }), req.body);
-    let b = boards.create(req.user.id, name, event);
+    const { name, event, gameId, templateId } = validate(z.object({
+      name: BoardName, event: EventId.optional(), gameId: GameId.optional(),
+      templateId: z.string().min(1).max(64).optional(), // copy names, look, payment setup (and payouts when the event matches)
+    }), req.body);
+    const from = templateId ? boards.requireAdmin(templateId, req.user.id) : null;
+    let b = boards.create(req.user.id, name, event || from?.event || DEFAULT_EVENT, null, from);
     if (gameId) b = await boards.update(b, req.user.id, { gameId });
     res.status(201).json({ board: await summary(b, 'admin') });
   });
@@ -153,6 +157,8 @@ export function boardRoutes({ db, boards, tournament, push = null }) {
       audit: boards.auditFor(b.id),
       importEnabled: config.importEnabled,
       payments: paymentSummary(b),
+      // How often the "Presented by" line was seen and tapped, so the admin can tell the sponsor.
+      sponsorStats: b.sponsor && adStats ? adStats.totals(`sponsor:${b.id}`) : null,
     });
   });
 

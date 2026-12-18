@@ -32,6 +32,7 @@
   <link rel="modulepreload" href="js/status.js">
   <link rel="modulepreload" href="js/color.js">
   <link rel="modulepreload" href="js/setup.js">
+  <link rel="modulepreload" href="js/ads.js">
   <link rel="modulepreload" href="js/views/account.js">
   <link rel="modulepreload" href="js/views/admin.js">
   <link rel="modulepreload" href="js/views/auth.js">
@@ -46,6 +47,8 @@
   <main id="view" class="view" tabindex="-1">
     <div class="loading" role="status"><span class="spinner" aria-hidden="true"></span>Loading</div>
   </main>
+  <!-- One ad slot for read-only board views (js/ads.js). Outside <main> so repaints never reload it. -->
+  <aside id="ad-root" class="ad-root" aria-label="Sponsor" hidden></aside>
   <div id="sheet-root" hidden></div>
   <div id="toast" class="toast-root" aria-live="polite" hidden></div>
   <noscript><p class="noscript">This app needs JavaScript turned on.</p></noscript>

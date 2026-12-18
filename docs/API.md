@@ -41,6 +41,15 @@ Base path: `/api`. JSON in/out. All timestamps ISO-8601 UTC. Money is integer **
 - `DELETE /api/push/devices` `{token}` → `{ok:true}`.
 - Messages are composed server-side: `drawn` (numbers drawn, to every admin and follower) and `won` (a finished payout unit whose square matches the member's display name). Payload: `{aps:{alert:{title,body}}, url:'/#/b/<id>'}`.
 
+## Ads (docs/ADS.md)
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| GET | `/ads?event=ncaam&board=<id>&client=web\|native` | none | `{unit}`: `{kind:'house', id, name, tagline, url, image}`, `{kind:'adsense', client, slot}` (web only, when configured) or `null` |
+| POST | `/ads/events` | none, rate limited | `{unit: 'sponsor:<boardId>' \| 'house:<id>' \| 'adsense', type: 'impression' \| 'tap'}` → 202. Counted per unit per UTC day; unknown units are dropped |
+| GET | `/ads/stats?days=90` | signed in, email in `OWNER_EMAILS` (else 404) | `{days, adsense, houseAds, units:[{unit, kind, impressions, taps, days, firstDay, lastDay}]}` |
+| GET | `/ads.txt` | none | AdSense ownership line; 404 until `ADSENSE_CLIENT` is set |
+
 ## Backups (public, Cloudflare only)
 - `GET /api/backups` → `{enabled, last: {at, key, bytes, tables} | null}`: when the nightly R2 export last ran and per-table row counts. No data, no auth. Served by the Durable Object itself, not Express; the Node server has no such route. See docs/BACKUPS.md.
 
@@ -97,8 +106,8 @@ Games per round used for pool totals: `{0:4,1:32,2:16,3:8,4:4,5:2,6:1}`.
 | Method | Path | Body | Notes |
 |---|---|---|---|
 | GET | `/admin/boards` | – | `{boards:[BoardSummary & {admins:[{id,displayName,email}], shareLinks:n}]}` |
-| POST | `/admin/boards` | `{name}` | creates board for current season; caller becomes admin. Name unique per admin (case-insensitive) → 409 |
-| GET | `/admin/boards/:id` | – | full board + admins + shareLinks + audit (last 50) |
+| POST | `/admin/boards` | `{name, event?, gameId?, templateId?}` | creates board for current season; caller becomes admin. Name unique per admin (case-insensitive) → 409. `templateId` (a board you admin, else 404) copies its names, team color, sponsor, square price and pay handles, and its payouts when the event is the same; numbers and paid marks are never copied |
+| GET | `/admin/boards/:id` | – | full board + admins + shareLinks + audit (last 50) + `payments` + `sponsorStats` (`{impressions, taps}` for the board's "Presented by" line, `null` without a sponsor) |
 | PATCH | `/admin/boards/:id` | any of `{name, grid, winDigits, loseDigits, payouts}` | 423 after tipoff |
 | POST | `/admin/boards/:id/randomize-digits` | – | server CSPRNG shuffle of both axes; 423 after tipoff |
 | PATCH | `/admin/boards/:id/look` | any of `{teamColor: "#rrggbb"\|null, sponsor: {name, url?: "https://…"\|null}\|null}` | `{board}`. Cosmetic, so allowed after tipoff. Sponsor URLs must be https. |
