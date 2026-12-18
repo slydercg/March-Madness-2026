@@ -434,6 +434,18 @@ button.list-row:disabled { cursor: default; color: var(--ink-3); }
 .sponsor-logo { width: 36px; height: 36px; border-radius: var(--radius-sm); object-fit: contain; background: var(--surface-2); flex: none; }
 
 /* ── Board tab (Phase 1): you, now, the grid ──────────────────────────── */
+.req-row { align-items: flex-start; flex-wrap: wrap; }
+.req-row .btn-row { margin-left: auto; }
+.list-meta.is-warn { color: var(--warn); }
+.req-recent > summary { cursor: pointer; font-size: 13px; }
+.req-recent .list { margin-top: var(--s2); }
+.ask { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s3) var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); font-size: 14px; color: var(--ink-2); }
+.ask .ask-main { display: grid; gap: 2px; min-width: 0; }
+.ask .btn { flex: none; }
+.ask.is-sent { display: grid; border-color: var(--money); }
+.ask.is-quiet { background: transparent; color: var(--ink-3); }
+.ask.is-sent p { margin: 0; }
+@media (max-width: 420px) { .ask { flex-wrap: wrap; } .ask .btn { flex: 1 1 100%; } }
 .you { display: grid; gap: var(--s3); padding: var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .you.is-asking { border-color: var(--accent); background: var(--accent-soft); }
 .you-title { font: 700 var(--fs-xl)/1.1 var(--font-display); }
