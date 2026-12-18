@@ -32,6 +32,9 @@ export const config = {
   turnstileSiteKey: env.TURNSTILE_SITE_KEY || null,
   turnstileSecret: env.TURNSTILE_SECRET_KEY || null,
   importEnabled: Boolean(env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN),
+  // Photo imports per UTC day; each one is a paid model call (docs/API.md → import-image).
+  importDailyPerUser: Number(env.IMPORT_DAILY_PER_USER || 8),
+  importDailyPerBoard: Number(env.IMPORT_DAILY_PER_BOARD || 4),
   // Transactional email (password reset). On Cloudflare the Worker's EMAIL binding sends it;
   // on Node, without a sender, messages are logged instead of sent.
   mailFrom: env.MAIL_FROM || 'Squares Pool <no-reply@playsquarespool.com>',

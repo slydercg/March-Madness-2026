@@ -25,7 +25,7 @@ need email and push plumbing that later phases reuse.
 | More winning rules | 2 days | Built | Reverse square and touching-squares bonuses, each a per-board percentage of every payout, set in the editor and explained in words on the Payouts tab; bonus winners show in standings, the grid, sheets, activity and pushes. Quarter and halftime payouts already exist for Super Bowl and single-game CFP boards. |
 | Board templates | 1 day | Built | "Start from" picker in the New board sheet: copies names, team color, sponsor, price and pay handles, and the payouts when the event matches. Numbers are drawn fresh and paid marks start clear. |
 | Sponsor slot and ads | 2 days | Built | Organizer's "Presented by" line now counts views and taps (shown in the editor). A house-ad strip on read-only views, configured per event and date window in `HOUSE_ADS`, with Google AdSense (non-personalized, website only) filling unsold space once `ADSENSE_CLIENT`/`ADSENSE_SLOT` are set. docs/ADS.md. Logo upload to R2 and AdMob in the app are still open. |
-| Photo import limits | 0.5 day | Not started | Cap per user per day and per board; the Anthropic call is the only paid dependency. |
+| Photo import limits | 0.5 day | Built | 4 imports per board and 8 per admin per UTC day (`IMPORT_DAILY_PER_BOARD`, `IMPORT_DAILY_PER_USER`), attempts counted whether or not the photo was readable; the editor shows what is left and disables the button at 0. On top of the existing 10-per-IP-per-hour limiter. |
 
 ## Phase 3: reach (March 2027, NCAA tournament)
 

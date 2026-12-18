@@ -157,6 +157,18 @@ export const MIGRATIONS = [
     PRIMARY KEY (day, unit)
   );
   `,
+  // v8: photo import attempts, counted per user and per board per UTC day. Every attempt is a
+  // paid model call, so failed reads count too.
+  `
+  CREATE TABLE import_attempts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL,
+    board_id TEXT NOT NULL,
+    at TEXT NOT NULL
+  );
+  CREATE INDEX import_attempts_user ON import_attempts(user_id, at);
+  CREATE INDEX import_attempts_board ON import_attempts(board_id, at);
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,
