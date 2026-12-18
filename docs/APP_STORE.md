@@ -45,6 +45,18 @@ cp ios-plugin/PasskeyPlugin.swift ios-plugin/MainViewController.swift ios-plugin
 npx cap sync ios   # also installs the Share, Haptics and NativeBiometric plugins
 npx cap open ios
 ```
+### Keeping the app in step with main
+
+The app bundles a copy of `web/` that is not in git, so a pull alone changes nothing in Xcode.
+The **"Sync web bundle"** build phase (first phase of the App target, `scripts/xcode-sync.sh`)
+runs on every build: on `main` with a clean tree it fast-forwards from GitHub, reinstalls npm
+dependencies when the lockfile moved, copies `web/` into the app, and runs `cap sync` when the
+plugin set changed. So the day-to-day loop is: open Xcode, press Run. Network trouble or local
+changes only produce a warning; the build still goes ahead with what is on the Mac. Needs Node 24+
+on the Mac (Homebrew, nvm, fnm and Volta installs are found automatically). Set `SKIP_WEB_SYNC=1`
+in the scheme's environment to turn it off for a build. Xcode Cloud skips it, since
+`ci_scripts/ci_post_clone.sh` does the same job there.
+
 In Xcode:
 1. Signing & Capabilities: set Team to `2GS9NJVMV8`. Build Settings → Code Signing Entitlements = `App/App.entitlements`
    (it already lists `webcredentials:playsquarespool.com`, so Associated Domains shows up enabled).
