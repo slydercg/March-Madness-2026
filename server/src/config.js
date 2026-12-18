@@ -44,6 +44,16 @@ export const config = {
     bundleId: env.APNS_BUNDLE_ID || 'com.playsquarespool.app',
     sandbox: env.APNS_SANDBOX === '1',          // development builds use the sandbox gateway
   },
+  // Advertising (docs/ADS.md). House ads we sell ourselves come from HOUSE_ADS, a JSON array.
+  // Google AdSense runs on the website only, and only when both values are set; the native app
+  // never loads it (Google's policy keeps AdSense out of app web views).
+  ads: {
+    adsenseClient: /^ca-pub-\d{6,}$/.test(env.ADSENSE_CLIENT || '') ? env.ADSENSE_CLIENT : null,
+    adsenseSlot: /^\d{6,}$/.test(env.ADSENSE_SLOT || '') ? env.ADSENSE_SLOT : null,
+    houseAdsJson: env.HOUSE_ADS || '',
+  },
+  // Accounts allowed to read site-wide ad statistics (GET /api/ads/stats).
+  ownerEmails: list(env.OWNER_EMAILS, []).map(s => s.toLowerCase()),
   // Optional override for the tournament year (testing only).
   seasonOverride: env.SEASON_OVERRIDE ? Number(env.SEASON_OVERRIDE) : null,
   // Optional fixed clock for local testing of lock behaviour (ISO string).

@@ -30,7 +30,7 @@ appears in the admin editor, and it's sold **per event**:
 - **Non-personalized ads only:** no tracking, so the app never shows Apple's "Allow tracking?" prompt, and the privacy label stays simple.
 - **Blocked categories:** gambling and sportsbooks, alcohol and dating. Boards are run by youth-sports parents, and sportsbook ads would also put the App Store review at risk (guideline 5.3).
 - **Expected size:** small. For example, 200 boards × 60 viewers × 25 visits = 300,000 views per event, at $1–3 per thousand = **$300–900 per event**. It's worth having as a fallback, not as the plan.
-- **Security cost:** ad scripts can't run under the current strict CSP. They'd go in a sandboxed iframe served from a separate subdomain (e.g. `ads.playsquarespool.com`), so ad code can never touch user sessions.
+- **Security cost:** Google's policy does not allow AdSense inside iframes (checked Dec 2026), so the sandboxed-frame idea is out. The ad script runs on the page, and the security policy admits Google's ad hosts only once a publisher id is configured. See [ADS.md](ADS.md).
 
 ### 3. Affiliate links (small, on-brand)
 - **What:** "Get the gear" links next to team names after a game, through Fanatics (via the Impact affiliate network), and "Get tickets" via SeatGeek or StubHub affiliate programs for upcoming games.
@@ -48,10 +48,10 @@ appears in the admin editor, and it's sold **per event**:
 
 ## What to build, and when
 1. **Before the Super Bowl (Feb 14):**
-   - The sponsor slot: a `sponsors` table with per-event and per-board targeting, an admin-entered "our sponsor" field, and impression counts kept as daily aggregates, not per-user.
+   - The sponsor slot (built as `HOUSE_ADS`, see ADS.md): per-event targeting and date windows, the admin-entered "Presented by" line, and impression and tap counts kept as daily aggregates, not per-user.
    - A simple "Advertise with us" page on the website.
 2. **Before March:**
-   - AdMob and AdSense banners in the sandboxed iframe on read-only views, plus the blocked-category settings.
+   - AdSense on web board views (built; needs the AdSense account and two vars, see ADS.md), AdMob in the app after the 1.0 review, plus the blocked-category settings.
    - Privacy label and policy updates.
 3. **After we have impression data:** affiliate links, then the optional ad-free purchase.
 

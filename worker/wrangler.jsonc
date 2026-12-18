@@ -23,6 +23,9 @@
   "observability": { "enabled": true },
   // Non-secret settings. Secrets: `wrangler secret put ANTHROPIC_API_KEY`, and for push
   // `APNS_TEAM_ID`, `APNS_KEY_ID`, `APNS_PRIVATE_KEY` (the .p8 contents) — see docs/PUSH.md.
+  // Ads (docs/ADS.md): add "HOUSE_ADS" (a JSON array as a string) to run a sponsor strip, and
+  // "ADSENSE_CLIENT" + "ADSENSE_SLOT" to fill unsold space with Google AdSense on the website.
+  // `wrangler secret put OWNER_EMAILS` names who may read GET /api/ads/stats.
   "vars": {
     "RUNTIME": "cloudflare",
     "NODE_ENV": "production",

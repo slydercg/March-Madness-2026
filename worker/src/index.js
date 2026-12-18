@@ -19,7 +19,7 @@ const APP_PORT = 8787;
 const HOUSEKEEPING_MS = 3600e3;
 // While games are live, wins should reach phones within minutes, not at the next hour.
 const LIVE_PUSH_MS = 5 * 60e3;
-const DYNAMIC = /^\/(api(\/|$)|healthz$|\.well-known\/)/;
+const DYNAMIC = /^\/(api(\/|$)|healthz$|ads\.txt$|\.well-known\/)/;
 
 // The Node-compat HTTP server binds a virtual port once per isolate. A Durable Object
 // can be evicted and rebuilt in the same isolate, so the server outlives any one

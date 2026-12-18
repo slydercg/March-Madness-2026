@@ -23,8 +23,8 @@ need email and push plumbing that later phases reuse.
 |---|---|---|---|
 | Payment tracking | 3 days | Built | Price per square, Venmo/Cash App/PayPal/Zelle handles, per-square paid ticks on an admin Payments page with a "who still owes" list; participants see their own balance and pay chips. Editable after lock. No money moves through us. |
 | More winning rules | 2 days | Built | Reverse square and touching-squares bonuses, each a per-board percentage of every payout, set in the editor and explained in words on the Payouts tab; bonus winners show in standings, the grid, sheets, activity and pushes. Quarter and halftime payouts already exist for Super Bowl and single-game CFP boards. |
-| Board templates | 1 day | Not started | Copy last year's board: names, payouts, sponsor, color. |
-| Sponsor slot | 2 days | Not started | The sponsor line already exists; add a logo upload (R2) and a tap-through counter so a sponsor can see reach. |
+| Board templates | 1 day | Built | "Start from" picker in the New board sheet: copies names, team color, sponsor, price and pay handles, and the payouts when the event matches. Numbers are drawn fresh and paid marks start clear. |
+| Sponsor slot and ads | 2 days | Built | Organizer's "Presented by" line now counts views and taps (shown in the editor). A house-ad strip on read-only views, configured per event and date window in `HOUSE_ADS`, with Google AdSense (non-personalized, website only) filling unsold space once `ADSENSE_CLIENT`/`ADSENSE_SLOT` are set. docs/ADS.md. Logo upload to R2 and AdMob in the app are still open. |
 | Photo import limits | 0.5 day | Not started | Cap per user per day and per board; the Anthropic call is the only paid dependency. |
 
 ## Phase 3: reach (March 2027, NCAA tournament)

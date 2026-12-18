@@ -69,6 +69,7 @@ const LIMITS = {
   forgot: { windowMs: 60 * 60e3, limit: 5 },   // reset emails per IP per hour
   push: { windowMs: 60e3, limit: 30 },
   report: { windowMs: 60e3, limit: 10 },       // client error reports per IP per minute
+  ads: { windowMs: 60e3, limit: 60 },          // ad impression/tap beacons per IP per minute
 };
 const made = {};
 export const limiters = Object.fromEntries(Object.keys(LIMITS).map(name => [name, (req, res, next) => {

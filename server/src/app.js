@@ -12,6 +12,8 @@ import { createMailer } from './services/mail.js';
 import { createPushService } from './services/push.js';
 import { pushRoutes } from './routes/push.js';
 import { reportRoutes } from './routes/report.js';
+import { adsRoutes } from './routes/ads.js';
+import { createAdStats } from './services/ads.js';
 
 // webRoot: directory of the static client. Pass null on Cloudflare, where Workers
 // Assets serves web/ and this app only handles /api, /healthz and /.well-known.
@@ -23,6 +25,7 @@ export function createApp({ db, tournament = createFeedService(), webRoot, captc
   mail = createMailer(), push = createPushService({ db, tournament }), report = null }) {
   const app = express();
   const boards = createBoardStore(db, tournament);
+  const adStats = createAdStats(db);
   app.locals.push = push;
   app.locals.boards = boards;
   app.locals.report = report;
@@ -66,6 +69,11 @@ export function createApp({ db, tournament = createFeedService(), webRoot, captc
   });
 
   app.get('/healthz', (_req, res) => res.json({ ok: true }));
+  // AdSense ownership proof; only exists once a publisher id is configured (docs/ADS.md).
+  app.get('/ads.txt', (_req, res) => {
+    if (!config.ads.adsenseClient) return res.sendStatus(404);
+    res.type('text/plain').send(`google.com, ${config.ads.adsenseClient.replace(/^ca-/, '')}, DIRECT, f08c47fec0942fa0\n`);
+  });
   app.get('/app', (_req, res) => res.redirect(302, '/#/signin')); // QR code on the printed sheet
 
   // Apple App Site Association — enables passkeys (webcredentials) for the iOS app.
@@ -79,7 +87,8 @@ export function createApp({ db, tournament = createFeedService(), webRoot, captc
   app.use('/api/auth', authRoutes({ db, boards, captcha, mail }));
   app.use('/api', pushRoutes({ push }));
   app.use('/api', reportRoutes({ report }));
-  app.use('/api', boardRoutes({ db, boards, tournament, push }));
+  app.use('/api', boardRoutes({ db, boards, tournament, push, adStats }));
+  app.use('/api', adsRoutes({ boards, adStats }));
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'not_found', 'Not found.')));
 
   // The iOS app frames these pages (see headers.js): same policy, but the app may embed them.

@@ -54,6 +54,7 @@ async function load(id) {
     audit: res.audit || [],
     importEnabled: res.importEnabled !== false,
     payments: res.payments || null,
+    sponsorStats: res.sponsorStats || null,
   };
   resetDraft();
 }
@@ -367,6 +368,8 @@ function lookCard() {
       <label class="field"><span>Sponsor website (optional)</span>
         <input name="sponsorUrl" type="url" maxlength="200" value="${sp.url || ''}" placeholder="https://" inputmode="url"></label>
       <p class="hint">Shown as one “Presented by” line at the top of the board. You can change this after the board locks.</p>
+      ${data.sponsorStats && (data.sponsorStats.impressions || data.sponsorStats.taps) ? html`
+        <p class="hint sponsor-reach">Your sponsor line has been seen <b class="num">${data.sponsorStats.impressions.toLocaleString('en-US')}</b> ${data.sponsorStats.impressions === 1 ? 'time' : 'times'}${sp.url ? html` and tapped <b class="num">${data.sponsorStats.taps.toLocaleString('en-US')}</b> ${data.sponsorStats.taps === 1 ? 'time' : 'times'}` : ''}. Good to pass along to them.</p>` : ''}
       <button class="btn btn-secondary btn-sm" type="submit">Save color and sponsor</button>
     </form>`;
 }
@@ -620,7 +623,7 @@ function describe(a) {
   const who = a.actor || a.userName || 'An admin';
   const fields = (a.detail && a.detail.fields) || [];
   const WHAT = {
-    'board.create': 'created the board',
+    'board.create': a.detail && a.detail.fromName ? `created the board from “${a.detail.fromName}”` : 'created the board',
     'board.update': fields.length ? `changed ${[...new Set(fields.map((f) => FIELD[f] || f))].join(', ')}` : 'updated the board',
     'board.digits_drawn': 'drew the numbers',
     'board.import_draft': 'imported names from a photo',

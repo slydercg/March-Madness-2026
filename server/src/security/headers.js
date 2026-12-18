@@ -2,14 +2,31 @@
 // which serves the static client itself and must send the same policy.
 import { config } from '../config.js';
 
+// Google AdSense, on the website only and only once a publisher id is configured (docs/ADS.md).
+// Google's policy does not allow AdSense inside iframes, so the ad script runs on the page and
+// these hosts join the policy. The creatives themselves render inside Google's own cross-origin
+// frames, which this policy does not govern. Without a publisher id none of this is sent.
+const ADSENSE = config.ads.adsenseClient ? {
+  scriptSrc: ['https://pagead2.googlesyndication.com', 'https://googleads.g.doubleclick.net', 'https://tpc.googlesyndication.com',
+    'https://www.googletagservices.com', 'https://adservice.google.com', 'https://ep2.adtrafficquality.google'],
+  frameSrc: ['https://googleads.g.doubleclick.net', 'https://tpc.googlesyndication.com', 'https://*.safeframe.googlesyndication.com',
+    'https://www.google.com', 'https://ep2.adtrafficquality.google'],
+  imgSrc: ['https://pagead2.googlesyndication.com', 'https://googleads.g.doubleclick.net', 'https://www.google.com',
+    'https://csi.gstatic.com', 'https://ep1.adtrafficquality.google'],
+  connectSrc: ['https://pagead2.googlesyndication.com', 'https://googleads.g.doubleclick.net', 'https://csi.gstatic.com',
+    'https://ep1.adtrafficquality.google', 'https://ep2.adtrafficquality.google'],
+  styleSrc: ["'unsafe-inline'"], // the ad script writes <style> elements
+} : {};
+const plus = (base, extra = []) => [...base, ...extra];
+
 export const CSP_DIRECTIVES = {
   defaultSrc: ["'self'"],
   // Turnstile (sign-up CAPTCHA) loads its script and iframe from challenges.cloudflare.com.
-  scriptSrc: ["'self'", 'https://challenges.cloudflare.com'],
-  frameSrc: ['https://challenges.cloudflare.com'],
-  styleSrc: ["'self'"],
-  imgSrc: ["'self'", 'data:', 'blob:', 'https://a.espncdn.com'],
-  connectSrc: ["'self'"],
+  scriptSrc: plus(["'self'", 'https://challenges.cloudflare.com'], ADSENSE.scriptSrc),
+  frameSrc: plus(['https://challenges.cloudflare.com'], ADSENSE.frameSrc),
+  styleSrc: plus(["'self'"], ADSENSE.styleSrc),
+  imgSrc: plus(["'self'", 'data:', 'blob:', 'https://a.espncdn.com'], ADSENSE.imgSrc),
+  connectSrc: plus(["'self'"], ADSENSE.connectSrc),
   fontSrc: ["'self'"],
   objectSrc: ["'none'"],
   baseUri: ["'none'"],

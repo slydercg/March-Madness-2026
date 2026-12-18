@@ -541,6 +541,37 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--
 .cell-chip { padding: 2px var(--s2); border: 2px solid var(--accent); background: var(--hit); border-radius: var(--radius-sm); font-size: var(--fs-sm); color: var(--ink); }
 .board > .sponsor { margin: 0 0 var(--s4); }
 a.sponsor:hover .sponsor-name { text-decoration: underline; }
+.sponsor-reach { color: var(--ink-2); }
+.sponsor-reach b { color: var(--ink); }
+
+/* ── Ad slot (js/ads.js): one unit above the tab bar, never in the editor ─ */
+body { --ad-h: 0px; }
+body.has-ad { --ad-h: 58px; }
+body.has-net-ad { --ad-h: 62px; }
+.ad-root {
+  position: fixed; left: 0; right: 0; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); z-index: 14;
+  display: flex; justify-content: center; height: var(--ad-h);
+  background: var(--surface); border-top: 1px solid var(--line);
+}
+.ad-root[hidden] { display: none; }
+body.has-ad .view[data-view="board"] { padding-bottom: calc(var(--tabbar-h) + var(--ad-h) + var(--s6) + env(safe-area-inset-bottom)); }
+body.has-ad .toast-root { bottom: calc(var(--tabbar-h) + var(--ad-h) + var(--s4) + env(safe-area-inset-bottom)); }
+.ad-house { display: flex; align-items: center; gap: var(--s3); width: 100%; max-width: 1080px; padding: var(--s2) var(--s4); color: var(--ink); text-decoration: none; }
+.ad-house:hover .ad-house-name { text-decoration: underline; }
+.ad-house-img { width: 40px; height: 40px; border-radius: var(--radius-sm); object-fit: contain; background: var(--surface-2); flex: none; }
+.ad-house-text { display: grid; flex: 1; min-width: 0; }
+.ad-house-name { font-weight: 600; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ad-house-tag { font-size: var(--fs-xs); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ad-label { flex: none; font-size: 10px; line-height: 1.4; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); border: 1px solid var(--line); border-radius: 999px; padding: 1px 6px; }
+.ad-net { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; padding: 6px 0; }
+.ad-net .ad-label { position: absolute; left: var(--s2); top: 3px; }
+@media (min-width: 760px) {
+  .ad-root { bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
+  body.has-net-ad { --ad-h: 102px; }
+  body.has-ad .view[data-view="board"] { padding-bottom: calc(var(--ad-h) + var(--s7)); }
+  body.has-ad .toast-root { bottom: calc(var(--ad-h) + var(--s4)); }
+}
+@media print { .ad-root { display: none !important; } }
 
 /* Share sheet */
 .share textarea, #share-msg { min-height: 96px; }

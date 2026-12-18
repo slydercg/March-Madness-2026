@@ -145,6 +145,18 @@ export const MIGRATIONS = [
   ALTER TABLE boards ADD COLUMN pay_handles TEXT;
   ALTER TABLE boards ADD COLUMN paid_squares TEXT;
   `,
+  // v7: advertising counts. One row per unit per UTC day ("sponsor:<boardId>", "house:<id>",
+  // "adsense"); impressions and taps only, never who saw or tapped (docs/ADS.md).
+  `
+  CREATE TABLE ad_stats (
+    day TEXT NOT NULL,
+    unit TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    impressions INTEGER NOT NULL DEFAULT 0,
+    taps INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, unit)
+  );
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,

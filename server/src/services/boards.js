@@ -152,19 +152,26 @@ export function createBoardStore(db, tournament) {
         .map(r => ({ ...hydrate(r), role: r.role }));
     },
 
-    create(userId, name, eventId = DEFAULT_EVENT, gameId = null) {
+    // `from` is a template: another board of this admin's whose names, look and payment setup
+    // carry over (payouts too, when the event is the same). Numbers are never copied, so the
+    // new board gets a fresh draw, and paid marks start clear.
+    create(userId, name, eventId = DEFAULT_EVENT, gameId = null, from = null) {
       const event = getEvent(eventId);
       const season = event.currentSeason(now());
+      const grid = from ? from.grid : emptyGrid();
+      const payouts = from && from.event === event.id ? from.payouts : event.defaultPayouts;
       return tx(db, () => {
         assertNameFree([userId], name);
         const id = uuid();
         const t = now().toISOString();
-        db.prepare(`INSERT INTO boards (id, name, season, event, game_id, grid, win_digits, lose_digits, payouts, created_by, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?)`)
-          .run(id, name, season, event.id, event.singleGame ? gameId : null, JSON.stringify(emptyGrid()),
-            JSON.stringify(event.defaultPayouts), userId, t, t);
+        db.prepare(`INSERT INTO boards (id, name, season, event, game_id, grid, win_digits, lose_digits, payouts,
+                      team_color, sponsor_name, sponsor_url, square_price, pay_handles, created_by, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          .run(id, name, season, event.id, event.singleGame ? gameId : null, JSON.stringify(grid), JSON.stringify(payouts),
+            from?.teamColor || null, from?.sponsor?.name || null, from?.sponsor?.url || null,
+            from?.squarePrice || 0, from?.payHandles ? JSON.stringify(from.payHandles) : null, userId, t, t);
         db.prepare('INSERT INTO board_admins (board_id, user_id, added_at) VALUES (?, ?, ?)').run(id, userId, t);
-        audit(id, userId, 'board.create', { name, event: event.id });
+        audit(id, userId, 'board.create', { name, event: event.id, ...(from && { from: from.id, fromName: from.name }) });
         return this.get(id);
       });
     },

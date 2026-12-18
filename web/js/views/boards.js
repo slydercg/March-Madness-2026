@@ -106,15 +106,31 @@ export function mounted() {
 
 export function onAction(action) {
   if (action === 'new-board') {
+    const mine = boards.filter((b) => b.role === 'admin');
     openSheet('New board', html`
       <form data-form="new-board" class="form" novalidate>
         <label class="field"><span>Board name</span>
           <input name="name" required maxlength="60" placeholder="e.g. Hornets Boosters Super Bowl" autofocus></label>
+        ${mine.length ? html`<label class="field"><span>Start from</span>
+          <select class="select" name="template" data-action-change="template">
+            <option value="">A blank board</option>
+            ${mine.map((b) => html`<option value="${b.id}" data-event="${b.event}">${b.name} · ${eventLine(b.event, b.seasonLabel) || b.season}</option>`)}
+          </select></label>` : ''}
         ${eventList().length ? html`<label class="field"><span>Event</span>${eventSelect({ id: 'new-board-event' })}</label>` : ''}
-        <p class="hint">You’ll be the admin. Names, numbers and payouts can change until the first game starts.</p>
+        <p class="hint" id="new-board-hint">${mine.length
+          ? 'Starting from a board copies its names, team color, sponsor and payment setup, and its payouts when the event is the same. Numbers are drawn fresh and nobody is marked paid.'
+          : 'You’ll be the admin. Names, numbers and payouts can change until the first game starts.'}</p>
         <button class="btn btn-primary btn-block" type="submit">Create board</button>
       </form>`);
   }
+}
+
+// Picking a template points the event at the template's event (it can still be changed).
+export function onChange(el) {
+  if (el.dataset.actionChange !== 'template') return;
+  const opt = el.selectedOptions[0];
+  const ev = document.getElementById('new-board-event');
+  if (ev && opt && opt.dataset.event) ev.value = opt.dataset.event;
 }
 
 export async function onSubmit(form, el, ctx) {
@@ -127,11 +143,12 @@ export async function onSubmit(form, el, ctx) {
   if (form === 'new-board') {
     const body = { name: String(f.name || '').trim() };
     if (f.event) body.event = String(f.event);
+    if (f.template) body.templateId = String(f.template);
     const res = await api('/admin/boards', { method: 'POST', body });
     if (body.event) rememberEvent(body.event);
     closeSheet();
     await ctx.refreshUser(); // creating a board makes you an admin
-    toast('Board created.');
+    toast(body.templateId ? 'Board created from your template. Draw the numbers when you’re ready.' : 'Board created.');
     ctx.go(`/admin/b/${(res.board || res).id}`);
   }
 }
