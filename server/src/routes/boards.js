@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { config, now } from '../config.js';
 import { secureShuffle } from '../security/crypto.js';
 import { requireUser, validate, limiters, notFound, bad, HttpError } from '../security/middleware.js';
-import { BoardName, Grid, Digits, Payouts, EventId, GameId, TeamColor, Sponsor, SquarePrice, PayHandles, PaidGrid, PaidSquares } from '../services/boards.js';
+import { BoardName, Grid, Digits, Payouts, EventId, GameId, TeamColor, Sponsor, SquarePrice, PayHandles, PaidGrid, PaidSquares, RemindNames } from '../services/boards.js';
 import { paymentSummary } from '../services/payments.js';
 import { computeBoardResults, buildActivity } from '../services/pool.js';
 import { EVENT_IDS, DEFAULT_EVENT, getEvent, gameOption } from '../services/events.js';
@@ -249,7 +249,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
     const b = boards.requireAdmin(req.params.id, req.user.id);
     const patch = validate(z.object({
       squarePrice: SquarePrice.optional(), payHandles: PayHandles.nullable().optional(),
-      paid: PaidGrid.optional(), squares: PaidSquares.optional(),
+      paid: PaidGrid.optional(), squares: PaidSquares.optional(), remind: RemindNames.optional(),
     }).strict().refine(p => Object.keys(p).length > 0, 'Nothing to update'), req.body);
     const updated = boards.updatePayments(b, req.user.id, patch);
     res.json({ board: updated, payments: paymentSummary(updated), priceLocked: priceLocked(updated) });

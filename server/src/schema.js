@@ -211,6 +211,11 @@ export const MIGRATIONS = [
   UPDATE sessions SET id = lower(hex(randomblob(8)));
   CREATE UNIQUE INDEX sessions_id ON sessions(id);
   `,
+  // v12: payment reminders. When the organizer last nudged each name (JSON name → ISO time),
+  // so co-admins on other devices see who has been asked already.
+  `
+  ALTER TABLE boards ADD COLUMN pay_reminders TEXT;
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,

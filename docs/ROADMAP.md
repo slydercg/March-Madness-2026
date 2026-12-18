@@ -40,6 +40,7 @@ need email and push plumbing that later phases reuse.
 
 | Item | Status | Notes |
 |---|---|---|
+| Collection nudges | Built Dec 18 | Payments page: "Remind" opens a text with what the person owes, a pay link with the amount filled in and the board link (addressed to the number they gave when requesting squares, if any); "Remind everyone who owes" steps through them one text at a time; "reminded 2h ago" per name, stored on the board for co-admins. Share page: a pinned banner shows the viewer's own balance with amount-prefilled pay chips. |
 | Square requests from the share link | Built Dec 18 | A visitor taps "Get squares" on the share page, gives a name and a count (no account), and sees the total with the organizer's Venmo, Cash App or PayPal link prefilled with the amount and a note. The admin gets a push and a "Square requests" card in the editor: Place (paid or unpaid) writes the name onto the next open squares; Decline closes it. The share-page note turns into the person's squares once they're placed. |
 
 ## Ongoing

@@ -475,6 +475,13 @@ button.list-row:disabled { cursor: default; color: var(--ink-3); }
 }
 @media (pointer: coarse) { .numchip { min-height: 44px; } }
 .numchips-more { font-size: var(--fs-sm); color: var(--ink-3); }
+.banner-owe { display: grid; gap: var(--s2); border-left: 4px solid var(--warn); }
+.banner-owe p { margin: 0; }
+.banner-owe .fine { color: var(--ink-3); }
+.reminded { color: var(--ink-3); }
+.queue { margin: var(--s3) 0 0; padding-left: 1.25rem; display: grid; gap: 4px; font-size: 0.875rem; color: var(--ink-2); }
+.queue .is-done { color: var(--ink-3); text-decoration: line-through; }
+.queue .is-now { color: var(--ink); font-weight: 600; }
 .banner-win { background: var(--win-1); color: var(--ink); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .hero-stat-val.is-ink { color: var(--ink); }
 

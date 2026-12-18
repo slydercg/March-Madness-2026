@@ -53,6 +53,8 @@ export const PayHandles = z.object({
 }).strict();
 export const PaidGrid = z.array(z.array(z.boolean()).length(10)).length(10);
 export const PaidSquares = z.array(z.object({ r: z.number().int().min(0).max(9), c: z.number().int().min(0).max(9), paid: z.boolean() }).strict()).min(1).max(100);
+// Names the organizer just reminded (as the grid spells them).
+export const RemindNames = z.array(z.string().trim().min(1).max(40)).min(1).max(100);
 
 const emptyPaid = () => Array.from({ length: 10 }, () => Array(10).fill(false));
 export function parsePaid(str) {
@@ -85,6 +87,7 @@ export function hydrate(row) {
     squarePrice: row.square_price || 0,
     payHandles: row.pay_handles ? JSON.parse(row.pay_handles) : null,
     paid: parsePaid(row.paid_squares),
+    reminders: row.pay_reminders ? JSON.parse(row.pay_reminders) : {},
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -269,12 +272,20 @@ export function createBoardStore(db, tournament) {
         squarePrice: patch.squarePrice !== undefined ? patch.squarePrice : board.squarePrice,
         payHandles: patch.payHandles !== undefined ? cleanHandles(patch.payHandles) : board.payHandles,
         paid: patch.paid !== undefined ? patch.paid.map(r => [...r]) : board.paid.map(r => [...r]),
+        reminders: { ...(board.reminders || {}) },
       };
       for (const sq of patch.squares || []) next.paid[sq.r][sq.c] = sq.paid;
-      db.prepare('UPDATE boards SET square_price = ?, pay_handles = ?, paid_squares = ?, updated_at = ? WHERE id = ?')
-        .run(next.squarePrice, next.payHandles ? JSON.stringify(next.payHandles) : null, serializePaid(next.paid), now().toISOString(), board.id);
-      const changed = Object.keys(patch).filter(k => patch[k] !== undefined);
+      const t = now().toISOString();
+      const onBoard = new Set(board.grid.flat().filter(Boolean).map(n => n.toLowerCase()));
+      for (const nm of patch.remind || []) if (onBoard.has(nm.toLowerCase())) next.reminders[nm] = t;
+      // Reminders for names no longer on the board fall away.
+      for (const nm of Object.keys(next.reminders)) if (!onBoard.has(nm.toLowerCase())) delete next.reminders[nm];
+      db.prepare('UPDATE boards SET square_price = ?, pay_handles = ?, paid_squares = ?, pay_reminders = ?, updated_at = ? WHERE id = ?')
+        .run(next.squarePrice, next.payHandles ? JSON.stringify(next.payHandles) : null, serializePaid(next.paid),
+          Object.keys(next.reminders).length ? JSON.stringify(next.reminders) : null, t, board.id);
+      const changed = Object.keys(patch).filter(k => patch[k] !== undefined && k !== 'remind');
       if (patch.squares) changed.push(`${patch.squares.length} square${patch.squares.length === 1 ? '' : 's'}`);
+      if (patch.remind) changed.push(`reminded ${patch.remind.length}`);
       audit(board.id, userId, 'board.payments', { fields: changed });
       return this.get(board.id);
     },

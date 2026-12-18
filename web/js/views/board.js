@@ -96,6 +96,7 @@ function shell(state) {
         ${canSave ? html`<button class="btn btn-primary btn-sm" data-action="follow">Save to my boards</button>` : ''}
       </header>
       ${sponsorSlot(b)}
+      ${oweBanner()}
       ${view.role === 'link' && !state.user ? html`
         <p class="banner">You’re viewing a read-only link. <a href="#/signup">Create an account</a> to keep this board in one place.</p>` : ''}
       <div class="segmented tabs-wide" role="tablist" aria-label="Board sections">
@@ -287,9 +288,29 @@ function youSection() {
     </section>`;
 }
 
+// What you still owe, pinned above the tabs so it is seen on every section. Only for the
+// name picked as "me" on this device; the organizer's own view never shows it.
+function oweBanner() {
+  const b = view.board;
+  if (view.role === 'admin' || !b.squarePrice || !findName.trim()) return '';
+  const bal = balanceFor(b, findName);
+  if (!bal || !bal.owed) return '';
+  const n = bal.squares - bal.paid;
+  const note = `${b.name} squares x${n} · ${findName.trim()}`;
+  const methods = payMethods(b.payHandles, { amount: bal.owed, note });
+  return html`
+    <aside class="banner banner-owe" aria-label="What you owe">
+      <p><b class="num">${money(bal.owed)}</b> due for ${n} of your ${bal.squares} square${bal.squares === 1 ? '' : 's'} at ${money(b.squarePrice)} each.
+        ${methods.length ? '' : ' Your organizer will tell you how to pay.'}</p>
+      ${methods.length ? html`<p class="pay-how">${payChips({ amount: bal.owed, note })}</p>` : ''}
+      <p class="fine">Paid already? Your organizer ticks it off and this goes away.</p>
+    </aside>`;
+}
+
 // How to pay the organizer, as chips. Links open the payment app; Zelle is text only.
-function payChips() {
-  return html`<span class="pay-methods">${payMethods(view.board.payHandles).map((m) => m.href
+// With `amount` and `note`, the apps that take them open with the payment filled in.
+function payChips(opts = {}) {
+  return html`<span class="pay-methods">${payMethods(view.board.payHandles, opts).map((m) => m.href
     ? html`<a class="pay-chip" href="${m.href}" target="_blank" rel="noopener noreferrer">${m.label} <b>${m.value}</b></a>`
     : html`<span class="pay-chip">${m.label} <b>${m.value}</b></span>`)}</span>`;
 }
@@ -301,9 +322,10 @@ function payStatus(nm) {
   const bal = balanceFor(b, nm);
   if (!bal) return '';
   if (bal.paid === bal.squares) return html`<p class="pay-line is-paid">All ${bal.squares} square${bal.squares === 1 ? '' : 's'} paid. Thanks!</p>`;
+  const note = `${b.name} squares x${bal.squares - bal.paid} · ${nm.trim()}`;
   return html`<div class="pay-line">
     <p><b class="num">${money(bal.owed)}</b> due for ${bal.squares - bal.paid} of ${bal.squares} square${bal.squares === 1 ? '' : 's'} at ${money(b.squarePrice)} each.</p>
-    ${payMethods(b.payHandles).length ? html`<p class="pay-how">Pay your organizer: ${payChips()}</p>` : ''}
+    ${payMethods(b.payHandles).length ? html`<p class="pay-how">Pay your organizer: ${payChips({ amount: bal.owed, note })}</p>` : ''}
   </div>`;
 }
 
