@@ -86,7 +86,8 @@ function shell(state) {
           <h1 class="board-title">${b.name}</h1>
           <p class="board-meta">
             ${season ? html`${season} · ` : ''}
-            ${b.locked ? `Locked at ${e.startWord || 'start'}`
+            ${b.past ? 'Season over · results are final'
+              : b.locked ? `Locked at ${e.startWord || 'start'}`
               : b.tipoff ? html`Locks at ${e.startWord || 'start'}, ${fmtDayLong(b.tipoff)} ${fmtTime(b.tipoff)}` : ''}
             ${view.totals.gamesLive ? html` · ${liveDot()}` : ''}
           </p>

@@ -15,9 +15,12 @@ let boards = [];
 
 export async function render({ state }) {
   const [res] = await Promise.all([api('/boards'), loadEvents()]);
-  boards = res.boards;
-  const admin = boards.filter((b) => b.role === 'admin');
-  const following = boards.filter((b) => b.role !== 'admin');
+  // Current pools first, so their status loads first; past pools are filed below them.
+  boards = [...res.boards.filter((b) => !b.past), ...res.boards.filter((b) => b.past)];
+  const current = boards.filter((b) => !b.past);
+  const past = boards.filter((b) => b.past);
+  const admin = current.filter((b) => b.role === 'admin');
+  const following = current.filter((b) => b.role !== 'admin');
   return html`
     <section class="page">
       <header class="page-head row">
@@ -26,9 +29,35 @@ export async function render({ state }) {
         ${boards.length ? html`<button class="btn btn-secondary btn-sm" data-action="new-board">New board</button>` : ''}
       </header>
       ${boards.length === 0 ? emptyTpl() : ''}
+      ${boards.length && !current.length ? newSeasonTpl(past) : ''}
       ${admin.length ? group('Boards you run', admin) : ''}
       ${following.length ? group('Boards you’re in', following) : ''}
+      ${past.length ? pastGroup(past, !current.length) : ''}
     </section>`;
+}
+
+// Every pool is over: nudge toward this season's board, with last season's as templates.
+function newSeasonTpl(past) {
+  const mine = past.some((b) => b.role === 'admin');
+  return html`
+    <div class="card">
+      <h2 class="card-title">Ready for this season?</h2>
+      <p class="hint">${mine
+        ? 'Set up a new board in a few minutes. Start from one of your past pools to keep its names, look and payment setup.'
+        : 'Your past pools are kept below. When your organizer shares this season’s link, open it to add the new board here.'}</p>
+      ${mine ? html`<button class="btn btn-primary" data-action="new-board">Set up a board</button>` : ''}
+    </div>`;
+}
+
+// Finished pools, collapsed unless they are all there is. Each stays viewable, and its
+// share link keeps working, so results and winnings can be checked at any time.
+function pastGroup(list, open) {
+  return html`
+    <details class="past-pools" ${open ? 'open' : ''}>
+      <summary class="list-label">Past pools <span class="label-aside"><span class="num">${list.length}</span>
+        <span class="when-closed">· Show</span><span class="when-open">· Hide</span></span></summary>
+      ${rows(list)}
+    </details>`;
 }
 
 function emptyTpl() {
@@ -54,13 +83,20 @@ function emptyTpl() {
 function group(label, list) {
   return html`
     <h2 class="list-label">${label}</h2>
+    ${rows(list)}`;
+}
+
+function rows(list) {
+  return html`
     <ul class="list">
       ${list.map((b) => html`
-        <li><a class="list-row" href="#/b/${b.id}">
+        <li><a class="list-row ${b.past ? 'is-settled' : ''}" href="#/b/${b.id}">
           <span class="list-main">
             <span class="list-title">${b.name}</span>
-            <span class="list-meta">${eventLine(b.event, b.seasonLabel) || b.season}</span>
-            <span class="board-status" data-status-for="${b.id}"><span class="status is-quiet">Loading…</span></span>
+            <span class="list-meta">${eventLine(b.event, b.seasonLabel) || b.season}${b.past && b.role === 'admin' ? ' · you ran it' : ''}</span>
+            <span class="board-status" data-status-for="${b.id}">${b.past
+              ? html`<span class="status is-final">Final</span>`
+              : html`<span class="status is-quiet">Loading…</span>`}</span>
           </span>
           ${chevronIcon()}
         </a></li>`)}
@@ -69,7 +105,7 @@ function group(label, list) {
 
 // One line per board: a status chip, then money. Organizers see the pool; players see their winnings.
 function statusTpl(b, view) {
-  const s = boardStatus(view);
+  const s = b.past ? { key: 'final' } : boardStatus(view);
   const chip = {
     setup: html`<span class="status is-setup">Setting up · <span class="num">${s.filled}</span>/100 sold${s.drawn ? '' : ' · not drawn'}</span>`,
     ready: html`<span class="status is-ready">Ready · ${startWord(b.event)} ${fmtWhen(s.at)}</span>`,

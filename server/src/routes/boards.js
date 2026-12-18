@@ -33,11 +33,22 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
     return b.seasonLabel;
   }
 
+  // A pool is past once its event's season has rolled over (so a new one can be set up), or
+  // once it is locked and every game it pays on is final. Past pools stay viewable, and
+  // their share links keep working; the client just files them under "Past pools".
+  function isPast(b, locked, t) {
+    if (b.season < getEvent(b.event).currentSeason(now())) return true;
+    if (!locked || !t || t.partial) return false;
+    return t.games.length > 0 && t.games.every(g => g.status === 'post');
+  }
+
   async function summary(b, role) {
     const l = await boards.isLocked(b);
+    let t = null;
+    if (l.locked) { try { t = await tournament.forBoard(b.event, b.season, b.gameId); } catch { /* feed down */ } }
     return {
       id: b.id, name: b.name, season: b.season, event: b.event, seasonLabel: await labelOf(b),
-      role, locked: l.locked, tipoff: l.tipoff, updatedAt: b.updatedAt,
+      role, locked: l.locked, tipoff: l.tipoff, past: isPast(b, l.locked, t), updatedAt: b.updatedAt,
     };
   }
 
@@ -54,7 +65,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
     return {
       board: {
         id: board.id, name: board.name, season: board.season, event: board.event,
-        gameId: board.gameId, seasonLabel: await labelOf(board), locked, tipoff,
+        gameId: board.gameId, seasonLabel: await labelOf(board), locked, tipoff, past: isPast(board, locked, t),
         grid: board.grid, winDigits: board.winDigits, loseDigits: board.loseDigits,
         payouts: board.payouts, updatedAt: board.updatedAt,
         teamColor: board.teamColor, sponsor: board.sponsor, drawnAt,

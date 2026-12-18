@@ -82,7 +82,9 @@ Board views include `board.squarePrice`, `board.payHandles` and `board.paid` (10
 | POST | `/boards/:id/follow` | auth + `X-Share-Token` → save to "My boards" |
 | DELETE | `/boards/:id/follow` | auth |
 
-`BoardSummary` = `{ id, name, season, role:"admin"|"viewer", locked, updatedAt }`
+`BoardSummary` = `{ id, name, season, role:"admin"|"viewer", locked, past, updatedAt }`
+
+- `past` is true once the board's event has moved on to a new season, or once the board is locked and every game it pays on is final (a partial feed never decides that). Past boards keep working exactly as before: their views, winnings and share links stay available. The client files them under "Past pools" and shows "Season over" on the board page. `board.past` is also on `BoardView`.
 
 `BoardView` =
 ```json
