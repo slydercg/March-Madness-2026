@@ -42,6 +42,37 @@ and query-string values. Passwords, share tokens and board contents never leave 
   per score feed (`ok`, `degraded` when ESPN partly failed or a locked event's feed is older than
   30 minutes, `down` when unreachable), email and push (`off` until configured) and the nightly
   backup (`degraded` when none in 36 hours). Row counts, names and keys are never included.
+  Each score row also carries `source` and `delayed` (see below).
+
+## Score feed failover
+
+Scores come from ESPN's public scoreboard JSON. Since Dec 18, 2026 the feed service
+(`server/src/services/feeds.js`) fails over on its own, in this order:
+
+1. `site.api.espn.com` (primary).
+2. Two ESPN mirror hosts that serve the same JSON: `site.web.api.espn.com`, then
+   `cdn.espn.com/core/<league>/scoreboard?xhr=1` (unwrapped from `content.sbData`). A mirror
+   that answers with no games while we hold games is rejected. Result `provider: "espn-mirror"`.
+3. The last good copy from this process's memory, marked `stale`.
+4. On a fresh process (a Durable Object restart with ESPN down) the last snapshot saved to
+   Durable Object storage, written at most every 5 minutes on clean loads
+   (`feed:snapshot:<event>|<season>`). `provider: "snapshot"`. Ids and rounds survive, so boards
+   pinned to a game keep working.
+5. During a game day, once the data is stale for more than 90 s, NCAA.com's public scoreboard
+   (`data.ncaa.com/casablanca/scoreboard/<sport>/<division>/YYYY/MM/DD/scoreboard.json`) is read
+   and its scores are overlaid onto the games we already know (matched by team name, both sides,
+   at least one exact). `provider: "ncaa"`; `server/src/services/ncaa.js`. Only college events
+   have a backup (CFP, NCAA tournament); the NFL and Super Bowl have no independent public feed.
+   NCAA.com has no quarter line scores, so quarter payouts pause until ESPN returns.
+
+What people see: the board shows a "Scores delayed · last update N min ago" banner when the feed
+is stale on a game day and the backup could not help (`feed.delayed`), and a "Live scores are
+coming from NCAA.com" banner during a takeover. `/api/status` and `#/status` show the same via
+`source` and `delayed`; the admin "Game & score feed" panel's message names the source in play.
+Tested in `server/test/feeds-fallback.test.js` with `test/fixtures/ncaa-fbs-2026-12-18.json`,
+a hand-written copy of NCAA.com's shape (field names from the public scoreboard JSON; verify
+against the live file on the first game day it is needed, and adjust `parseNcaaScoreboard`).
+Mirror hosts are chosen by convention and verified by a live fetch before each season.
 - **`#/status`** renders it, linked from the front page footer and from Account. During an
   incident set the `STATUS_NOTICE` var in `worker/wrangler.jsonc` (plain text, not a secret) and
   deploy; the page shows it as a notice at the top. Remove it and deploy again when it is over.

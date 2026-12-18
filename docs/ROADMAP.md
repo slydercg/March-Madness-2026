@@ -40,6 +40,7 @@ need email and push plumbing that later phases reuse.
 
 | Item | Status | Notes |
 |---|---|---|
+| Collection nudges | Built Dec 18 | Payments page: "Remind" opens a text with what the person owes, a pay link with the amount filled in and the board link (addressed to the number they gave when requesting squares, if any); "Remind everyone who owes" steps through them one text at a time; "reminded 2h ago" per name, stored on the board for co-admins. Share page: a pinned banner shows the viewer's own balance with amount-prefilled pay chips. |
 | Square requests from the share link | Built Dec 18 | A visitor taps "Get squares" on the share page, gives a name and a count (no account), and sees the total with the organizer's Venmo, Cash App or PayPal link prefilled with the amount and a note. The admin gets a push and a "Square requests" card in the editor: Place (paid or unpaid) writes the name onto the next open squares; Decline closes it. The share-page note turns into the person's squares once they're placed. |
 
 ## Ongoing
@@ -49,7 +50,9 @@ need email and push plumbing that later phases reuse.
 | Dependency and secret hygiene | 0.5 day | Built | `.github/workflows/ci.yml` runs tests, `npm audit` (production deps fail on high/critical) for the three manifests, and a gitleaks history scan on every PR, push to main and weekly. `.github/dependabot.yml` groups minor/patch bumps weekly for npm and Actions. Baseline Dec 18: 0 advisories, no secrets in history. |
 | Session hardening | 0.5 day | Built | "Change password" in Account (needs the current one) rotates this session and ends every other; "Where you're signed in" lists live sessions with device and last-active time, each revocable. |
 | support@ forward | 0.1 day | Not started | Same Email Routing rule as privacy@. |
-| ESPN data terms | n/a | Open question | The public scoreboard JSON has no published license. Keep the cache TTLs long, show the ESPN logo credit, and have a fallback feed in mind. |
+| ESPN data terms | n/a | Open question | The public scoreboard JSON has no published license. Keep the cache TTLs long, show the ESPN logo credit; the fallback feed below reduces the single-vendor risk. |
+| Board-first share page | Built Dec 18 | The grid is the hero: title → one-line "now" strip (countdown, or live score with the square winning right now) → the board → your ledger (won, squares, wins) and pay line. "Which name is yours?" is a chip-shaped native dropdown on the board's header row, sticky on phones; all ten columns fit a 390px phone with no horizontal scroll (names truncate; the tap sheet has the full name). Alternatives A, C and D are in `design/board-variations.html`. |
+| Score feed fallback | Built Dec 18 | Automatic failover: ESPN primary → two ESPN mirror hosts → last copy in memory → last snapshot in Durable Object storage → NCAA.com scoreboard overlay during a game day (college events only). The board shows "Scores delayed · last update N min ago" or "Live scores are coming from NCAA.com"; `/api/status`, `#/status` and the admin feed panel name the source. docs/MONITORING.md → Score feed failover. |
 | Status page | 0.5 day | Built | `GET /api/status` rolls up API, database, each score feed, email, push and the nightly backup; `#/status` shows it (linked from the front page and Account) with an optional `STATUS_NOTICE` banner. An independent Sentry uptime monitor checks `/healthz` every 5 minutes (docs/MONITORING.md). Cloudflare's own Health Checks need a Pro zone, so Sentry's was used. |
 
 ## Done in 1.0

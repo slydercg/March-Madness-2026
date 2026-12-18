@@ -3,21 +3,22 @@
 
 import { api } from '../api.js';
 import { html, mount } from '../html.js';
-import { money, toast, openSheet, closeSheet, chevronIcon, errorText } from '../ui.js';
+import { money, toast, openSheet, closeSheet, chevronIcon, errorText, relTime } from '../ui.js';
 import { payMethods } from '../pay.js';
 
 export const name = 'payments';
 export const back = (p) => `/admin/b/${p.id}`;
 export const title = () => 'Payments';
 
-let data = null;      // { board, payments, priceLocked }
+let data = null;      // { board, payments, priceLocked, requests }
 let showAll = false;  // list everyone, not just people who still owe
+let queue = null;     // "Remind everyone": { names: [...], i } while the sheet is open
 
 async function load(id) {
   const res = await api(`/admin/boards/${encodeURIComponent(id)}`);
-  data = { board: res.board, payments: res.payments, priceLocked: !!res.priceLocked };
+  data = { board: res.board, payments: res.payments, priceLocked: !!res.priceLocked, requests: res.requests || { pending: [], recent: [] } };
 }
-const take = (res) => { data = { board: res.board, payments: res.payments, priceLocked: !!res.priceLocked }; };
+const take = (res) => { data = { ...data, board: res.board, payments: res.payments, priceLocked: !!res.priceLocked }; };
 
 export async function render({ params }) {
   await load(params.id);
@@ -65,6 +66,7 @@ function tpl() {
         <div class="card-head">
           <h2 class="card-title">${showAll ? 'Everyone' : 'Who still owes'} <span class="muted">${list.length}</span></h2>
           <div class="btn-row tight">
+            ${owing.some((x) => x.owed) ? html`<button class="btn btn-primary btn-sm" data-action="remind-all">Remind everyone who owes</button>` : ''}
             ${owing.length ? html`<button class="btn btn-secondary btn-sm" data-action="mark-all">Mark everyone paid</button>` : ''}
             <button class="btn btn-ghost btn-sm" data-action="toggle-all">${showAll ? 'Only unpaid' : 'Show everyone'}</button>
           </div>
@@ -75,19 +77,89 @@ function tpl() {
             ${list.map((x) => html`<li class="list-row static ${x.paid === x.squares ? 'is-settled' : ''}">
               <button class="list-main as-button" data-action="person" data-name="${x.name}" aria-label="${x.name}, squares">
                 <span class="list-title">${x.name}</span>
-                <span class="list-meta">${x.squares} square${x.squares === 1 ? '' : 's'} · ${x.paid === x.squares ? 'all paid' : x.paid ? `${x.paid} paid` : 'none paid'}${x.owed ? ` · owes ${money(x.owed)}` : ''}</span>
+                <span class="list-meta">${x.squares} square${x.squares === 1 ? '' : 's'} · ${x.paid === x.squares ? 'all paid' : x.paid ? `${x.paid} paid` : 'none paid'}${x.owed ? ` · owes ${money(x.owed)}` : ''}${x.owed && x.remindedAt ? html` · <span class="reminded">reminded ${relTime(x.remindedAt)}</span>` : ''}</span>
               </button>
               ${x.paid === x.squares
                 ? html`<button class="btn btn-ghost btn-sm" data-action="unpay" data-name="${x.name}">Undo</button>`
-                : html`<button class="btn btn-primary btn-sm" data-action="pay" data-name="${x.name}">Paid</button>`}
+                : html`<span class="btn-row tight">
+                    ${x.owed ? html`<button class="btn btn-secondary btn-sm" data-action="remind" data-name="${x.name}" aria-label="Text ${x.name} a reminder">Remind</button>` : ''}
+                    <button class="btn btn-primary btn-sm" data-action="pay" data-name="${x.name}">Paid</button></span>`}
             </li>`)}
           </ul>`}
-        <p class="hint">“Paid” ticks all of someone’s squares. Tap a name to tick squares one at a time.</p>
+        <p class="hint">“Paid” ticks all of someone’s squares. Tap a name to tick squares one at a time. “Remind” opens a text with what they owe and how to pay${hasContacts() ? ', addressed to the number they gave when they asked for squares' : ''}.</p>
       </div>
     </section>`;
 }
 
 function person(nm) { return data.payments.people.find((x) => x.name === nm); }
+
+// ── Reminders ─────────────────────────────────────────────────────────────
+// A reminder is a text message the organizer sends from their own phone: what is owed, a
+// pay link with the amount filled in, and the board link. We never message anyone ourselves.
+const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+const isPhone = (c) => /^[+()\d][\d\s().-]{6,}$/.test(String(c || '').trim());
+// The phone number a person gave when they asked for squares from the share link, if any.
+function contactFor(nm) {
+  const all = [...(data.requests.recent || []), ...(data.requests.pending || [])];
+  const r = all.find((x) => x.status === 'placed' && sameName(x.name, nm) && isPhone(x.contact));
+  return r ? r.contact.replace(/[^\d+]/g, '') : '';
+}
+const hasContacts = () => data.payments.people.some((x) => x.owed && contactFor(x.name));
+
+// The board link for reminders: a share link made for this purpose, remembered on this
+// device (link tokens are stored hashed, so an existing link can't be read back).
+async function remindLink() {
+  const key = `remind-link:${data.board.id}`;
+  const saved = localStorage.getItem(key);
+  if (saved) return saved;
+  const link = await api(`/admin/boards/${data.board.id}/share-links`, { method: 'POST', body: { label: 'Payment reminders' } });
+  localStorage.setItem(key, link.url);
+  return link.url;
+}
+
+export function reminderText(b, x, url) {
+  const first = x.name.trim().split(/\s+/)[0];
+  const n = x.squares - x.paid;
+  const note = `${b.name} squares x${n} · ${x.name}`;
+  const methods = payMethods(b.payHandles, { amount: x.owed, note });
+  const linked = methods.find((m) => m.href);
+  const others = methods.filter((m) => m !== linked).map((m) => `${m.label} ${m.value}`).join(', ');
+  const pay = linked ? `Pay here: ${linked.href}${others ? ` (or ${others})` : ''}` : others ? `Pay by ${others}.` : '';
+  return `Hi ${first}, quick reminder for ${b.name}: ${money(x.owed)} is still due for ${n} square${n === 1 ? '' : 's'} at ${money(b.squarePrice)} each. ${pay} Your squares: ${url}`.replace(/\s+/g, ' ').trim();
+}
+
+async function sendReminder(nm) {
+  const x = person(nm);
+  if (!x || !x.owed) return;
+  const url = await remindLink();
+  const body = reminderText(data.board, x, url);
+  // Mark it first: the text app takes over the screen and this page may not get control back.
+  const res = await api(`/admin/boards/${data.board.id}/payments`, { method: 'PATCH', body: { remind: [x.name] } });
+  take(res);
+  location.href = `sms:${contactFor(x.name)}?&body=${encodeURIComponent(body)}`;
+}
+
+// "Remind everyone": one text at a time, in order of what's owed. Each tap opens the next
+// message; the phone won't open several at once, so this is a hand-held queue.
+function queueSheet() {
+  if (!queue) return;
+  const names = queue.names.filter((nm) => { const x = person(nm); return x && x.owed; });
+  if (!names.length) { queue = null; closeSheet(); toast('Nobody owes anything.'); return; }
+  const done = queue.i >= names.length;
+  const x = done ? null : person(names[queue.i]);
+  openSheet('Remind everyone who owes', html`
+    <p class="sheet-text">${done
+      ? html`That’s everyone. ${queue.sent} reminder${queue.sent === 1 ? '' : 's'} sent${queue.sent < names.length ? `, ${names.length - queue.sent} skipped` : ''}.`
+      : html`${queue.i + 1} of ${names.length}: <b>${x.name}</b> owes <b class="num">${money(x.owed)}</b> for ${x.squares - x.paid} square${x.squares - x.paid === 1 ? '' : 's'}${x.remindedAt ? html` · <span class="muted">reminded ${relTime(x.remindedAt)}</span>` : ''}.</p>`}
+    ${done ? '' : html`<p class="fine">${contactFor(x.name) ? 'Opens a text to the number they gave when they asked for squares.' : 'Opens a text for you to address; they didn’t leave a number.'}</p>`}
+    <div class="btn-row">
+      ${done
+        ? html`<button class="btn btn-primary" data-action="close-sheet">Done</button>`
+        : html`<button class="btn btn-primary" data-action="queue-text">Text ${x.name.split(/\s+/)[0]}</button>
+               <button class="btn btn-ghost" data-action="queue-skip">Skip</button>`}
+    </div>
+    <ol class="queue">${names.map((nm, i) => html`<li class="${i < queue.i ? 'is-done' : i === queue.i ? 'is-now' : ''}">${nm} <span class="muted num">${money(person(nm).owed)}</span></li>`)}</ol>`);
+}
 
 async function setSquares(squares, msg) {
   const res = await api(`/admin/boards/${data.board.id}/payments`, { method: 'PATCH', body: { squares } });
@@ -116,6 +188,17 @@ function personSheet(nm) {
 
 export async function onAction(action, el) {
   if (action === 'toggle-all') { showAll = !showAll; repaint(); }
+  else if (action === 'remind') { await sendReminder(el.dataset.name); repaint(); }
+  else if (action === 'remind-all') {
+    const owing = data.payments.people.filter((x) => x.owed).sort((a, b) => b.owed - a.owed || a.name.localeCompare(b.name));
+    queue = { names: owing.map((x) => x.name), i: 0, sent: 0 };
+    queueSheet();
+  } else if (action === 'queue-text') {
+    const nm = queue && queue.names[queue.i];
+    if (!nm) return;
+    await sendReminder(nm);
+    queue.i += 1; queue.sent += 1; queueSheet(); repaint();
+  } else if (action === 'queue-skip') { if (queue) { queue.i += 1; queueSheet(); } }
   else if (action === 'person') personSheet(el.dataset.name);
   else if (action === 'pay' || action === 'unpay') {
     const x = person(el.dataset.name);

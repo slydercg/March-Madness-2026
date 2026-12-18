@@ -80,6 +80,20 @@ test('the price locks once a sold square is marked paid; handles still save', as
   assert.equal(back.status, 200);
 });
 
+test('reminders: names on the board get a timestamp, others are ignored, and the summary carries it', async () => {
+  const r = await call('PATCH', `/api/admin/boards/${boardId}/payments`, { token: admin, body: { remind: ['Sam', 'Nobody Here'] } });
+  assert.equal(r.status, 200);
+  const sam = r.json.payments.people.find(p => p.name === 'Sam');
+  assert.ok(sam.remindedAt && !Number.isNaN(Date.parse(sam.remindedAt)));
+  assert.equal(r.json.payments.people.find(p => p.name === 'Alex').remindedAt, null);
+  assert.deepEqual(Object.keys(r.json.board.reminders), ['Sam']);
+  // Participants never see who was reminded.
+  const link = await call('POST', `/api/admin/boards/${boardId}/share-links`, { token: admin, body: {} });
+  const view = await (await fetch(`${base}/api/share/view`, { headers: { 'X-Share-Token': link.json.token } })).json();
+  assert.equal(view.board.reminders, undefined);
+  assert.equal((await call('PATCH', `/api/admin/boards/${boardId}/payments`, { token: admin, body: { remind: [] } })).status, 400);
+});
+
 test('participants see price, handles and paid flags; viewer and nobody can edit', async () => {
   const link = await call('POST', `/api/admin/boards/${boardId}/share-links`, { token: admin, body: {} });
   const res = await fetch(`${base}/api/share/view`, { headers: { 'X-Share-Token': link.json.token } });

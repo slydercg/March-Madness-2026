@@ -17,8 +17,10 @@ export function paymentSummary(board) {
     e.cells.push({ r, c, paid });
     byName.set(nm, e);
   }));
+  const rem = board.reminders || {};
+  const remindedAt = nm => { const k = Object.keys(rem).find(x => x.toLowerCase() === nm.toLowerCase()); return k ? rem[k] : null; };
   const people = [...byName.values()]
-    .map(e => ({ ...e, owed: (e.squares - e.paid) * price }))
+    .map(e => ({ ...e, owed: (e.squares - e.paid) * price, remindedAt: remindedAt(e.name) }))
     .sort((a, b) => (b.owed - a.owed) || a.name.localeCompare(b.name));
   return {
     price,

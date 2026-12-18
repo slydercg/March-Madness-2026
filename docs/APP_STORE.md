@@ -45,7 +45,11 @@ cp ios-plugin/PasskeyPlugin.swift ios-plugin/MainViewController.swift ios-plugin
 npx cap sync ios   # also installs the Share, Haptics and NativeBiometric plugins
 npx cap open ios
 ```
-### Keeping the app in step with main
+### The one Xcode warning
+
+Every build used to show "Variable 'registrationList' was never mutated" from Capacitor's own `CapacitorBridge.swift`. It is a warning in upstream code, never an error. `scripts/patch-capacitor-warning.mjs` rewrites that one token after every `npm install` (and from the Xcode sync phase), so the warning is gone from the next build after pulling. When Capacitor ships its own fix the script finds nothing to change and exits quietly.
+
+## Keeping the app in step with main
 
 The app bundles a copy of `web/` that is not in git, so a pull alone changes nothing in Xcode.
 The **"Sync web bundle"** build phase (first phase of the App target, `scripts/xcode-sync.sh`)

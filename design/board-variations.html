@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Squares Pool · board-first variations</title>
+<link rel="stylesheet" href="../web/css/tokens.css">
+<link rel="stylesheet" href="../web/css/app.css">
+<style>
+/* ── Mockup chrome (not part of the app) ───────────────────────────────── */
+body { background: #0b0d12; }
+.lab { padding: 32px 24px 80px; display: grid; gap: 48px; max-width: 1500px; margin: 0 auto; }
+.lab h1 { font: 700 2rem/1.1 var(--font-display); }
+.lab-intro { color: var(--ink-2); max-width: 70ch; }
+.lab-row { display: grid; gap: 24px; grid-template-columns: 420px 1fr; align-items: start; }
+.lab-note { position: sticky; top: 24px; display: grid; gap: 10px; color: var(--ink-2); font-size: 0.9375rem; }
+.lab-note h2 { font: 700 1.375rem/1.1 var(--font-display); color: var(--ink); }
+.lab-note .tag { display: inline-block; font-size: 0.75rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); }
+.lab-note ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.lab-note code { font-size: 0.8125rem; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+.phones { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+.phone { width: 390px; height: 844px; border-radius: 40px; border: 10px solid #1c1f27; background: var(--bg); overflow: hidden; position: relative; box-shadow: 0 30px 80px rgba(0,0,0,.5); flex: none; }
+.phone .screen { height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.phone .screen::-webkit-scrollbar { display: none; }
+.phone .main { padding: 0 var(--s4) calc(var(--s6) + 64px); display: grid; gap: var(--s4); }
+.phone .topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; padding: 14px var(--s4) 8px; }
+.phone .topbar-title { font-weight: 600; font-size: 0.9375rem; }
+.desk { width: 100%; max-width: 1040px; border-radius: 16px; border: 1px solid var(--line); background: var(--bg); overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+.desk .main { padding: var(--s5) var(--s6) var(--s7); }
+.phone .tabbar { position: absolute; display: flex; }
+.lab-caption { font-size: 0.8125rem; color: var(--ink-3); width: 390px; }
+
+/* ── Shared new pieces (candidates for app.css) ────────────────────────── */
+/* Compact name picker: one 44px row, a native <select> dressed as a chip. */
+.who { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.who-label { font-size: var(--fs-sm); color: var(--ink-3); white-space: nowrap; }
+.who-select { position: relative; display: inline-flex; align-items: center; min-width: 0; }
+.who-select select {
+  appearance: none; -webkit-appearance: none; min-height: 40px; padding: 0 34px 0 14px; border-radius: 999px;
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: 600 0.9375rem/1 var(--font);
+  max-width: 100%; text-overflow: ellipsis; cursor: pointer;
+}
+.who-select.is-set select { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--ink); }
+.who-select.is-empty select { border-style: dashed; color: var(--ink-2); }
+.who-select::after { content: ""; position: absolute; right: 14px; top: 50%; width: 8px; height: 8px; border-right: 2px solid var(--ink-2); border-bottom: 2px solid var(--ink-2); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+.who-select select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Board header row: title of the grid + the picker on one line. */
+.board-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 44px; }
+.board-bar .list-label { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.board-bar .who { flex: none; }
+
+/* One-line "now" strip: countdown or score, never taller than 56px. */
+.nowline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: var(--s2) var(--s3); border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); font-size: var(--fs-sm); color: var(--ink-2); min-height: 48px; }
+.nowline .num { font: 700 1.25rem/1 var(--font-num); color: var(--ink); }
+.nowline .nowline-k { color: var(--ink-3); }
+.nowline .grow { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nowline .pills { display: flex; gap: var(--s2); margin-left: auto; }
+.nowline .teams { display: flex; gap: var(--s2); align-items: baseline; font-weight: 600; color: var(--ink); flex: none; overflow: visible; white-space: nowrap; }
+.nowline .teams .num { font-size: 1.375rem; }
+.nowline .pill { font-size: var(--fs-xs); font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); white-space: nowrap; }
+.nowline .pill.is-live { background: color-mix(in srgb, var(--live) 18%, var(--surface)); color: var(--live); }
+
+/* Your stats as a slim ledger under the grid instead of a hero card above it. */
+.ledger { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.ledger > div { padding: var(--s3) var(--s3); display: grid; gap: 2px; border-right: 1px solid var(--line); }
+.ledger > div:last-child { border-right: 0; }
+.ledger dt { font-size: var(--fs-xs); color: var(--ink-3); }
+.ledger dd { margin: 0; font: 700 1.375rem/1 var(--font-num); color: var(--ink); }
+.ledger dd.is-money { color: var(--money); }
+
+/* Grid density: squares shrink so all ten columns fit a 390px phone. */
+.pool.is-fit { table-layout: fixed; width: 100%; font-size: 0.6875rem; }
+.pool.is-fit thead th { min-width: 0; height: 1.75rem; font-size: 1rem; }
+.pool.is-fit tbody th { width: 22px; min-width: 22px; font-size: 1rem; }
+.pool.is-fit .corner { width: 22px; min-width: 22px; font-size: 0.5rem; }
+.pool.is-fit .cell { min-width: 0; width: auto; height: 2.75rem; }
+.pool.is-fit .cell-name { display: block; font-size: 0.625rem; letter-spacing: -0.01em; padding: 3px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; word-break: normal; }
+.pool.is-fit .cell-amt { font-size: 0.6875rem; }
+.pool.is-fit .cell.is-hit { box-shadow: inset 0 0 0 2px var(--accent); }
+.grid-scroll.is-flush { border: 0; border-radius: 0; margin: 0 calc(var(--s4) * -1); }
+
+/* Floating "you" pill (variation C). */
+.youpill { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 9; display: flex; align-items: center; gap: var(--s3); padding: 8px 10px 8px 14px; border-radius: 999px; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(10px); border: 1px solid var(--line-strong); box-shadow: var(--shadow-2, 0 10px 30px rgba(0,0,0,.4)); white-space: nowrap; }
+.youpill .won { font: 700 1.125rem/1 var(--font-num); color: var(--money); }
+.youpill .who-select select { min-height: 32px; padding: 0 28px 0 12px; font-size: 0.875rem; }
+.youpill .who-select::after { right: 11px; }
+
+/* Desktop split (variation D). */
+.split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--s5); align-items: start; }
+.rail { display: grid; gap: var(--s3); position: sticky; top: 80px; }
+.rail .card h3 { font: 700 1rem/1.2 var(--font-display); margin: 0; }
+.rail .list-row { padding: var(--s2) var(--s3); }
+.sticky-head { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(8px); margin: 0 calc(var(--s4) * -1); padding: var(--s2) var(--s4); }
+.theme-row { display: flex; gap: 8px; align-items: center; color: var(--ink-3); font-size: 0.8125rem; }
+.theme-row button { min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); cursor: pointer; }
+</style>
+</head>
+<body>
+<main class="lab">
+  <header style="display:grid;gap:12px">
+    <h1>Board-first participant page · four variations</h1>
+    <p class="lab-intro">Same data in every frame: the CFP test board, you are <b>Mark</b>, 2nd quarter in progress, you have already won Q1. Each variation reuses the live app stylesheet; only the pieces in this page's <code>&lt;style&gt;</code> are new. Use the theme buttons to check a team color and light mode.</p>
+    <div class="theme-row">Theme:
+      <button data-theme-set="dark">Dark</button><button data-theme-set="light">Light</button>
+      <button data-accent="#c8102e">Indiana red</button><button data-accent="#0062b8">BYU blue</button><button data-accent="">Reset accent</button>
+    </div>
+  </header>
+
+  <!-- A -->
+  <section class="lab-row" id="varA">
+    <aside class="lab-note">
+      <span class="tag">Variation A · Sheet</span>
+      <h2>Grid under the title, picker on the grid's own header row</h2>
+      <ul>
+        <li>Order: title → one-line "now" strip → <b>the board</b> → your ledger → payouts. The grid is visible without scrolling.</li>
+        <li>"Which name is yours?" becomes a chip-shaped dropdown on the row that says <i>The board</i>. Empty state reads "Your name ▾" with a dashed border so first-time viewers still notice it.</li>
+        <li>Your money, squares and wins sit in a 3-cell ledger directly under the grid, replacing the big "won so far" card.</li>
+        <li>Lowest-risk change: existing grid CSS, existing tabs, one new picker component.</li>
+      </ul>
+    </aside>
+    <div class="phones">
+      <div class="phone"><div class="screen"><div class="topbar"><span>‹</span><span class="topbar-title">CFP test, Indiana at BYU</span><span class="topbar-link">Account</span></div>
+        <div class="main" data-variant="A"></div>
+        <nav class="tabbar" data-tabbar></nav></div></div>
+      <div class="phone"><div class="screen"><div class="topbar"><span>‹</span><span class="topbar-title">CFP test, Indiana at BYU</span><span class="topbar-link">Account</span></div>
+        <div class="main" data-variant="A" data-state="empty"></div>
+        <nav class="tabbar" data-tabbar></nav></div></div>
+    </div>
+  </section>
+
+  <!-- B -->
+  <section class="lab-row" id="varB">
+    <aside class="lab-note">
+      <span class="tag">Variation B · Scoreboard</span>
+      <h2>Score first, grid fitted to the screen, nothing above the fold but the game</h2>
+      <ul>
+        <li>The "now" strip shows both teams with live scores and the quarter; before kickoff it shows the countdown. It is the only thing between the title and the grid.</li>
+        <li>The grid uses the <code>is-fit</code> density: all ten columns fit 390px, no horizontal scroll, names clamp to two lines. Your squares keep the accent outline; the live square keeps its dot.</li>
+        <li>Picker sits in a sticky bar with the grid label, so it stays reachable while scrolling 10 rows.</li>
+        <li>Best for game night. Slightly harder to read long names; tap-to-open sheet already covers that.</li>
+      </ul>
+    </aside>
+    <div class="phones">
+      <div class="phone"><div class="screen"><div class="topbar"><span>‹</span><span class="topbar-title">CFP test, Indiana at BYU</span><span class="topbar-link">Account</span></div>
+        <div class="main" data-variant="B"></div>
+        <nav class="tabbar" data-tabbar></nav></div></div>
+      <div class="phone"><div class="screen"><div class="topbar"><span>‹</span><span class="topbar-title">CFP test, Indiana at BYU</span><span class="topbar-link">Account</span></div>
+        <div class="main" data-variant="B" data-state="pre"></div>
+        <nav class="tabbar" data-tabbar></nav></div></div>
+    </div>
+  </section>
+
+  <!-- C -->
+  <section class="lab-row" id="varC">
+    <aside class="lab-note">
+      <span class="tag">Variation C · Full-bleed</span>
+      <h2>The grid is the page; everything else floats</h2>
+      <ul>
+        <li>Title and meta collapse into the top bar. The grid starts immediately, edge to edge, fitted to the width.</li>
+        <li>A floating pill above the tab bar carries the picker and your running total ("Mark ▾ · $250"). Tap the total to open the existing "Your squares" sheet.</li>
+        <li>The live game is a one-line strip pinned under the top bar, so score and grid are both always on screen.</li>
+        <li>Most immersive; most new CSS (floating pill, sticky strip). Works well on iOS where the tab bar already floats.</li>
+      </ul>
+    </aside>
+    <div class="phones">
+      <div class="phone"><div class="screen"><div class="topbar" style="padding-bottom:4px"><span>‹</span><span class="topbar-title">CFP test · IU 14 – BYU 10 · Q2</span><span class="topbar-link">Account</span></div>
+        <div class="main" data-variant="C" style="padding-top:0"></div>
+        <div class="youpill" data-youpill></div>
+        <nav class="tabbar" data-tabbar></nav></div></div>
+    </div>
+  </section>
+
+  <!-- D -->
+  <section class="lab-row" id="varD" style="grid-template-columns: 420px 1fr">
+    <aside class="lab-note">
+      <span class="tag">Variation D · Split (desktop / tablet)</span>
+      <h2>Grid takes the width; picker, game and payouts live in a right rail</h2>
+      <ul>
+        <li>Above 900px the board gets ~70% of the width with 88px cells; the rail holds the picker, the live game, your ledger and the payout schedule.</li>
+        <li>Below 900px it collapses to variation A or B (your choice), so this is a desktop add-on, not a separate design.</li>
+        <li>Good for organizers projecting the board at a party and for the iPad.</li>
+      </ul>
+    </aside>
+    <div class="desk"><div class="topbar" style="padding:14px 24px 8px;display:flex;justify-content:space-between"><span>‹</span><span class="topbar-title">CFP test, Indiana at BYU</span><span class="topbar-link">Account</span></div>
+      <div class="main" data-variant="D"></div></div>
+  </section>
+</main>
+
+<script type="module">
+// ── Sample data ─────────────────────────────────────────────────────────
+const NAMES = ['Hadley','Delaney','Mark','Grant','Emerson','Mark','Hadley','Grant','Delaney','Emerson'];
+const W = [3,9,6,4,7,2,5,8,1,0], L = [0,7,2,1,6,4,9,5,3,8];
+const grid = Array.from({length:10},(_,r)=>Array.from({length:10},(_,c)=>NAMES[(r*7+c*3+r*c)%NAMES.length]));
+const ME = 'Mark';
+// Q1 final IU 7 – BYU 3 → col digit 3 (BYU home? keep app convention: columns = BYU, rows = IU) → W idx of 3 = 0, L idx of 7 = 1
+const Q1 = {r:1,c:0,amt:250}; grid[Q1.r][Q1.c] = ME;
+// Q2 live IU 14 – BYU 10 → col 0 (W idx 9), row 4 (L idx 5)
+const LIVE = {r:5,c:9}; grid[LIVE.r][LIVE.c] = 'Grant';
+const names = [...new Set(grid.flat())].sort();
+
+const svg = {
+  board: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>',
+  games: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="12" rx="9" ry="6" transform="rotate(-30 12 12)"/><path d="M8 16l8-8"/></svg>',
+  money: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5h3.5a1.75 1.75 0 010 3.5h-2a1.75 1.75 0 000 3.5H15"/></svg>',
+};
+const tabbar = `<button class="tabbar-btn is-on">${svg.board}<span>Board</span></button><button class="tabbar-btn">${svg.games}<span>Games</span></button><button class="tabbar-btn">${svg.money}<span>Money</span></button>`;
+document.querySelectorAll('[data-tabbar]').forEach(n => n.innerHTML = tabbar);
+
+function picker(me, {label = true, small = false} = {}) {
+  const set = !!me;
+  return `<div class="who">${label && set ? '<span class="who-label">You are</span>' : ''}
+    <span class="who-select ${set ? 'is-set' : 'is-empty'}"><select aria-label="Which name is yours?">
+      <option value="" ${set ? '' : 'selected'}>${set ? 'Not me' : 'Your name ▾'}</option>
+      ${names.map(n => `<option ${n === me ? 'selected' : ''}>${n}</option>`).join('')}
+    </select></span></div>`;
+}
+function head(sub) {
+  return `<header class="board-head"><div class="board-head-main"><h1 class="board-title">CFP test, Indiana at BYU</h1><p class="board-meta">${sub}</p></div></header>`;
+}
+function nowLive() {
+  return `<div class="nowline" aria-label="Live game"><span class="pill is-live">Live · Q2 6:41</span>
+    <div class="grow teams"><span>IU <span class="num">14</span></span><span class="nowline-k">at</span><span>BYU <span class="num">10</span></span></div>
+    <span class="nowline-k grow" style="text-align:right">Q2: <b style="color:var(--ink)">Grant</b></span></div>`;
+}
+function nowPre() {
+  return `<div class="nowline" aria-label="Before kickoff"><span class="num">2 hr 19 min</span><span class="grow">until kickoff · Fri 8:00 PM</span><span class="pills"><span class="pill">100/100 filled</span><span class="pill">Numbers drawn</span></span></div>`;
+}
+function ledger(me) {
+  if (!me) return `<p class="hint">Pick your name above to see your squares, numbers and winnings.</p>`;
+  return `<dl class="ledger" aria-label="Your results"><div><dt>Won so far</dt><dd class="is-money num">$250</dd></div><div><dt>Your squares</dt><dd class="num">11</dd></div><div><dt>Your numbers</dt><dd class="num" style="font-size:1rem;line-height:1.3">3–7 · 9–2 · 6–0<br><span class="muted" style="font-weight:500">+8 more</span></dd></div></dl>`;
+}
+function payouts() {
+  return `<ul class="list" aria-label="Payouts">
+    <li class="list-row"><span class="rank">Q1</span><span class="list-main"><b>Mark</b><span class="list-meta">IU 7 – BYU 3</span></span><span class="prize">$250</span></li>
+    <li class="list-row"><span class="rank">Q2</span><span class="list-main"><b>Grant</b> <span class="muted">winning now</span><span class="list-meta">IU 14 – BYU 10</span></span><span class="prize" style="color:var(--ink-3)">$250</span></li>
+    <li class="list-row"><span class="rank">Q3</span><span class="list-main"><span class="muted">—</span></span><span class="prize" style="color:var(--ink-3)">$250</span></li>
+    <li class="list-row"><span class="rank">Final</span><span class="list-main"><span class="muted">—</span></span><span class="prize" style="color:var(--ink-3)">$250</span></li></ul>`;
+}
+function table(me, fit, pre) {
+  const rows = grid.map((row, r) => `<tr><th scope="row" class="num">${L[r]}</th>${row.map((nm, c) => {
+    const hit = me && nm === me, win = !pre && r === Q1.r && c === Q1.c, live = !pre && r === LIVE.r && c === LIVE.c;
+    return `<td class="cell ${win ? 'has-win' : ''} ${live ? 'is-live' : ''} ${hit ? 'is-hit' : ''} ${me && !hit ? 'is-dim' : ''}"><button class="cell-btn"><span class="cell-name">${nm}</span>${win ? '<span class="cell-amt num">$250</span>' : ''}${live ? '<span class="cell-live-dot"></span>' : ''}</button></td>`;
+  }).join('')}</tr>`).join('');
+  return `<div class="grid-scroll ${fit ? 'is-flush' : ''}" tabindex="0"><table class="pool ${fit ? 'is-fit' : ''}"><thead><tr><th class="corner"><span class="axis-w">BYU</span><span class="axis-l">IU</span></th>${W.map(d => `<th class="num">${d}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function bar(me, sticky) {
+  return `<div class="board-bar ${sticky ? 'sticky-head' : ''}"><h2 class="list-label">The board${me ? ' <span class="label-aside">· yours outlined</span>' : ''}</h2>${picker(me)}</div>`;
+}
+const fine = `<p class="fine">Tap a square to see its quarters. Across the top: BYU's last digit. Down the side: IU's. Numbers drawn at random by Squares Pool, Dec 18 at 4:43 PM.</p>`;
+const sponsor = `<p class="sponsor"><span class="sponsor-label">Presented by</span><span class="sponsor-name">Mark's fun test</span></p>`;
+
+function render(el) {
+  const v = el.dataset.variant, state = el.dataset.state || 'live';
+  const me = state === 'empty' ? '' : ME, pre = state === 'pre';
+  const sub = pre ? '2026–27 CFP · First Round · Locks at kickoff, Fri 8:00 PM' : '2026–27 CFP · First Round · <span style="color:var(--live)">● Live</span>';
+  if (v === 'A') el.innerHTML = head(sub) + (pre ? nowPre() : nowLive()) + bar(me) + table(me, false, pre) + fine + ledger(me) + `<h2 class="list-label">Payouts · $1,000</h2>` + payouts() + sponsor;
+  if (v === 'B') el.innerHTML = head(sub) + (pre ? nowPre() : nowLive()) + bar(me, true) + table(me, true, pre) + ledger(me) + fine + `<h2 class="list-label">Payouts · $1,000</h2>` + payouts() + sponsor;
+  if (v === 'C') {
+    el.innerHTML = `<div class="sticky-head" style="padding-top:0">${nowLive()}</div>` + table(me, true, pre) + `<p class="fine" style="margin-top:var(--s2)">Across the top: BYU's last digit. Down the side: IU's. Tap a square for its quarters.</p>` + `<h2 class="list-label">Payouts · $1,000</h2>` + payouts() + ledger(me) + sponsor;
+    el.parentElement.querySelector('[data-youpill]').innerHTML = picker(me, {label: false}) + `<span class="won">$250</span><span class="muted" style="font-size:.8125rem">11 sq</span>`;
+  }
+  if (v === 'D') el.innerHTML = head(sub) + `<div class="split"><div style="display:grid;gap:var(--s3)">${bar(me)}${table(me, false, pre)}${fine}</div><aside class="rail">${nowLive()}${ledger(me)}<div class="card"><h3>Payouts · $1,000</h3>${payouts()}</div>${sponsor}</aside></div>`;
+}
+document.querySelectorAll('[data-variant]').forEach(render);
+document.querySelectorAll('[data-theme-set]').forEach(b => b.onclick = () => document.documentElement.dataset.theme = b.dataset.themeSet);
+import('../web/js/color.js').then(m => {
+  document.querySelectorAll('[data-accent]').forEach(b => b.onclick = () => m.applyTeamColor(document.documentElement, b.dataset.accent || null));
+});
+</script>
+</body>
+</html>

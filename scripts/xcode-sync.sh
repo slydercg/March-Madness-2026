@@ -52,6 +52,8 @@ if [ ! -d node_modules ] || [ ! -f "$STAMP" ] || [ package-lock.json -nt "$STAMP
   npm ci --no-audit --no-fund --silent || { echo "error: npm ci failed"; exit 1; }
   touch "$STAMP"
 fi
+# Upstream Capacitor warning fix (also runs as npm postinstall; harmless when already applied).
+node scripts/patch-capacitor-warning.mjs || true
 
 # 3. Web bundle into the app. `cap sync` only when the plugin set may have changed, because
 #    it rewrites the Swift package manifest, which Xcode should pick up on the next build.

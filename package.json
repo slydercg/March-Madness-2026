@@ -4,6 +4,7 @@
   "private": true,
   "description": "Squares pool tracker for the NCAA men's tournament \u2014 web + iOS (Capacitor)",
   "scripts": {
+    "postinstall": "node scripts/patch-capacitor-warning.mjs",
     "server": "npm --prefix server start",
     "test": "npm --prefix server test",
     "ios:sync": "npx cap sync ios",
