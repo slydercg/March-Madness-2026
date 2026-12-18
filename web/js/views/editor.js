@@ -79,6 +79,10 @@ export async function render({ params }) {
 const locked = () => !!data.board.locked;
 
 // Payouts keyed exactly by the event's payout units (the server rejects any other keys).
+const RULES = [
+  { key: 'reverse', label: 'Reverse square', percent: 50, help: 'The square with the digits swapped also wins.' },
+  { key: 'touching', label: 'Touching squares', percent: 10, help: 'Each square above, below, left and right of the winner wins.' },
+];
 function normPayouts(p) {
   const src = (p && p.rounds) || {};
   const rounds = {};
@@ -86,17 +90,36 @@ function normPayouts(p) {
     const c = src[u.key] || { enabled: false, amount: 0 };
     rounds[u.key] = { enabled: !!c.enabled, amount: Math.max(0, Math.round(Number(c.amount) || 0)) };
   }
-  return { rounds };
+  const out = { rounds };
+  const rules = {};
+  for (const r of RULES) {
+    const c = p && p.rules && p.rules[r.key];
+    if (c && c.enabled) rules[r.key] = { enabled: true, percent: Math.min(100, Math.max(1, Math.round(Number(c.percent) || r.percent))) };
+  }
+  if (Object.keys(rules).length) out.rules = rules;
+  return out;
 }
 
+// Bonus amounts per unit, rounded to whole dollars like the server does.
+function bonus(amount) {
+  const rules = draft.payouts.rules || {};
+  const pct = (k) => (rules[k] && rules[k].enabled ? Math.round(amount * rules[k].percent / 100) : 0);
+  return { reverse: pct('reverse'), touching: pct('touching') };
+}
+
+// The most the board can pay: every unit plus its reverse and up to four touching squares.
 function poolTotal() {
   let t = 0;
   for (const u of units()) {
     const c = draft.payouts.rounds[u.key];
-    if (c && c.enabled) t += (Number(c.amount) || 0) * (u.count || 0);
+    if (!c || !c.enabled) continue;
+    const amt = Number(c.amount) || 0;
+    const b = bonus(amt);
+    t += (amt + b.reverse + 4 * b.touching) * (u.count || 0);
   }
   return t;
 }
+const hasRules = () => !!(draft.payouts.rules && Object.keys(draft.payouts.rules).length);
 
 function payoutHint() {
   const e = ev();
@@ -519,7 +542,19 @@ function tpl() {
             </li>`;
           })}
         </ul>
-        <div class="total-row"><span>Total pool</span><span class="num" id="pool-total">${money(poolTotal())}</span></div>
+        <h3 class="card-subtitle">Bonus rules</h3>
+        <p class="hint">Optional extras paid on every round above, as a share of that round’s amount.</p>
+        <ul class="payout-edit">
+          ${RULES.map((rule) => {
+            const c = (draft.payouts.rules || {})[rule.key] || { enabled: false, percent: rule.percent };
+            return html`<li class="payout-line">
+              <label class="switch"><input type="checkbox" data-rule-enabled="${rule.key}" ${c.enabled ? 'checked' : ''} ${dis}><span class="switch-ui" aria-hidden="true"></span>
+                <span class="payout-name">${rule.label}<small class="rule-help">${rule.help}</small></span></label>
+              <label class="money-in pct-in"><input class="num" type="number" min="1" max="100" step="1" inputmode="numeric" data-rule-percent="${rule.key}" value="${c.percent}" aria-label="${rule.label} share" ${c.enabled && !locked() ? '' : 'disabled'}><span aria-hidden="true">%</span></label>
+            </li>`;
+          })}
+        </ul>
+        <div class="total-row"><span>${hasRules() ? 'Total pool (up to)' : 'Total pool'}</span><span class="num" id="pool-total">${money(poolTotal())}</span></div>
       </div>
 
       ${paymentsCard()}
@@ -664,6 +699,9 @@ export function onInput(t) {
     draft.payouts.rounds[t.dataset.payAmount].amount = Math.max(0, Math.round(Number(t.value) || 0));
     markDirty();
     document.getElementById('pool-total').textContent = money(poolTotal());
+  } else if (t.dataset.rulePercent) {
+    const r = draft.payouts.rules && draft.payouts.rules[t.dataset.rulePercent];
+    if (r) { r.percent = Math.min(100, Math.max(1, Math.round(Number(t.value) || 1))); markDirty(); document.getElementById('pool-total').textContent = money(poolTotal()); }
   }
 }
 
@@ -692,6 +730,13 @@ export async function onChange(t, ctx) {
   if (t.classList && t.classList.contains('name-in')) { repaintDup(); return; }
   if (t.dataset.payEnabled) {
     draft.payouts.rounds[t.dataset.payEnabled].enabled = t.checked;
+    markDirty(); repaint();
+  } else if (t.dataset.ruleEnabled) {
+    const rule = RULES.find((x) => x.key === t.dataset.ruleEnabled);
+    draft.payouts.rules = draft.payouts.rules || {};
+    if (t.checked) draft.payouts.rules[rule.key] = { enabled: true, percent: Number(t.closest('.payout-line').querySelector('[data-rule-percent]').value) || rule.percent };
+    else delete draft.payouts.rules[rule.key];
+    if (!Object.keys(draft.payouts.rules).length) delete draft.payouts.rules;
     markDirty(); repaint();
   } else if (t.dataset.actionChange === 'event') {
     await changeEvent(t);

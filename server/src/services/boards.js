@@ -20,12 +20,18 @@ export const Grid = z.array(z.array(CellName).length(10)).length(10);
 export const Digits = z.array(z.number().int().min(0).max(9)).length(10)
   .refine(a => new Set(a).size === 10, 'Each digit 0–9 must appear exactly once').nullable();
 const RoundCfg = z.object({ enabled: z.boolean(), amount: z.number().int().min(0).max(100000) });
+// Bonus rules, applied to every payout unit as a share of that unit's amount (docs/API.md):
+//  - reverse: the square with the digits swapped (loser's digit across, winner's down) also pays.
+//  - touching: each square directly above, below, left and right of the winning square pays.
+const RuleCfg = z.object({ enabled: z.boolean(), percent: z.number().int().min(1).max(100) }).strict();
+export const PayoutRules = z.object({ reverse: RuleCfg.optional(), touching: RuleCfg.optional() }).strict();
 export const EventId = z.enum(EVENT_IDS);
 export const GameId = z.string().regex(/^[0-9]{1,20}$/, 'Pick a game from the list.');
 /** Payouts for one event: exactly that event's payout-unit keys. */
 export function payoutsFor(eventId) {
   return z.object({
     rounds: z.object(Object.fromEntries(getEvent(eventId).payoutUnits.map(u => [u.key, RoundCfg]))).strict(),
+    rules: PayoutRules.optional(),
   }).strict();
 }
 // Shape check only; the keys are checked against the board's event in update().
@@ -37,7 +43,7 @@ export const Sponsor = z.object({
   name: z.string().max(80).transform(cleanName).pipe(z.string().min(2, 'Use at least 2 characters').max(40)),
   url: SponsorUrl.nullable().optional(),
 }).strict().nullable();
-export const Payouts = z.object({ rounds: z.record(z.string().max(8), RoundCfg) }).strict();
+export const Payouts = z.object({ rounds: z.record(z.string().max(8), RoundCfg), rules: PayoutRules.optional() }).strict();
 
 // Payment tracking (docs/API.md "Payments"). Whole dollars, like payouts.
 export const SquarePrice = z.number().int().min(0).max(10000);

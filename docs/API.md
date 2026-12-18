@@ -87,7 +87,9 @@ Board views include `board.squarePrice`, `board.payHandles` and `board.paid` (10
   "games": [Game] }
 ```
 
-`PayoutConfig` = `{ "rounds": { "0": {"enabled":true,"amount":10}, ... "6": {...} } }`
+`PayoutConfig` = `{ "rounds": { "0": {"enabled":true,"amount":10}, ... "6": {...} }, "rules"?: { "reverse"?: {"enabled", "percent": 1..100}, "touching"?: {"enabled", "percent": 1..100} } }`
+
+Bonus rules apply to every enabled payout unit as a share of that unit's amount, rounded to whole dollars per unit: **reverse** pays the square with the two digits swapped (skipped when both digits match); **touching** pays each square directly above, below, left and right of the winning square (no wrap, so edges have fewer). Each result in a view carries `extras: [{kind: "reverse"|"touching", row, col, holder, prize|null}]`; bonus prizes count in the leaderboard, totals, activity feed and "You won" pushes. `totals.pool` is the maximum (four touching squares per unit).
 Games per round used for pool totals: `{0:4,1:32,2:16,3:8,4:4,5:2,6:1}`.
 
 ## Admin (admin of that board only — 403 otherwise; 423 for content edits after tipoff)
