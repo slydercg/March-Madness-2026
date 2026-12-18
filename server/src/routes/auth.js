@@ -8,12 +8,13 @@ import { config, now } from '../config.js';
 import { tx } from '../schema.js';
 import { hashPassword, verifyPassword, dummyVerify, uuid, randomToken, sha256 } from '../security/crypto.js';
 import {
-  createSession, destroySession, destroyAllSessions, setSessionCookie, clearSessionCookie,
+  createSession, destroySession, destroyAllSessions, destroySessionById,
+  listSessions, setSessionCookie, clearSessionCookie,
 } from '../security/sessions.js';
-import { HttpError, requireUser, validate, limiters, notFound, conflict } from '../security/middleware.js';
+import { HttpError, requireUser, validate, limiters, notFound, conflict, bad } from '../security/middleware.js';
 import { BoardName, EventId } from '../services/boards.js';
 import { DEFAULT_EVENT } from '../services/events.js';
-import { passwordResetMessage } from '../services/mail.js';
+import { passwordResetMessage, emailVerificationMessage } from '../services/mail.js';
 
 const COMMON = new Set(['password123', 'password1234', 'qwertyuiop', '1234567890', 'iloveyou12', 'marchmadness', 'basketball1', 'letmein123']);
 const Password = z.string().min(10, 'Use at least 10 characters').max(200)
@@ -30,13 +31,35 @@ export function authRoutes({ db, boards, captcha, mail }) {
   const publicUser = u => ({
     id: u.id, email: u.email, displayName: u.display_name,
     isAdmin: boards.isAdminAnywhere(u.id), createdAt: u.created_at,
+    emailVerified: Boolean(u.email_verified_at),
   });
 
-  function startSession(res, user, client) {
-    const token = createSession(db, user.id, client);
+  function startSession(req, res, user, client) {
+    const token = createSession(db, user.id, client, req.get('user-agent'));
     if (client === 'native') return { user: publicUser(user), token };
     setSessionCookie(res, token);
     return { user: publicUser(user) };
+  }
+
+  // ── Email verification ──────────────────────────────────────────────────────
+  // A 32-byte token, stored hashed, good for config.emailVerifyHours; the newest replaces
+  // older ones. Sending never fails the request that asked for it: the account works
+  // unverified, only sharing a board can be gated on it (config.requireVerifiedEmail).
+  const verifyLink = token => `${config.publicOrigin}/#/verify/${token}`;
+
+  async function sendVerification(user) {
+    const token = randomToken(32);
+    const t = now();
+    tx(db, () => {
+      db.prepare('DELETE FROM email_verifications WHERE user_id = ? OR expires_at < ?').run(user.id, t.toISOString());
+      db.prepare('INSERT INTO email_verifications (token_hash, user_id, email, created_at, expires_at) VALUES (?, ?, ?, ?, ?)')
+        .run(sha256(token), user.id, user.email, t.toISOString(), new Date(t.getTime() + config.emailVerifyHours * 3600e3).toISOString());
+    });
+    try {
+      await mail.send(emailVerificationMessage({ to: user.email, link: verifyLink(token), hours: config.emailVerifyHours }));
+    } catch (e) {
+      console.error('[mail] verification send failed:', e?.message || e);
+    }
   }
 
   // Public: the sign-up form asks whether to show the Turnstile check.
@@ -66,7 +89,35 @@ export function authRoutes({ db, boards, captcha, mail }) {
       return db.prepare('SELECT * FROM users WHERE id = ?').get(id);
     });
     if (body.firstBoard) boards.create(user.id, body.firstBoard.name, body.firstBoard.event);
-    res.status(201).json(startSession(res, user, body.client));
+    const out = startSession(req, res, user, body.client);
+    await sendVerification(user);
+    res.status(201).json(out);
+  });
+
+  // Confirms the address behind a link from the email. Works signed out (the link may open in
+  // a different browser than the one that signed up) and never reveals which address it was.
+  r.post('/verify', limiters.auth, (req, res) => {
+    const { token } = validate(z.object({ token: z.string().min(20).max(100) }), req.body);
+    const row = db.prepare('SELECT * FROM email_verifications WHERE token_hash = ?').get(sha256(token));
+    if (!row || Date.parse(row.expires_at) < now().getTime()) {
+      throw new HttpError(400, 'verify_invalid', 'That confirmation link has expired or was already used. Request a new one from Account.');
+    }
+    tx(db, () => {
+      db.prepare('DELETE FROM email_verifications WHERE user_id = ?').run(row.user_id);
+      // The token was minted for this exact address; a later change of email starts over.
+      db.prepare('UPDATE users SET email_verified_at = ? WHERE id = ? AND email = ? AND email_verified_at IS NULL')
+        .run(now().toISOString(), row.user_id, row.email);
+      db.prepare('INSERT INTO audit_log (board_id, user_id, action, detail, at) VALUES (NULL, ?, ?, NULL, ?)')
+        .run(row.user_id, 'account.email_verified', now().toISOString());
+    });
+    res.json({ ok: true });
+  });
+
+  r.post('/verify/resend', limiters.verify, requireUser, async (req, res) => {
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    if (user.email_verified_at) return res.json({ ok: true, alreadyVerified: true });
+    await sendVerification(user);
+    res.json({ ok: true });
   });
 
   r.post('/login', limiters.auth, async (req, res) => {
@@ -86,7 +137,38 @@ export function authRoutes({ db, boards, captcha, mail }) {
       throw generic;
     }
     db.prepare('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?').run(user.id);
-    res.json(startSession(res, user, body.client));
+    res.json(startSession(req, res, user, body.client));
+  });
+
+  // ── Password change and sessions ────────────────────────────────────────────
+  // Changing the password ends every other session and rotates this one: the caller gets a
+  // fresh token (or cookie), so a token captured earlier is useless afterwards.
+  r.post('/password', limiters.auth, requireUser, async (req, res) => {
+    const body = validate(z.object({ currentPassword: z.string().max(200), newPassword: Password, client: Client }), req.body);
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    if (!(await verifyPassword(body.currentPassword, user.password_hash))) {
+      throw new HttpError(401, 'unauthenticated', 'Your current password is incorrect.');
+    }
+    if (body.currentPassword === body.newPassword) throw bad('Choose a password you have not used here before.', { newPassword: 'Same as the current password' });
+    const passwordHash = await hashPassword(body.newPassword);
+    tx(db, () => {
+      db.prepare('UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL WHERE id = ?').run(passwordHash, user.id);
+      destroyAllSessions(db, user.id);
+      db.prepare('INSERT INTO audit_log (board_id, user_id, action, detail, at) VALUES (NULL, ?, ?, NULL, ?)')
+        .run(user.id, 'account.password_change', now().toISOString());
+    });
+    res.json(startSession(req, res, user, body.client));
+  });
+
+  r.get('/sessions', requireUser, (req, res) => {
+    res.json({ sessions: listSessions(db, req.user.id, req.session.id) });
+  });
+
+  r.delete('/sessions/:id', requireUser, (req, res) => {
+    const wasCurrent = req.session.id === req.params.id;
+    if (!destroySessionById(db, req.user.id, req.params.id)) throw notFound('Session not found.');
+    if (wasCurrent) clearSessionCookie(res);
+    res.json({ ok: true, current: wasCurrent });
   });
 
   // ── Password reset ──────────────────────────────────────────────────────────
@@ -142,7 +224,7 @@ export function authRoutes({ db, boards, captcha, mail }) {
         .run(row.user_id, 'account.password_reset', now().toISOString());
       return db.prepare('SELECT * FROM users WHERE id = ?').get(row.user_id);
     });
-    res.json(startSession(res, user, body.client));
+    res.json(startSession(req, res, user, body.client));
   });
 
   r.post('/logout', (req, res) => {
@@ -280,7 +362,7 @@ export function authRoutes({ db, boards, captcha, mail }) {
       .run(v.authenticationInfo.newCounter, now().toISOString(), pk.id);
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(pk.user_id);
     db.prepare('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?').run(user.id);
-    res.json(startSession(res, user, body.client));
+    res.json(startSession(req, res, user, body.client));
   });
 
   r.get('/passkeys', requireUser, (req, res) => {

@@ -41,6 +41,8 @@ test('sign up, then ask for a reset: one email with a working link', async () =>
   const s = await call('POST', '/api/auth/signup', { body: { email: EMAIL, password: OLD, displayName: 'Res Etter', client: 'native' } });
   assert.equal(s.status, 201);
   oldToken = s.json.token;
+  assert.equal(mail.outbox.length, 1, 'sign-up sends the address confirmation');
+  mail.outbox.length = 0;
 
   const f = await call('POST', '/api/auth/forgot', { body: { email: EMAIL } });
   assert.equal(f.status, 200);

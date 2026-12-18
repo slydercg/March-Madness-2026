@@ -12,7 +12,7 @@ need email and push plumbing that later phases reuse.
 | Item | Effort | Status | Notes |
 |---|---|---|---|
 | Password reset by email | 2 days | Built, gated | Live code; domain onboarded Dec 17. **Go-live gate:** Workers Paid ($5/mo), without it reset mail only reaches verified addresses. Decided to stay on Free until launch nears.  Cloudflare Email Sending via the `EMAIL` binding. Token hashed at rest, 30-minute expiry, single use, every session ends on reset. `/api/auth/forgot` always answers 200. |
-| Email verification | 1 day | Not started | Reuses the mailer and token table. Unverified accounts can still play; verification is required to run a board with a share link. |
+| Email verification | 1 day | Built, gated | Sign-up mails a 24-hour confirmation link; Account shows "Not confirmed" with a resend button and the editor's share card nudges. Unverified accounts still work. **Go-live gate:** the same Workers Paid step as password reset, then set `REQUIRE_VERIFIED_EMAIL=1` so creating a share link needs a confirmed address. |
 | Push notifications (iOS) | 4 days | In progress | Device tokens registered from the app, outbox table, Durable Object alarm sends "numbers drawn", "you won a square" and "game over" pushes. Sender transport is decided in `docs/PUSH.md`. |
 | Error monitoring | 1 day | Live | Sentry on the Worker and Durable Object; client errors relayed through `/api/client-errors` so the CSP stays third-party free. Reporting to Sentry project `squares-pool` since Dec 17 (docs/MONITORING.md). |
 | Durable Object backups to R2 | 1 day | Live | Nightly export of every table as gzip JSON to the `squares-pool-backups` bucket from the housekeeping alarm; 30 days kept; `GET /api/backups` shows the last run; restore in docs/BACKUPS.md. |
@@ -47,7 +47,7 @@ need email and push plumbing that later phases reuse.
 | Item | Effort | Status | Notes |
 |---|---|---|---|
 | Dependency and secret hygiene | 0.5 day | Built | `.github/workflows/ci.yml` runs tests, `npm audit` (production deps fail on high/critical) for the three manifests, and a gitleaks history scan on every PR, push to main and weekly. `.github/dependabot.yml` groups minor/patch bumps weekly for npm and Actions. Baseline Dec 18: 0 advisories, no secrets in history. |
-| Session hardening | 0.5 day | Not started | Rotate the session token on password change; show active sessions in Account. |
+| Session hardening | 0.5 day | Built | "Change password" in Account (needs the current one) rotates this session and ends every other; "Where you're signed in" lists live sessions with device and last-active time, each revocable. |
 | support@ forward | 0.1 day | Not started | Same Email Routing rule as privacy@. |
 | ESPN data terms | n/a | Open question | The public scoreboard JSON has no published license. Keep the cache TTLs long, show the ESPN logo credit, and have a fallback feed in mind. |
 | Status page | 0.5 day | Not started | A Cloudflare health check on `/healthz` with a public status page. |

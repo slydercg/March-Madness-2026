@@ -10,12 +10,16 @@ import { shareRouteFrom } from '../status.js';
 export const name = 'auth';
 let signupRole = 'join';
 
-export function render({ params }) {
+let ctxRef = null;
+export function render(ctx) {
+  const { params } = ctx;
+  ctxRef = ctx;
   if (params.role) signupRole = params.role;
   if (params.mode === 'signin') return signinTpl();
   if (params.mode === 'signup') return signupTpl();
   if (params.mode === 'forgot') return forgotTpl();
   if (params.mode === 'reset') return resetTpl(params.token);
+  if (params.mode === 'verify') return verifyTpl(params.token, ctxRef);
   return landingTpl();
 }
 
@@ -119,6 +123,34 @@ function forgotTpl() {
         <button class="btn btn-primary btn-block" type="submit">Email me a reset link</button>
       </form>
       <p class="fine">Remembered it? <a href="#/signin">Sign in</a> · Have a passkey? It still works.</p>
+    </section>`;
+}
+
+// The confirmation link from the sign-up email. Confirms on open, then sends people on.
+async function verifyTpl(token, ctx) {
+  let ok = false, message = '';
+  try { ok = (await api('/auth/verify', { method: 'POST', body: { token } })).ok; }
+  catch (err) { message = err.message; }
+  if (ok && ctx.state.user) ctx.setUser({ ...ctx.state.user, emailVerified: true });
+  const signedIn = !!ctx.state.user;
+  if (!ok) {
+    return html`
+      <section class="auth">
+        <h1 class="page-title">This link didn’t work</h1>
+        <p class="sheet-text">${message || 'That confirmation link has expired or was already used.'}</p>
+        <div class="btn-row">
+          ${signedIn ? html`<a class="btn btn-primary" href="#/account">Open Account</a>` : html`<a class="btn btn-primary" href="#/signin">Sign in</a>`}
+        </div>
+      </section>`;
+  }
+  return html`
+    <section class="auth">
+      <h1 class="page-title">Email confirmed</h1>
+      <p class="sheet-text">Thanks. Your address is confirmed, so you can share boards and recover your account if you ever forget your password.</p>
+      <div class="btn-row">
+        ${signedIn ? html`<a class="btn btn-primary" href="#${ctx.state.user.isAdmin ? '/admin' : '/boards'}">Continue</a>`
+                   : html`<a class="btn btn-primary" href="#/signin">Sign in</a>`}
+      </div>
     </section>`;
 }
 

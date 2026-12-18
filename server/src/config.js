@@ -41,6 +41,11 @@ export const config = {
   // on Node, without a sender, messages are logged instead of sent.
   mailFrom: env.MAIL_FROM || 'Squares Pool <no-reply@playsquarespool.com>',
   passwordResetMinutes: Number(env.PASSWORD_RESET_MINUTES || 30),
+  emailVerifyHours: Number(env.EMAIL_VERIFY_HOURS || 24),
+  // When set, an unverified account cannot create a share link (docs/SECURITY.md). Off by
+  // default until the mailer can reach every address (Workers Paid); until then the app only
+  // nudges people to verify.
+  requireVerifiedEmail: env.REQUIRE_VERIFIED_EMAIL === '1',
   // Apple Push Notification service (token-based auth). All four must be set to send.
   apns: {
     teamId: env.APNS_TEAM_ID || null,

@@ -74,7 +74,9 @@ function resetDraft() {
   dirty = false;
 }
 
-export async function render({ params }) {
+let ctxUser = null;
+export async function render({ params, state }) {
+  ctxUser = state.user;
   if (!data || data.board.id !== params.id || !dirty) await load(params.id);
   return tpl();
 }
@@ -638,6 +640,7 @@ function tpl() {
           <button class="btn btn-primary btn-sm" data-action="new-link">New link</button></div>
         ${lastLink ? html`<p class="hint">Your newest link is ready. <button class="btn btn-ghost btn-sm" data-action="show-share">Show QR code and message</button></p>` : ''}
         <p class="hint">Anyone with the link can view this board only. They can’t edit it or see your other boards. Revoke a link at any time.</p>
+        ${ctxUser && !ctxUser.emailVerified ? html`<p class="hint"><span class="pill is-warn">Email not confirmed</span> Confirm your email so people can trust the invite. <a href="#/account">Send the link again</a></p>` : ''}
         ${data.shareLinks.length ? html`<ul class="list">
           ${data.shareLinks.map((l) => html`<li class="list-row static">
             <span class="list-main"><span class="list-title">${l.label || 'Untitled link'}</span>

@@ -28,6 +28,7 @@ const ROUTES = [
   { re: /^\/signup\/(run|join)$/, view: authView, params: (m) => ({ mode: 'signup', role: m[1] }), public: true },
   { re: /^\/forgot$/, view: authView, params: () => ({ mode: 'forgot' }), public: true },
   { re: /^\/reset\/([\w-]+)$/, view: authView, params: (m) => ({ mode: 'reset', token: m[1] }), public: true },
+  { re: /^\/verify\/([\w-]+)$/, view: authView, params: (m) => ({ mode: 'verify', token: m[1] }), public: true },
   { re: /^\/boards$/, view: boardsView },
   { re: /^\/b\/([\w-]+)$/, view: boardView, params: (m) => ({ id: m[1] }) },
   { re: /^\/s\/([\w-]+)$/, view: boardView, params: (m) => ({ shareToken: m[1] }), public: true },

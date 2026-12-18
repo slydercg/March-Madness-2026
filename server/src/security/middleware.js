@@ -24,7 +24,7 @@ export function authenticate(db) {
     if (s) {
       req.session = s;
       req.authVia = bearer ? 'bearer' : 'cookie';
-      req.user = db.prepare('SELECT id, email, display_name, created_at FROM users WHERE id = ?').get(s.userId);
+      req.user = db.prepare('SELECT id, email, display_name, created_at, email_verified_at FROM users WHERE id = ?').get(s.userId);
     }
     next();
   };
@@ -72,6 +72,7 @@ const LIMITS = {
   ads: { windowMs: 60e3, limit: 60 },          // ad impression/tap beacons per IP per minute
   upload: { windowMs: 60 * 60e3, limit: 30 },  // logo uploads per IP per hour
   request: { windowMs: 15 * 60e3, limit: 10 }, // square requests per IP per 15 minutes
+  verify: { windowMs: 60 * 60e3, limit: 5 },   // verification emails per IP per hour
 };
 const made = {};
 export const limiters = Object.fromEntries(Object.keys(LIMITS).map(name => [name, (req, res, next) => {

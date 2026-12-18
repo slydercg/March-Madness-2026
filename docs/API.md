@@ -20,6 +20,11 @@ Base path: `/api`. JSON in/out. All timestamps ISO-8601 UTC. Money is integer **
 | POST | `/auth/logout` | – | `{ok:true}` |
 | POST | `/auth/logout-all` | – | `{ok:true}` |
 | GET | `/auth/me` | – | `{user}` or 401 |
+| POST | `/auth/password` | `{currentPassword, newPassword, client}` (auth required) | same body as `/login`: the current session is **rotated** (new token / cookie) and every other session ends; `401` on a wrong current password, `400` on a weak or unchanged one |
+| GET | `/auth/sessions` | – (auth required) | `{sessions:[{id, kind:"web"\|"native", device, createdAt, lastSeenAt, current}]}`, newest activity first. `device` is a coarse label ("Safari on iPhone", "Squares Pool app"); token hashes are never returned |
+| DELETE | `/auth/sessions/:id` | – (auth required) | `{ok:true, current}`; revoking the current session also clears the cookie. Another user's id is `404` |
+| POST | `/auth/verify` | `{token}` | `{ok:true}`; works signed out. `400 verify_invalid` when the link is expired, used or unknown |
+| POST | `/auth/verify/resend` | – (auth required) | `{ok:true, alreadyVerified?}`; sends a fresh link (the older one stops working). Limit: 5 per IP per hour |
 | DELETE | `/auth/account` | `{password}` | `{ok:true}` (App Store 5.1.1(v)) |
 | POST | `/auth/passkey/register/options` | – (auth required) | WebAuthn `PublicKeyCredentialCreationOptionsJSON` **plus** a `flowId` field (strip it before passing to WebAuthn) |
 | POST | `/auth/passkey/register/verify` | `{flowId, response: RegistrationResponseJSON, nickname?}` | `{ok:true, passkey:{id,nickname,createdAt}}` |
@@ -28,7 +33,11 @@ Base path: `/api`. JSON in/out. All timestamps ISO-8601 UTC. Money is integer **
 | GET | `/auth/passkeys` | – | `{passkeys:[{id,nickname,createdAt,lastUsedAt}]}` |
 | DELETE | `/auth/passkeys/:id` | – | `{ok:true}` |
 
-`user` = `{ id, email, displayName, isAdmin, createdAt }` — `isAdmin` is true iff the user administers ≥1 board.
+`user` = `{ id, email, displayName, isAdmin, emailVerified, createdAt }` — `isAdmin` is true iff the user administers ≥1 board; `emailVerified` is false until the sign-up confirmation link is opened (accounts from before the check count as verified).
+
+### Email verification
+- Sign-up sends `PUBLIC_ORIGIN/#/verify/<token>` (24 hours, single use, hashed at rest). The account works unverified.
+- With `REQUIRE_VERIFIED_EMAIL=1` on the server, `POST /admin/boards/:id/share-links` answers `403 email_unverified` for an unverified admin. Off by default until the mailer reaches every address (see docs/CLOUDFLARE.md).
 
 ### Password reset
 - `POST /api/auth/forgot` `{email}` → `200 {ok:true}` always (never reveals whether the email exists). Sends a one-time link `PUBLIC_ORIGIN/#/reset/<token>` valid for 30 minutes. Limit: 5 per IP per hour.

@@ -334,6 +334,9 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
 
   admin.post('/boards/:id/share-links', (req, res) => {
     const b = boards.requireAdmin(req.params.id, req.user.id);
+    if (config.requireVerifiedEmail && !req.user.email_verified_at) {
+      throw new HttpError(403, 'email_unverified', 'Confirm your email address before sharing a board. Check your inbox, or resend the link from Account.');
+    }
     const { label } = validate(z.object({ label: z.string().trim().max(40).optional() }), req.body || {});
     const { id, token } = boards.createShareLink(b.id, req.user.id, label);
     res.status(201).json({ id, token, url: shareUrl(token) });

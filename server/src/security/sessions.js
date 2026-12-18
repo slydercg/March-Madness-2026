@@ -4,12 +4,13 @@ import { randomToken, sha256 } from './crypto.js';
 const DAY = 86400e3;
 export const COOKIE = config.isProd ? '__Host-sid' : 'sid';
 
-export function createSession(db, userId, kind) {
+export function createSession(db, userId, kind, userAgent = null) {
   const token = randomToken(32);
   const t = now().getTime();
-  db.prepare(`INSERT INTO sessions (token_hash, user_id, kind, created_at, expires_at, absolute_expires_at, last_seen_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?)`).run(
-    sha256(token), userId, kind, new Date(t).toISOString(),
+  db.prepare(`INSERT INTO sessions (id, token_hash, user_id, kind, user_agent, created_at, expires_at, absolute_expires_at, last_seen_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    randomToken(8), sha256(token), userId, kind, userAgent ? String(userAgent).slice(0, 200) : null,
+    new Date(t).toISOString(),
     new Date(t + config.sessionDays * DAY).toISOString(),
     new Date(t + config.sessionAbsoluteDays * DAY).toISOString(),
     new Date(t).toISOString(),
@@ -34,7 +35,40 @@ export function resolveSession(db, token) {
     db.prepare('UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE token_hash = ?')
       .run(new Date(t).toISOString(), new Date(exp).toISOString(), hash);
   }
-  return { tokenHash: hash, userId: row.user_id, kind: row.kind };
+  return { id: row.id, tokenHash: hash, userId: row.user_id, kind: row.kind };
+}
+
+/** Every live session of a user, newest activity first, without token hashes. */
+export function listSessions(db, userId, currentId = null) {
+  const t = now().toISOString();
+  return db.prepare(`SELECT id, kind, user_agent, created_at, last_seen_at FROM sessions
+                     WHERE user_id = ? AND expires_at > ? AND absolute_expires_at > ?
+                     ORDER BY last_seen_at DESC`).all(userId, t, t)
+    .map(s => ({
+      id: s.id, kind: s.kind, device: describeDevice(s.kind, s.user_agent),
+      createdAt: s.created_at, lastSeenAt: s.last_seen_at, current: s.id === currentId,
+    }));
+}
+
+/** Revoke one of the user's sessions by public id; true when something was deleted. */
+export function destroySessionById(db, userId, id) {
+  return db.prepare('DELETE FROM sessions WHERE user_id = ? AND id = ?').run(userId, String(id)).changes > 0;
+}
+
+/** Keep the user's current session, end every other one. */
+export function destroyOtherSessions(db, userId, keepTokenHash) {
+  db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?').run(userId, keepTokenHash);
+}
+
+/** "Safari on iPhone", "Chrome on Windows", "Squares Pool app". Coarse on purpose. */
+export function describeDevice(kind, ua) {
+  if (kind === 'native') return 'Squares Pool app';
+  if (!ua) return 'Web browser';
+  const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android'
+    : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'Chromebook' : /Linux/.test(ua) ? 'Linux' : null;
+  const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox'
+    : /Chrome\//.test(ua) || /CriOS\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+  return os ? `${browser} on ${os}` : browser;
 }
 
 export function destroySession(db, tokenHash) {

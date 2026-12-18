@@ -162,6 +162,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; }
 .card-title { font-size: var(--fs-lg); font-weight: 600; }
 .card-danger { border-color: color-mix(in srgb, var(--danger) 35%, var(--line)); }
+.card-notice { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
 
 .list { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .card .list { border-radius: var(--radius-sm); }
