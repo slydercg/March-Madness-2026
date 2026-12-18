@@ -752,3 +752,21 @@ a.pay-chip:hover { border-color: var(--accent); }
   .board .cell-name { display: block; font-size: 0.625rem; letter-spacing: -0.01em; padding: 3px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; word-break: normal; -webkit-line-clamp: unset; }
   .board .cell-amt { font-size: 0.625rem; padding: 0 2px 2px; }
 }
+
+/* ── Appearance (theme) ──────────────────────────────────────────────────── */
+.topbar-right .icon-btn { margin-left: 0; }
+.theme-seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); width: 100%; max-width: 360px; }
+.theme-opt {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 var(--s3);
+  border: 0; border-radius: 999px; background: none; color: var(--ink-2); font: 500 0.9375rem/1 var(--font); cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+.theme-opt .icon { width: 18px; height: 18px; }
+.theme-opt:hover { color: var(--ink); }
+.theme-opt.is-on { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: var(--shadow-1); }
+.theme-opt:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.theme-sheet { display: grid; gap: var(--s3); }
+
+/* Shared-link nudge: one quiet line under the title, next to Sign in at the top. */
+.signin-nudge { font-size: var(--fs-sm); color: var(--ink-3); margin: calc(var(--s2) * -1) 0 0; }
+.signin-nudge a { color: var(--accent); font-weight: 600; }

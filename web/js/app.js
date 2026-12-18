@@ -3,7 +3,8 @@
 
 import { api, setBearer, isNative, apiBase } from './api.js';
 import { html, mount } from './html.js';
-import { closeSheet, toast, errorText, backIcon } from './ui.js';
+import { closeSheet, openSheet, toast, errorText, backIcon } from './ui.js';
+import { themeButton, themeSheetContent, setTheme } from './theme.js';
 import { loadEvents } from './events.js';
 import { hasStoredSession, unlockStoredSession, clearStoredSession } from './native.js';
 import { resumePush } from './push.js';
@@ -71,6 +72,7 @@ function renderChrome() {
       </div>
       <div class="topbar-title" aria-live="polite">${back ? title : ''}</div>
       <nav class="topbar-right" aria-label="Account">
+        ${themeButton()}
         ${signedIn && state.user.isAdmin && !back ? html`<a class="topbar-link" href="#/admin">Manage</a>` : ''}
         ${signedIn ? html`<a class="topbar-link" href="#/account">Account</a>`
                    : html`<a class="topbar-link" href="#/signin">Sign in</a>`}
@@ -194,6 +196,8 @@ document.addEventListener('click', async (e) => {
   const action = el.dataset.action;
   if (action === 'close-sheet') { e.preventDefault(); closeSheet(); return; }
   if (action === 'retry') { e.preventDefault(); route(); return; }
+  if (action === 'theme-sheet') { e.preventDefault(); openSheet('Appearance', themeSheetContent()); return; }
+  if (action === 'theme') { e.preventDefault(); setTheme(el.dataset.themeSet); return; }
   if (state.view && state.view.onAction) {
     e.preventDefault();
     try { await state.view.onAction(action, el, ctx(), e); } catch (err) { reportError(err, { source: `action:${action}` }); toast(errorText(err), 'error'); }

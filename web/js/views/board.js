@@ -95,6 +95,8 @@ function shell(state) {
         ${view.role === 'admin' ? html`<a class="btn btn-secondary btn-sm" href="#/admin/b/${b.id}">Edit</a>` : ''}
         ${canSave ? html`<button class="btn btn-primary btn-sm" data-action="follow">Save to my boards</button>` : ''}
       </header>
+      ${view.role === 'link' && !state.user ? html`
+        <p class="signin-nudge">Viewing a shared link · <a href="#/signin">Sign in</a> or <a href="#/signup">create an account</a> to keep this board in one place.</p>` : ''}
       ${sponsorSlot(b)}
       ${delayBanner()}
       ${oweBanner()}
@@ -102,8 +104,6 @@ function shell(state) {
         ${TABS.map(([k, label]) => html`<button role="tab" id="tab-${k}" aria-selected="${tab === k ? 'true' : 'false'}" aria-controls="tab-panel" tabindex="${tab === k ? '0' : '-1'}" class="seg ${tab === k ? 'is-on' : ''}" data-action="tab" data-tab="${k}">${label}</button>`)}
       </div>
       <div id="tab-panel" role="tabpanel" aria-labelledby="tab-${tab}" tabindex="-1">${panel()}</div>
-      ${view.role === 'link' && !state.user ? html`
-        <p class="banner">You’re viewing a read-only link. <a href="#/signup">Create an account</a> to keep this board in one place.</p>` : ''}
       <nav class="tabbar" aria-label="Board sections">
         ${TABS.map(([k, label]) => html`
           <button class="tabbar-btn ${tab === k ? 'is-on' : ''}" aria-current="${tab === k ? 'page' : 'false'}" data-action="tab" data-tab="${k}">

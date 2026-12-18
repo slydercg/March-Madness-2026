@@ -4,6 +4,7 @@ import { fmtDateTime, relTime, toast, confirmDialog, openSheet, closeSheet } fro
 import { createPasskey, passkeysSupported } from '../passkeys.js';
 import { biometricAvailable, hasStoredSession, storeSession, clearStoredSession } from '../native.js';
 import { pushSupported, pushWanted, pushPermission, enablePush, disablePush } from '../push.js';
+import { themeControl } from '../theme.js';
 
 export const name = 'account';
 export const title = 'Account';
@@ -28,6 +29,12 @@ export async function render({ state }) {
           <p class="hint">We sent a link to <strong>${u.email}</strong> when you signed up. Confirming lets you share boards and recover your account. Nothing there? Check spam, or send it again.</p>
           <button class="btn btn-secondary btn-sm" data-action="resend-verify">Send the link again</button>
         </div>`}
+
+      <div class="card">
+        <div class="card-head"><h2 class="card-title">Appearance</h2></div>
+        ${themeControl()}
+        <p class="hint">System follows your device’s light and dark setting. Remembered on this device.</p>
+      </div>
 
       <div class="card">
         <div class="card-head"><h2 class="card-title">Password</h2>
