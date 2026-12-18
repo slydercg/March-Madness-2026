@@ -55,6 +55,7 @@ async function load(id) {
     importEnabled: res.importEnabled !== false,
     payments: res.payments || null,
     sponsorStats: res.sponsorStats || null,
+    importQuota: res.importQuota || null,
   };
   resetDraft();
 }
@@ -496,14 +497,15 @@ function tpl() {
           <h2 class="card-title">Names and numbers <span class="sold num ${filledCount(draft.grid) === 100 ? 'is-full' : ''}">${filledCount(draft.grid)}/100 sold</span></h2>
           <div class="btn-row tight">
             <button class="btn btn-secondary btn-sm" data-action="paste-list" ${dis}>Paste a list</button>
-            ${data.importEnabled ? html`<label class="btn btn-secondary btn-sm ${locked() ? 'is-disabled' : ''}">
+            ${data.importEnabled ? html`<label class="btn btn-secondary btn-sm ${locked() || importsLeft() === 0 ? 'is-disabled' : ''}" title="${importHint()}">
               Import from photo
-              <input class="visually-hidden-file" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" data-action-change="import" ${dis}>
+              <input class="visually-hidden-file" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" data-action-change="import" ${dis} ${importsLeft() === 0 ? 'disabled' : ''}>
             </label>
             <a class="btn btn-secondary btn-sm" href="${sheetUrl()}" target="_blank" rel="noopener">Print a blank sheet</a>` : ''}
             <button class="btn ${draft.winDigits.every((d) => d === '') ? 'btn-primary' : 'btn-secondary'} btn-sm" id="step-draw" data-action="draw" ${dis}>Draw numbers</button>
           </div>
         </div>
+        ${data.importEnabled && importsLeft() !== null && importsLeft() <= 1 ? html`<p class="hint import-quota">${importHint()}</p>` : ''}
         ${imported ? html`
           <div class="banner banner-review" role="status">
             <b>Review the imported board.</b> Highlighted squares came from the photo${imported.confidence != null ? html` (confidence ${Math.round(imported.confidence * 100)}%)` : ''}. Fix anything that looks wrong, then save.
@@ -751,13 +753,28 @@ export async function onChange(t, ctx) {
   }
 }
 
+// Photo imports are capped per day (each is a paid model call). null = unknown.
+function importsLeft() {
+  const q = data.importQuota;
+  return q ? Math.min(q.board, q.user) : null;
+}
+function importHint() {
+  const q = data.importQuota;
+  if (!q) return '';
+  if (q.board === 0) return `This board has used its ${q.perBoard} photo imports for today. Type the rest of the names, or try again tomorrow.`;
+  if (q.user === 0) return `You've used your ${q.perUser} photo imports for today. Try again tomorrow.`;
+  const n = importsLeft();
+  return `${n} photo import${n === 1 ? '' : 's'} left today${q.board <= q.user ? ' for this board' : ''}.`;
+}
+
 async function importPhoto(file) {
   if (file.size > 8 * 1024 * 1024) { toast('That photo is over 8 MB. Try a smaller one.', 'error'); return; }
   openSheet('Reading the board', html`<div class="loading"><span class="spinner" aria-hidden="true"></span>Reading names and numbers from your photo. This can take up to a minute.</div>`);
   const form = new FormData();
   form.append('image', file);
   try {
-    const { draft: d } = await api(`/admin/boards/${data.board.id}/import-image`, { method: 'POST', form });
+    const { draft: d, importQuota } = await api(`/admin/boards/${data.board.id}/import-image`, { method: 'POST', form });
+    if (importQuota) data.importQuota = importQuota;
     closeSheet();
     const cells = new Set();
     if (Array.isArray(d.grid)) {

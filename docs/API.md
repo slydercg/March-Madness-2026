@@ -118,7 +118,7 @@ Games per round used for pool totals: `{0:4,1:32,2:16,3:8,4:4,5:2,6:1}`.
 | POST | `/admin/boards/:id/share-links` | `{label?}` | `{id, token, url}` — token shown ONCE |
 | GET | `/admin/boards/:id/share-links` | – | `{links:[{id,label,createdAt,revokedAt,lastUsedAt}]}` |
 | DELETE | `/admin/boards/:id/share-links/:linkId` | – | revoke |
-| POST | `/admin/boards/:id/import-image` | multipart `image` (jpeg/png/webp ≤ 8 MB) | `{draft:{grid,winDigits,loseDigits,confidence,notes}}` — NOT saved; admin reviews then PATCHes |
+| POST | `/admin/boards/:id/import-image` | multipart `image` (jpeg/png/webp ≤ 8 MB) | `{draft:{grid,winDigits,loseDigits,confidence,notes}, importQuota}` — NOT saved; admin reviews then PATCHes. Capped per UTC day: `IMPORT_DAILY_PER_BOARD` (4) per board and `IMPORT_DAILY_PER_USER` (8) per admin, counting failed reads too → `429 import_limit`. `GET /admin/boards/:id` returns `importQuota: {user, board, perUser, perBoard}` (what is left today) |
 
 Share URL format: `${PUBLIC_ORIGIN}/#/s/${token}`. SMS: client opens `sms:&body=<encoded text+url>` or the native share sheet.
 

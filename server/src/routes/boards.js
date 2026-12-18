@@ -9,11 +9,13 @@ import { paymentSummary } from '../services/payments.js';
 import { computeBoardResults, buildActivity } from '../services/pool.js';
 import { EVENT_IDS, DEFAULT_EVENT, getEvent, gameOption } from '../services/events.js';
 import { importBoardImage, sniffImageType, ImportError } from '../services/boardImport.js';
+import { createImportQuota } from '../services/importQuota.js';
 
 const shareUrl = token => `${config.publicOrigin}/#/s/${token}`;
 
-export function boardRoutes({ db, boards, tournament, push = null, adStats = null }) {
+export function boardRoutes({ db, boards, tournament, push = null, adStats = null, importQuota = null }) {
   const r = express.Router();
+  const importQuotaFor = () => (importQuota ??= createImportQuota(db));
 
   // Single-game boards are labelled by their game: "2026–27 CFP · First Round · Indiana at BYU".
   async function labelOf(b) {
@@ -159,6 +161,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
       payments: paymentSummary(b),
       // How often the "Presented by" line was seen and tapped, so the admin can tell the sponsor.
       sponsorStats: b.sponsor && adStats ? adStats.totals(`sponsor:${b.id}`) : null,
+      importQuota: importQuotaFor().remaining(req.user.id, b.id),
     });
   });
 
@@ -257,10 +260,11 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
     if (!req.file) throw bad('Choose a photo of the board.');
     const mediaType = sniffImageType(req.file.buffer);
     if (!mediaType) throw bad('Use a JPEG, PNG or WebP photo.');
+    const importQuota = importQuotaFor().take(req.user.id, b.id); // 429 when today's cap is used up
     try {
       const draft = await importBoardImage({ buffer: req.file.buffer, mediaType });
       boards.audit(b.id, req.user.id, 'board.import_draft', { confidence: draft.confidence });
-      res.json({ draft });
+      res.json({ draft, importQuota });
     } catch (e) {
       if (e instanceof ImportError) throw new HttpError(e.status, e.status === 422 ? 'validation' : 'server', e.message);
       throw e;
