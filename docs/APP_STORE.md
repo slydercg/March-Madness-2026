@@ -73,3 +73,5 @@ time to build and fix it on device.
 Build 1.0 (1) uploaded to App Store Connect as **Squares Pool: Live Scores** (com.playsquarespool.app), from release Xcode on the MacBook Pro. Next: TestFlight internal test, fill the listing from docs/app-store/LISTING.md, add a review demo account, submit for review.
 
 **Submitted to App Review** Dec 17, 2026 3:54 PM (submission 2de93bc5-5163-4e6f-aaea-42b5b75af995), version release set to manual. After approval: switch the `/app` redirect in worker/src/index.js to the App Store URL, release, announce.
+
+**Dec 18, 2026:** App Review asked for more information (Guideline 2.1, Information Needed: screen recording plus seven written answers). Answered the same day with the reply in docs/app-store/REVIEW_REPLY.md, a recording of build 1.0 (1) from TestFlight on a physical iPhone, and a demo account in the review notes. **Resubmitted** Dec 18. Keep the demo account and its board alive until the app is approved.
