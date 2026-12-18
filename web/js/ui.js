@@ -67,31 +67,47 @@ export function relTime(iso) {
 let toastTimer;
 export function toast(message, kind = 'info') {
   const el = document.getElementById('toast');
-  mount(el, html`<div class="toast toast-${kind}" role="status">${message}</div>`);
+  mount(el, html`<div class="toast toast-${kind}" role="${kind === 'error' ? 'alert' : 'status'}">${message}</div>`);
   el.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.hidden = true; }, 3200);
 }
 
-// Bottom sheet (modal). Content is an html`` template.
+// Bottom sheet (modal). Content is an html`` template. While it is open the page behind is
+// inert (no focus, no VoiceOver swipes into it), Tab cycles inside the sheet, focus starts on
+// the title so a screen reader announces what opened, and goes back where it was on close.
 let lastFocus = null;
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const BEHIND = () => ['topbar', 'view', 'ad-root'].map((id) => document.getElementById(id)).filter(Boolean);
+function trapTab(e) {
+  if (e.key !== 'Tab') return;
+  const sheet = document.querySelector('#sheet-root .sheet');
+  if (!sheet) return;
+  const items = [...sheet.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null || el === document.activeElement);
+  if (!items.length) { e.preventDefault(); return; }
+  const first = items[0], last = items[items.length - 1];
+  if (e.shiftKey && (document.activeElement === first || document.activeElement === sheet.querySelector('.sheet-title'))) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}
 export function openSheet(title, content) {
   const root = document.getElementById('sheet-root');
-  lastFocus = document.activeElement;
+  if (root.hidden) lastFocus = document.activeElement;
   mount(root, html`
     <div class="sheet-backdrop" data-action="close-sheet"></div>
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
       <div class="sheet-grip" aria-hidden="true"></div>
       <div class="sheet-head">
-        <h2 id="sheet-title" class="sheet-title">${title}</h2>
+        <h2 id="sheet-title" class="sheet-title" tabindex="-1">${title}</h2>
         <button class="icon-btn" data-action="close-sheet" aria-label="Close">${closeIcon()}</button>
       </div>
       <div class="sheet-body">${content}</div>
     </div>`);
   root.hidden = false;
   document.body.classList.add('no-scroll');
-  const btn = root.querySelector('.sheet [data-action="close-sheet"]');
-  if (btn) btn.focus();
+  for (const el of BEHIND()) el.inert = true;
+  document.addEventListener('keydown', trapTab, true);
+  const auto = root.querySelector('.sheet [autofocus]');
+  (auto || root.querySelector('.sheet-title')).focus({ preventScroll: true });
 }
 export function closeSheet() {
   const root = document.getElementById('sheet-root');
@@ -99,7 +115,10 @@ export function closeSheet() {
   root.hidden = true;
   root.innerHTML = '';
   document.body.classList.remove('no-scroll');
-  if (lastFocus && lastFocus.focus) lastFocus.focus();
+  for (const el of BEHIND()) el.inert = false;
+  document.removeEventListener('keydown', trapTab, true);
+  if (lastFocus && lastFocus.focus && document.body.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
+  lastFocus = null;
 }
 
 export function confirmDialog(message, { ok = 'Confirm', danger = false } = {}) {

@@ -99,9 +99,9 @@ function shell(state) {
       ${view.role === 'link' && !state.user ? html`
         <p class="banner">You’re viewing a read-only link. <a href="#/signup">Create an account</a> to keep this board in one place.</p>` : ''}
       <div class="segmented tabs-wide" role="tablist" aria-label="Board sections">
-        ${TABS.map(([k, label]) => html`<button role="tab" aria-selected="${tab === k}" class="seg ${tab === k ? 'is-on' : ''}" data-action="tab" data-tab="${k}">${label}</button>`)}
+        ${TABS.map(([k, label]) => html`<button role="tab" id="tab-${k}" aria-selected="${tab === k ? 'true' : 'false'}" aria-controls="tab-panel" tabindex="${tab === k ? '0' : '-1'}" class="seg ${tab === k ? 'is-on' : ''}" data-action="tab" data-tab="${k}">${label}</button>`)}
       </div>
-      <div id="tab-panel" role="tabpanel">${panel()}</div>
+      <div id="tab-panel" role="tabpanel" aria-labelledby="tab-${tab}" tabindex="-1">${panel()}</div>
       <nav class="tabbar" aria-label="Board sections">
         ${TABS.map(([k, label]) => html`
           <button class="tabbar-btn ${tab === k ? 'is-on' : ''}" aria-current="${tab === k ? 'page' : 'false'}" data-action="tab" data-tab="${k}">
@@ -427,7 +427,7 @@ function scoresTab() {
     <div class="daypicker" role="tablist" aria-label="Game days">
       ${days.map((d) => {
         const dt = new Date(d + 'T12:00:00');
-        return html`<button role="tab" aria-selected="${d === selectedDay}" class="day ${d === selectedDay ? 'is-on' : ''} ${d === today ? 'is-today' : ''}" data-action="day" data-day="${d}">
+        return html`<button role="tab" id="day-${d}" aria-selected="${d === selectedDay ? 'true' : 'false'}" tabindex="${d === selectedDay ? '0' : '-1'}" class="day ${d === selectedDay ? 'is-on' : ''} ${d === today ? 'is-today' : ''}" data-action="day" data-day="${d}">
           <span class="day-dow">${d === today ? 'Today' : dt.toLocaleDateString('en-US', { weekday: 'short' })}</span>
           <span class="day-num num">${dt.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' })}</span>
         </button>`;
@@ -589,19 +589,21 @@ function gridTab() {
     ${(!W || !L) && b.locked ? html`<p class="banner">Numbers not drawn yet. Your organizer draws them before ${sw}; they show here as soon as they do.</p>` : ''}
     <div class="grid-scroll" tabindex="0" aria-label="Pool grid. Columns are ${ax.colWho}’s last digit; rows are ${ax.rowWho}’s last digit.">
       <table class="pool${revealDraw ? ' is-revealing' : ''}">
-        <caption class="sr-only">Pool grid</caption>
+        <caption class="sr-only">Pool grid, 10 by 10. Column headers are ${ax.colWho}’s last digit, row headers are ${ax.rowWho}’s last digit.${W && L ? '' : ' Numbers are not drawn yet.'}</caption>
         <thead>
-          <tr><th class="corner" scope="col"><span class="axis-w">${ax.colShort}</span><span class="axis-l">${ax.rowShort}</span></th>
-            ${Array.from({ length: 10 }, (_, c) => html`<th scope="col" class="num rv rv-${c}">${W ? W[c] : '–'}</th>`)}</tr>
+          <tr><th class="corner" scope="col"><span class="axis-w" aria-hidden="true">${ax.colShort}</span><span class="axis-l" aria-hidden="true">${ax.rowShort}</span><span class="sr-only">${ax.colShort} across, ${ax.rowShort} down</span></th>
+            ${Array.from({ length: 10 }, (_, c) => html`<th scope="col" class="num rv rv-${c}" aria-label="${W ? `${ax.colShort} ${W[c]}` : `${ax.colShort} column ${c + 1}, not drawn`}">${W ? W[c] : '–'}</th>`)}</tr>
         </thead>
         <tbody>
           ${b.grid.map((row, ri) => html`
-            <tr><th scope="row" class="num rv rv-${ri + 10}">${L ? L[ri] : '–'}</th>
+            <tr><th scope="row" class="num rv rv-${ri + 10}" aria-label="${L ? `${ax.rowShort} ${L[ri]}` : `${ax.rowShort} row ${ri + 1}, not drawn`}">${L ? L[ri] : '–'}</th>
               ${row.map((nm, ci) => {
                 const w = wins[ri + ':' + ci];
                 const hit = q && nm && nm.toLowerCase().includes(q);
                 const cls = ['cell', w && w.wins ? 'has-win' : '', w && w.live ? 'is-live' : '', hit ? 'is-hit' : '', q && !hit ? 'is-dim' : ''].join(' ');
-                return html`<td class="${cls}"><button class="cell-btn" data-action="cell" data-r="${ri}" data-c="${ci}" aria-label="${nm || 'Empty square'}${w && w.total ? ', won ' + money(w.total) : ''}">
+                const where = W && L ? `${ax.colShort} ${W[ci]}, ${ax.rowShort} ${L[ri]}` : `row ${ri + 1}, column ${ci + 1}`;
+                const label = `${nm || 'Empty square'}, ${where}${w && w.total ? ', won ' + money(w.total) : ''}${w && w.live ? ', winning right now' : ''}${hit ? ', yours' : ''}`;
+                return html`<td class="${cls}"><button class="cell-btn" data-action="cell" data-r="${ri}" data-c="${ci}" aria-label="${label}">
                   <span class="cell-name">${nm || ''}</span>
                   ${w && w.total ? html`<span class="cell-amt num">${money(w.total)}</span>` : ''}
                   ${w && w.live ? html`<span class="cell-live-dot" aria-hidden="true"></span>` : ''}

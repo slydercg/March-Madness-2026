@@ -68,7 +68,15 @@ class PoolDBBase extends DurableObject {
     const mail = createMailer({ send: env.EMAIL ? (m) => env.EMAIL.send(m) : null });
     this.push = createPushService({ db: this.db, tournament: feeds });
     currentApp = createApp({ db: this.db, tournament: feeds, webRoot: null, mail, push: this.push, report: env.SENTRY_DSN ? reportToSentry : null,
-      media: env.MEDIA ? createBucketMedia(env.MEDIA) : null });
+      media: env.MEDIA ? createBucketMedia(env.MEDIA) : null,
+      // Nightly backup health for /api/status: when it last ran, never what it holds.
+      statusExtras: async (t) => {
+        if (!env.BACKUPS) return [{ id: 'backups', name: 'Nightly backup', status: 'off', detail: 'Not configured on this server' }];
+        const last = await ctx.storage.get('backup:last');
+        const ageH = last ? (t.getTime() - Date.parse(last.at)) / 3600e3 : null;
+        return [{ id: 'backups', name: 'Nightly backup', status: ageH == null || ageH > 36 ? 'degraded' : 'ok',
+          detail: last ? null : 'No backup recorded yet', updatedAt: last ? last.at : null }];
+      } });
     server ??= createServer((req, res) => currentApp(req, res)).listen(APP_PORT);
   }
 

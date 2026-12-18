@@ -46,6 +46,8 @@ export const config = {
   // default until the mailer can reach every address (Workers Paid); until then the app only
   // nudges people to verify.
   requireVerifiedEmail: env.REQUIRE_VERIFIED_EMAIL === '1',
+  // Free text shown at the top of the public status page (#/status) during an incident.
+  statusNotice: (env.STATUS_NOTICE || '').trim() || null,
   // Apple Push Notification service (token-based auth). All four must be set to send.
   apns: {
     teamId: env.APNS_TEAM_ID || null,

@@ -13,6 +13,7 @@ import { createPushService } from './services/push.js';
 import { pushRoutes } from './routes/push.js';
 import { reportRoutes } from './routes/report.js';
 import { adsRoutes } from './routes/ads.js';
+import { statusRoutes } from './routes/status.js';
 import { createAdStats } from './services/ads.js';
 import { createDiskMedia, mediaHeaders, KEY_RE } from './services/media.js';
 
@@ -29,7 +30,7 @@ function defaultMedia() {
 }
 
 export function createApp({ db, tournament = createFeedService(), webRoot, captcha = createCaptcha(),
-  mail = createMailer(), push = createPushService({ db, tournament }), report = null, media = defaultMedia() }) {
+  mail = createMailer(), push = createPushService({ db, tournament }), report = null, media = defaultMedia(), statusExtras = null }) {
   const app = express();
   const boards = createBoardStore(db, tournament);
   const adStats = createAdStats(db);
@@ -104,6 +105,7 @@ export function createApp({ db, tournament = createFeedService(), webRoot, captc
   app.use('/api', reportRoutes({ report }));
   app.use('/api', boardRoutes({ db, boards, tournament, push, adStats, media }));
   app.use('/api', adsRoutes({ boards, adStats }));
+  app.use('/api', statusRoutes({ db, tournament, mail, push, extras: statusExtras }));
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'not_found', 'Not found.')));
 
   // The iOS app frames these pages (see headers.js): same policy, but the app may embed them.
