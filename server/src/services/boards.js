@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { tx } from '../schema.js';
 import { now } from '../config.js';
 import { uuid, randomToken, sha256 } from '../security/crypto.js';
-import { bad, conflict, forbidden, notFound, locked } from '../security/middleware.js';
+import { bad, conflict, forbidden, notFound, locked, HttpError } from '../security/middleware.js';
 import { emptyGrid } from './pool.js';
 import { getEvent, EVENT_IDS, DEFAULT_EVENT } from './events.js';
 import { cleanName } from './boardImport.js';
@@ -259,6 +259,12 @@ export function createBoardStore(db, tournament) {
     // Payment tracking: price, handles and paid flags. Money is collected outside the app, so
     // this stays editable after the board locks (people pay up during the games).
     updatePayments(board, userId, patch) {
+      // The price is fixed once money has been collected against it: a different price would
+      // silently change what "collected" and "still owed" mean for squares already paid.
+      if (patch.squarePrice !== undefined && patch.squarePrice !== board.squarePrice
+        && board.paid.some(row => row.some(Boolean)) && board.grid.some((row, r) => row.some((nm, c) => nm && board.paid[r][c]))) {
+        throw new HttpError(409, 'price_locked', 'The price per square is locked once a square is marked paid. Unmark the payments first if it really has to change.');
+      }
       const next = {
         squarePrice: patch.squarePrice !== undefined ? patch.squarePrice : board.squarePrice,
         payHandles: patch.payHandles !== undefined ? cleanHandles(patch.payHandles) : board.payHandles,

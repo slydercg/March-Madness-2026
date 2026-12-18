@@ -111,7 +111,7 @@ Board views include `board.squarePrice`, `board.payHandles` and `board.paid` (10
                  "row","col","holder","prize" (null if live/disabled) } ],
   "leaderboard": [ { "name","total","wins","byRound":{"1":20} } ],
   "totals": { "paid", "remaining", "pool", "gamesFinal", "gamesLive" },
-  "activity": [ { "at","type":"result"|"live"|"board_update"|"locked","text","amount"? } ],
+  "activity": [ { "at","type":"result"|"live"|"board_update"|"locked","text","amount"? } ],   // admins only; [] for share links and followers
   "games": [Game] }
 ```
 
@@ -132,7 +132,7 @@ Games per round used for pool totals: `{0:4,1:32,2:16,3:8,4:4,5:2,6:1}`.
 | PATCH | `/admin/boards/:id/look` | any of `{teamColor: "#rrggbb"\|null, sponsor: {name, url?: "https://…"\|null}\|null}` | `{board}`. Cosmetic, so allowed after tipoff. Sponsor URLs must be https. |
 | POST | `/admin/boards/:id/sponsor-logo` | multipart `image` (jpeg/png/webp ≤ 2 MB) | stores the sponsor's logo (needs a saved sponsor name, else 400) and returns `{board}` with `sponsor.logo` = `/media/sponsor/<boardId>/<random>.<ext>`; a previous logo is deleted. Allowed after lock. 503 when no media store is configured |
 | DELETE | `/admin/boards/:id/sponsor-logo` | – | removes the logo → `{board}`. Clearing the sponsor via `/look` removes it too |
-| PATCH | `/admin/boards/:id/payments` | any of `{squarePrice: 0..10000, payHandles: {venmo?, cashapp?, paypal?, zelle?}\|null, paid: 10×10 booleans, squares: [{r, c, paid}]}` | `{board, payments}`. Payment tracking; allowed after tipoff. Handles are stored without a leading `@`/`$`. `payments` = `{price, handles, sold, paid, unpaid, collected, outstanding, people:[{name, squares, paid, owed, cells:[{r,c,paid}]}]}` (people sorted by amount owed). `GET /admin/boards/:id` returns the same `payments` summary. |
+| PATCH | `/admin/boards/:id/payments` | any of `{squarePrice: 0..10000, payHandles: {venmo?, cashapp?, paypal?, zelle?}\|null, paid: 10×10 booleans, squares: [{r, c, paid}]}` | `{board, payments, priceLocked}`. Payment tracking; allowed after tipoff. `squarePrice` is refused with `409 price_locked` once any sold square is marked paid (unmark first). `priceLocked` is also on `GET /admin/boards/:id`. Handles are stored without a leading `@`/`$`. `payments` = `{price, handles, sold, paid, unpaid, collected, outstanding, people:[{name, squares, paid, owed, cells:[{r,c,paid}]}]}` (people sorted by amount owed). `GET /admin/boards/:id` returns the same `payments` summary. |
 | POST | `/admin/boards/:id/requests/:rid/place` | `{paid?: boolean, name?: string}` | writes the request's name (or `name`) onto the next open squares in reading order, optionally ticking them paid; 423 after tipoff, 400 if not enough squares are open or the request was already handled. `{board, request, payments, requests}`. Audit `request.placed` |
 | POST | `/admin/boards/:id/requests/:rid/decline` | – | closes the request without changing the board. `{request, requests}`. Audit `request.declined` |
 | DELETE | `/admin/boards/:id` | – | 409 if this is the caller's only board |
