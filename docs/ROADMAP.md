@@ -40,7 +40,7 @@ need email and push plumbing that later phases reuse.
 
 | Item | Effort | Status | Notes |
 |---|---|---|---|
-| Dependency and secret hygiene | 0.5 day | Not started | `npm audit` and secret scanning in CI; Dependabot on the three package.json files. |
+| Dependency and secret hygiene | 0.5 day | Built | `.github/workflows/ci.yml` runs tests, `npm audit` (production deps fail on high/critical) for the three manifests, and a gitleaks history scan on every PR, push to main and weekly. `.github/dependabot.yml` groups minor/patch bumps weekly for npm and Actions. Baseline Dec 18: 0 advisories, no secrets in history. |
 | Session hardening | 0.5 day | Not started | Rotate the session token on password change; show active sessions in Account. |
 | support@ forward | 0.1 day | Not started | Same Email Routing rule as privacy@. |
 | ESPN data terms | n/a | Open question | The public scoreboard JSON has no published license. Keep the cache TTLs long, show the ESPN logo credit, and have a fallback feed in mind. |

@@ -1,0 +1,15 @@
+# Secret scanning rules: gitleaks defaults, plus the few places that look like secrets but are not.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known non-secrets"
+paths = [
+  '''server/test/fixtures/''',        # synthetic test data
+  '''docs/app-store/screenshots''',   # images
+]
+regexes = [
+  '''ca-pub-6698652009485251''',       # AdSense publisher id: public by design (ads.txt)
+  '''pub-6698652009485251''',
+  '''correct horse battery''',         # test password used across the server tests
+]

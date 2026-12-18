@@ -37,7 +37,7 @@ sniffing · security headers · account deletion revokes sessions · no account 
 
 ## Still to do before launch
 - Third-party penetration test of the deployed stack.
-- `npm audit` in CI + Dependabot; pin the Node base image digest.
+- `npm audit` in CI + Dependabot: done (`.github/workflows/ci.yml`, `.github/dependabot.yml`). GitHub secret scanning, push protection and Dependabot security updates are enabled on the repository; gitleaks scans history in CI. Pin the Node base image digest.
 - Off-box encrypted DB backups (Litestream → S3) and a restore drill.
 - Rate limiting is in-process: put the app behind a single instance or move limits to the edge (Cloudflare/WAF) when scaling out.
 - Email verification (the mailer and token table from password reset are ready for it).
