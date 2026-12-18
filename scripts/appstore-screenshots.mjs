@@ -10,7 +10,7 @@ const p = await ctx.newPage(); const errs=[]; p.on('pageerror', e => errs.push(S
 const shot = async (n) => { await p.waitForTimeout(500); await p.screenshot({ path: D+n+'.png' }); console.log('shot', n); };
 await p.goto('http://localhost:3997/#/'); await p.waitForSelector('.landing-title'); await shot('1-landing');
 await p.goto(url); await p.waitForSelector('.you, .grid'); await shot('2-board');
-await p.fill('#find-name','Sam Ortiz'); await p.press('#find-name','Enter'); await shot('3-find');
+await p.selectOption('#find-name','Sam Ortiz'); await shot('3-find');
 await p.click('.tabbar [data-tab="games"]'); await shot('4-games');
 await p.click('.tabbar [data-tab="money"]'); await shot('5-money');
 console.log('errors:', JSON.stringify(errs)); await b.close();

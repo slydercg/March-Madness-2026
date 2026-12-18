@@ -98,12 +98,12 @@ function shell(state) {
       ${sponsorSlot(b)}
       ${delayBanner()}
       ${oweBanner()}
-      ${view.role === 'link' && !state.user ? html`
-        <p class="banner">You’re viewing a read-only link. <a href="#/signup">Create an account</a> to keep this board in one place.</p>` : ''}
       <div class="segmented tabs-wide" role="tablist" aria-label="Board sections">
         ${TABS.map(([k, label]) => html`<button role="tab" id="tab-${k}" aria-selected="${tab === k ? 'true' : 'false'}" aria-controls="tab-panel" tabindex="${tab === k ? '0' : '-1'}" class="seg ${tab === k ? 'is-on' : ''}" data-action="tab" data-tab="${k}">${label}</button>`)}
       </div>
       <div id="tab-panel" role="tabpanel" aria-labelledby="tab-${tab}" tabindex="-1">${panel()}</div>
+      ${view.role === 'link' && !state.user ? html`
+        <p class="banner">You’re viewing a read-only link. <a href="#/signup">Create an account</a> to keep this board in one place.</p>` : ''}
       <nav class="tabbar" aria-label="Board sections">
         ${TABS.map(([k, label]) => html`
           <button class="tabbar-btn ${tab === k ? 'is-on' : ''}" aria-current="${tab === k ? 'page' : 'false'}" data-action="tab" data-tab="${k}">
@@ -141,7 +141,7 @@ function panel() {
 function boardTab() {
   const noNames = !view.board.grid.flat().some((n) => n && n.trim());
   const waiting = noNames ? html`<div class="empty"><h2>Names aren’t in yet</h2><p>Your organizer is still filling the board. This page updates by itself, so you can leave it open.</p></div>` : '';
-  return html`${requestCard()}${waiting}${youSection()}${now()}${noNames ? '' : gridTab()}`;
+  return html`${requestCard()}${waiting}${now()}${noNames ? '' : html`${boardBar()}${gridTab()}`}${youSection()}`;
 }
 
 // ── Get squares: ask the organizer for squares without an account ─────────
@@ -231,33 +231,46 @@ function myCells(q = myQuery()) {
   return out;
 }
 
-// The name you hold is remembered per board on this device; it drives the summary and the grid highlight.
+// The name you hold is remembered per board on this device; it drives the ledger and the grid
+// highlight. Picked from a dropdown of the names on the board (a native select, so VoiceOver and
+// the iOS wheel work for free), on the grid's own header row.
+function namePicker() {
+  const names = uniqueNames();
+  const cur = findName.trim();
+  const exact = names.find((n) => n.toLowerCase() === cur.toLowerCase());
+  const set = !!cur;
+  return html`
+    <div class="who">
+      ${set ? html`<span class="who-label" aria-hidden="true">You are</span>` : ''}
+      <span class="who-select ${set ? 'is-set' : 'is-empty'}">
+        <label class="sr-only" for="find-name">Which name is yours? Your squares are outlined and your winnings tracked, on this device only.</label>
+        <select id="find-name" name="q">
+          <option value="">${set ? 'Not me' : 'Your name'}</option>
+          ${set && !exact ? html`<option value="${cur}" selected>${cur}</option>` : ''}
+          ${names.map((n) => html`<option value="${n}" ${exact === n ? 'selected' : ''}>${n}</option>`)}
+        </select>
+      </span>
+    </div>`;
+}
+
+function boardBar() {
+  if (!uniqueNames().length) return '';
+  const q = myQuery();
+  return html`
+    <div class="board-bar">
+      <h2 class="list-label">The board${q ? html` <span class="label-aside">· yours outlined</span>` : ''}</h2>
+      ${namePicker()}
+    </div>`;
+}
+
 function youSection() {
   const names = uniqueNames();
   if (!names.length) return '';
   const q = myQuery();
-  const form = html`
-    <form class="find" data-form="find" role="search">
-      <label class="sr-only" for="find-name">Your name on this board</label>
-      <input id="find-name" name="q" type="search" list="board-names" placeholder="${q ? 'Find another name' : 'Start typing your name'}" value="${findName}" autocomplete="off" enterkeyhint="search">
-      <datalist id="board-names">${names.map((n) => html`<option value="${n}"></option>`)}</datalist>
-      ${findName ? html`<button type="button" class="btn btn-ghost btn-sm" data-action="clear-find">Not me</button>` : ''}
-    </form>`;
-  if (!q) {
-    return html`
-      <section class="you is-asking" aria-labelledby="you-title">
-        <h2 id="you-title" class="you-title">Which name is yours?</h2>
-        <p class="hint">We’ll highlight your squares and keep track of what you win. It’s saved on this device only.</p>
-        ${form}
-      </section>`;
-  }
+  if (!q) return html`<p class="hint">Pick your name above the board to see your squares, numbers and winnings. It’s saved on this device only.</p>`;
   const mine = myCells(q);
   if (!mine.length) {
-    return html`
-      <section class="you" aria-label="Your squares">
-        <p class="you-none">No squares match “${findName}”. Check the spelling your organizer used.</p>
-        ${form}
-      </section>`;
+    return html`<p class="you-none">No squares match “${findName}”. Check the spelling your organizer used.</p>`;
   }
   const lb = view.leaderboard.filter((r) => isMine(r.name, q));
   const won = lb.reduce((s, r) => s + r.total, 0);
@@ -267,16 +280,11 @@ function youSection() {
   const SHOW = 10;
   return html`
     <section class="you" aria-label="Your squares">
-      <div class="you-head">
-        <div class="hero-stat">
-          <span class="hero-stat-val num">${money(won)}</span>
-          <span class="hero-stat-label">won so far by <b>${findName}</b></span>
-        </div>
-        <dl class="you-facts">
-          <div><dt>Squares</dt><dd class="num">${mine.length}</dd></div>
-          <div><dt>Wins</dt><dd class="num">${wins}</dd></div>
-        </dl>
-      </div>
+      <dl class="ledger">
+        <div><dt>Won so far</dt><dd class="num is-money">${money(won)}</dd></div>
+        <div><dt>Your squares</dt><dd class="num">${mine.length}</dd></div>
+        <div><dt>Wins</dt><dd class="num">${wins}</dd></div>
+      </dl>
       ${payStatus(findName)}
       ${leading.length ? html`<p class="banner banner-win">${liveDot()} You’re winning ${leading[0].label} right now${leading[0].amount ? html` · <b class="num">${money(leading[0].amount)}</b>` : ''}</p>` : ''}
       ${drawn() ? html`
@@ -285,7 +293,6 @@ function youSection() {
           ${mine.slice(0, SHOW).map(([ri, ci]) => html`<button class="numchip num" data-action="cell" data-r="${ri}" data-c="${ci}">${W[ci]}–${L[ri]}</button>`)}
           ${mine.length > SHOW ? html`<span class="numchips-more">+${mine.length - SHOW} more</span>` : ''}
         </div>` : html`<p class="hint">Your numbers appear here once they’re drawn.</p>`}
-      ${form}
     </section>`;
 }
 
@@ -355,40 +362,62 @@ function liveLeads() {
   return out;
 }
 
-// Before the board locks: a countdown and the three things people ask the organizer.
-// After: the live game, else the next one, else the last result.
+// One line between the title and the grid: the countdown before the board locks; then the
+// live game, else the next one, else the last result. Never taller than two short rows, so
+// the grid stays above the fold on a phone.
 function now() {
   const b = view.board;
   const games = view.games || [];
   const live = games.find((g) => g.status === 'in');
   if (!b.locked && b.tipoff && !live) return preStart();
   if (!games.length) return '';
-  if (live) return gameStrip(live, 'live');
+  if (live) return nowLine(live, 'live');
   const next = games.filter((g) => g.status === 'pre').sort((x, y) => new Date(x.date) - new Date(y.date))[0];
-  if (next) return gameStrip(next, 'next');
+  if (next) return nowLine(next, 'next');
   const last = games.filter((g) => g.status === 'post').sort((x, y) => new Date(y.date) - new Date(x.date))[0];
-  return last ? gameStrip(last, 'final') : '';
+  return last ? nowLine(last, 'final') : '';
 }
 
 function preStart() {
   const b = view.board, e = ev();
   const filled = b.grid.flat().filter(Boolean).length;
   const rounds = Object.values(b.payouts.rounds || {}).filter((r) => r.enabled).length;
-  const pays = quarters() ? `${money(view.totals.pool)} across ${rounds} quarter${rounds === 1 ? '' : 's'}`
-    : `${money(view.totals.pool)} across ${rounds} round${rounds === 1 ? '' : 's'}`;
+  const pays = `Pays ${money(view.totals.pool)} across ${rounds} ${quarters() ? 'quarter' : 'round'}${rounds === 1 ? '' : 's'}`;
   return html`
-    <section class="prestart" aria-label="Before ${e.startWord || 'the start'}">
-      <div class="hero-stat">
-        <span class="hero-stat-val is-ink num">${countdown(b.tipoff)}</span>
-        <span class="hero-stat-label">until ${e.startWord || 'the start'} · ${fmtDayLong(b.tipoff)}, ${fmtTime(b.tipoff)}</span>
-      </div>
-      <ul class="checks">
-        <li class="${drawn() ? 'is-done' : ''}">${drawn()
-          ? (b.drawnAt ? html`<span>Numbers drawn ${fmtDayLong(b.drawnAt)}, ${fmtTime(b.drawnAt)}</span>` : 'Numbers set by the organizer')
-          : 'Numbers not drawn yet. Keep this page open to watch the draw.'}</li>
-        <li class="${filled === 100 ? 'is-done' : ''}"><span><span class="num">${filled}</span> of 100 squares filled</span></li>
-        <li class="is-info">Pays ${pays}</li>
-      </ul>
+    <section class="nowline" aria-label="Before ${e.startWord || 'the start'}">
+      <span class="nowline-big num">${countdown(b.tipoff)}</span>
+      <span class="nowline-grow">until ${e.startWord || 'the start'} · ${fmtDayLong(b.tipoff)}, ${fmtTime(b.tipoff)}</span>
+      <span class="nowline-pills">
+        <span class="pill ${drawn() ? 'is-ok' : 'is-wait'}" title="${drawRecord() || 'Numbers not drawn yet'}">${drawn() ? 'Numbers drawn' : 'Numbers not drawn'}</span>
+        <span class="pill ${filled === 100 ? 'is-ok' : 'is-wait'}"><span><span class="num">${filled}</span>/100 filled</span></span>
+        <span class="pill is-wait">${pays}</span>
+      </span>
+    </section>`;
+}
+
+function nowLine(g, kind) {
+  const r = quarters() ? liveLeads()[0]?.r : resultFor(g.id);
+  const pay = view.board.payouts.rounds;
+  const amount = r ? (pay[keyOf(r)]?.enabled ? pay[keyOf(r)].amount : 0) : 0;
+  const tbd = (t) => !t || !(t.short || t.name) || /^tbd$/i.test(t.short || t.name || '');
+  const name = (t) => (tbd(t) ? 'TBD' : t.abbr || t.short || t.name);
+  const team = (t) => html`<span class="nowline-team">${t && t.logo ? html`<img class="logo" src="${t.logo}" alt="" width="20" height="20" loading="lazy">` : ''}<span>${name(t)}</span>${kind !== 'next' ? html`<b class="num">${scoreDigits(t && t.score)}</b>` : ''}</span>`;
+  let lead = '', tail = '';
+  if (kind === 'live') {
+    lead = html`<span class="pill is-live">${g.statusText || 'Live'}</span>`;
+    tail = r && drawn() ? html`<span class="nowline-grow">${quarters() ? (SHORT_UNIT[r.payoutKey] || 'Now') : 'Now'}: <b>${r.holder || 'Empty'}</b>${amount ? html` · <span class="num">${money(amount)}</span>` : ''}</span>` : html`<span class="nowline-grow"></span>`;
+  } else if (kind === 'next') {
+    lead = html`<span class="pill is-wait">Next</span>`;
+    tail = html`<span class="nowline-grow">${g.timeValid === false ? fmtDayLong(g.date) : `${fmtDayLong(g.date)}, ${fmtTime(g.date)}`}${!quarters() && g.round != null && pay[g.round]?.enabled ? html` · pays <span class="num">${money(pay[g.round].amount)}</span>` : ''}</span>`;
+  } else {
+    lead = html`<span class="pill is-wait">Final</span>`;
+    tail = r ? html`<span class="nowline-grow"><b>${r.holder || 'Empty square'}</b>${r.prize ? html` <span class="prize num">+${money(r.prize)}</span>` : ''}</span>` : html`<span class="nowline-grow"></span>`;
+  }
+  return html`
+    <section class="nowline ${kind === 'live' ? 'is-live' : ''}" aria-label="${kind === 'live' ? 'Live game' : kind === 'next' ? 'Next game' : 'Last result'}">
+      ${lead}
+      <span class="nowline-teams">${team(g.away)}<span class="nowline-at">at</span>${team(g.home)}</span>
+      ${tail}
     </section>`;
 }
 
@@ -401,34 +430,6 @@ function countdown(iso) {
   if (d >= 2) return `${d} days`;
   if (h >= 1) return `${h} hr ${m % 60} min`;
   return `${m} min`;
-}
-
-function gameStrip(g, kind) {
-  const r = quarters() ? liveLeads()[0]?.r : resultFor(g.id);
-  const pay = view.board.payouts.rounds;
-  const amount = r ? (pay[keyOf(r)]?.enabled ? pay[keyOf(r)].amount : 0) : 0;
-  const tbd = (t) => !t || !(t.short || t.name) || /^tbd$/i.test(t.short || t.name || '');
-  const team = (t) => html`
-    <div class="gamestrip-team">
-      ${t && t.logo ? html`<img class="logo" src="${t.logo}" alt="" width="22" height="22" loading="lazy">` : html`<span class="logo logo-blank"></span>`}
-      <span class="team-name">${tbd(t) ? 'To be decided' : t.short || t.name}</span>
-      ${kind !== 'next' ? html`<span class="score num">${scoreDigits(t && t.score)}</span>` : ''}
-    </div>`;
-  let side;
-  if (kind === 'live') {
-    side = html`${liveDot()}<span>${g.statusText || ''}</span>
-      ${r && drawn() ? html`<span>If it ends now</span><b>${r.holder || 'Empty square'}</b>${amount ? html`<span class="prize num">${money(amount)}</span>` : ''}` : ''}`;
-  } else if (kind === 'next') {
-    side = html`<span>Next game</span><b>${g.timeValid === false ? fmtDayLong(g.date) : `${fmtDayLong(g.date)}, ${fmtTime(g.date)}`}</b>
-      ${!quarters() && g.round != null && pay[g.round]?.enabled ? html`<span>Pays <span class="num">${money(pay[g.round].amount)}</span></span>` : ''}`;
-  } else {
-    side = html`<span>Final</span>${r ? html`<b>${r.holder || 'Empty square'}</b>${r.prize ? html`<span class="prize num">+${money(r.prize)}</span>` : ''}` : ''}`;
-  }
-  return html`
-    <section class="gamestrip ${kind === 'live' ? 'is-live' : ''}" aria-label="${kind === 'live' ? 'Live game' : kind === 'next' ? 'Next game' : 'Last result'}">
-      <div class="gamestrip-teams">${team(g.away)}${team(g.home)}</div>
-      <div class="gamestrip-side">${side}</div>
-    </section>`;
 }
 
 const resultFor = (gameId) => view.results.find((r) => r.gameId === gameId);
@@ -619,7 +620,6 @@ function gridTab() {
   const ax = axes(ev());
   const sw = ev().startWord || 'start';
   return html`
-    <h2 class="list-label">The board${q ? html` <span class="label-aside">Your squares are outlined</span>` : ''}</h2>
     ${(!W || !L) && b.locked ? html`<p class="banner">Numbers not drawn yet. Your organizer draws them before ${sw}; they show here as soon as they do.</p>` : ''}
     <div class="grid-scroll" tabindex="0" aria-label="Pool grid. Columns are ${ax.colWho}’s last digit; rows are ${ax.rowWho}’s last digit.">
       <table class="pool${revealDraw ? ' is-revealing' : ''}">
@@ -841,7 +841,6 @@ export async function onAction(action, el, ctx) {
 }
 
 export async function onSubmit(form, el, ctx) {
-  if (form === 'find') { setFind(new FormData(el).get('q') || ''); repaint(ctx); }
   if (form === 'request') {
     const f = Object.fromEntries(new FormData(el));
     const body = { name: String(f.name || '').trim(), count: Number(f.count) || 0 };
@@ -862,13 +861,10 @@ export async function onSubmit(form, el, ctx) {
   }
 }
 
-export function onInput(target, ctx) {
+export function onChange(target, ctx) {
   if (target.id === 'find-name') {
     setFind(target.value);
-    const pos = target.selectionStart;
     repaint(ctx);
-    const inp = document.getElementById('find-name');
-    if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); }
   }
 }
 

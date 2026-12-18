@@ -277,7 +277,6 @@ button.list-row:disabled { cursor: default; color: var(--ink-3); }
 .game-foot.is-live .holder { color: var(--ink-2); font-weight: 500; }
 
 /* Pool grid */
-.find { display: flex; gap: var(--s2); align-items: center; }
 .grid-scroll {
   overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: var(--radius);
   background: var(--surface); margin: 0 calc(var(--s4) * -1); border-left: 0; border-right: 0; border-radius: 0;
@@ -426,12 +425,6 @@ button.list-row:disabled { cursor: default; color: var(--ink-3); }
 .unit-side .holder.is-leading { font-weight: 500; color: var(--ink-2); }
 
 /* Game strip: the live or next game in one line (Phase 1 board header) */
-.gamestrip { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-.gamestrip-teams { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.gamestrip-team { display: flex; align-items: center; gap: var(--s2); font-weight: 600; }
-.gamestrip-team .score { margin-left: auto; font-size: 1.375rem; }
-.gamestrip-side { display: grid; justify-items: end; gap: 2px; text-align: right; font-size: var(--fs-sm); color: var(--ink-3); border-left: 1px solid var(--line); padding-left: var(--s3); min-width: 34%; }
-.gamestrip-side b { color: var(--ink); font-weight: 600; }
 
 /* Hero stat: one big number with a label ("You've won", "$400") */
 .hero-stat { display: grid; gap: 2px; }
@@ -457,16 +450,8 @@ button.list-row:disabled { cursor: default; color: var(--ink-3); }
 .ask.is-quiet { background: transparent; color: var(--ink-3); }
 .ask.is-sent p { margin: 0; }
 @media (max-width: 420px) { .ask { flex-wrap: wrap; } .ask .btn { flex: 1 1 100%; } }
-.you { display: grid; gap: var(--s3); padding: var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-.you.is-asking { border-color: var(--accent); background: var(--accent-soft); }
-.you-title { font: 700 var(--fs-xl)/1.1 var(--font-display); }
+.you { display: grid; gap: var(--s3); }
 .you-none { color: var(--ink-2); }
-.you-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s4); flex-wrap: wrap; }
-.hero-stat-label b { color: var(--ink); font-weight: 600; }
-.you-facts { display: flex; gap: var(--s5); margin: 0; }
-.you-facts div { display: grid; gap: 0; text-align: right; }
-.you-facts dt { font-size: var(--fs-xs); color: var(--ink-3); order: 2; }
-.you-facts dd { margin: 0; font: 700 var(--fs-xl)/1 var(--font-num); }
 .numchips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .numchips-label { font-size: var(--fs-sm); color: var(--ink-3); margin-right: var(--s1); }
 .numchip {
@@ -486,18 +471,7 @@ button.list-row:disabled { cursor: default; color: var(--ink-3); }
 .banner-win { background: var(--win-1); color: var(--ink); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .hero-stat-val.is-ink { color: var(--ink); }
 
-.prestart { display: grid; gap: var(--s3); padding: var(--s4); border-top: 3px solid var(--accent); background: var(--surface); border-radius: 0 0 var(--radius) var(--radius); box-shadow: var(--shadow-1); }
-.checks { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
-.checks li { display: flex; align-items: center; gap: var(--s2); color: var(--ink-2); }
-.checks li::before { content: ""; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line-strong); flex: none; box-sizing: border-box; }
-.checks li.is-done { color: var(--ink); }
-.checks li.is-done::before { border-color: var(--money); background: var(--money); box-shadow: inset 0 0 0 3px var(--surface); }
-.checks li.is-info::before { border-style: dotted; }
-@media (min-width: 760px) { .prestart { grid-template-columns: auto 1fr; align-items: center; column-gap: var(--s6); } }
 
-.gamestrip.is-live { border-color: color-mix(in srgb, var(--live) 45%, var(--line)); }
-.gamestrip-team .team-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gamestrip-side .prize { font-size: 1.25rem; }
 
 /* The hidden attribute must win over display rules such as .toast-root's flex. */
 [hidden] { display: none !important; }
@@ -708,3 +682,73 @@ a.pay-chip:hover { border-color: var(--accent); }
 .status-notice { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
 .sheet-title:focus { outline: none; }
 .sheet-title:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+
+/* ── Board-first layout (share page) ─────────────────────────────────────── */
+/* Name picker: one row, a native <select> dressed as a chip. Dashed until a name is picked. */
+.who { display: flex; align-items: center; gap: var(--s2); min-width: 0; flex: none; }
+.who-label { font-size: var(--fs-sm); color: var(--ink-3); white-space: nowrap; }
+.who-select { position: relative; display: inline-flex; align-items: center; min-width: 0; max-width: 60vw; }
+.who-select select {
+  appearance: none; -webkit-appearance: none; min-height: 40px; padding: 0 34px 0 14px; border-radius: 999px;
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: 600 0.9375rem/1 var(--font);
+  max-width: 100%; text-overflow: ellipsis; cursor: pointer;
+}
+@media (pointer: coarse) { .who-select select { min-height: 44px; } }
+.who-select.is-set select { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.who-select.is-empty select { border-style: dashed; color: var(--ink-2); }
+.who-select::after { content: ""; position: absolute; right: 14px; top: 50%; width: 8px; height: 8px; border-right: 2px solid var(--ink-2); border-bottom: 2px solid var(--ink-2); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+.who-select select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* The grid's header row: label left, picker right. Sticky under the top bar on phones so the
+   picker stays reachable while scrolling ten rows. */
+.board-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 44px; }
+.board-bar .list-label { margin: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 759px) {
+  .board-bar {
+    position: sticky; top: calc(53px + env(safe-area-inset-top)); z-index: 4;
+    margin: 0 calc(var(--s4) * -1) calc(var(--s3) * -1); padding: var(--s2) var(--s4);
+    background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  .board-bar .label-aside, .board-bar .who-label { display: none; } /* the outlined squares speak for themselves */
+}
+
+/* One-line "now" strip: countdown before lock; live score, next game or last result after. */
+.nowline {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-height: 48px;
+  padding: var(--s2) var(--s3); border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line);
+  font-size: var(--fs-sm); color: var(--ink-2);
+}
+.nowline.is-live { border-color: color-mix(in srgb, var(--live) 45%, var(--line)); }
+.nowline-big { font: 700 1.25rem/1 var(--font-num); color: var(--ink); white-space: nowrap; }
+.nowline-grow { flex: 1 1 10ch; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nowline-grow b { color: var(--ink); font-weight: 600; }
+.nowline-pills { display: flex; flex-wrap: wrap; gap: var(--s2); margin-left: auto; }
+.nowline-teams { display: flex; align-items: baseline; gap: var(--s2); flex: none; white-space: nowrap; font-weight: 600; color: var(--ink); }
+.nowline-team { display: inline-flex; align-items: center; gap: 6px; }
+.nowline-team .logo { width: 20px; height: 20px; border-radius: 4px; object-fit: contain; align-self: center; }
+.nowline-team b { font: 700 1.375rem/1 var(--font-num); }
+.nowline-at { color: var(--ink-3); font-weight: 400; }
+.nowline .pill.is-live { background: color-mix(in srgb, var(--live) 16%, var(--surface)); color: var(--live); }
+.nowline .prize { font-size: 1rem; }
+
+/* Your results as a slim ledger under the grid. */
+.ledger { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.ledger > div { padding: var(--s3); display: grid; gap: 2px; border-right: 1px solid var(--line); min-width: 0; }
+.ledger > div:last-child { border-right: 0; }
+.ledger dt { font-size: var(--fs-xs); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ledger dd { margin: 0; font: 700 1.375rem/1 var(--font-num); color: var(--ink); }
+.ledger dd.is-money { color: var(--money); }
+
+/* Phones: all ten columns fit the screen, no horizontal scroll. Names clamp to one line with an
+   ellipsis; the tap sheet shows the full name. The editor keeps its wide, scrolling grid. */
+@media (max-width: 759px) {
+  .board .grid-scroll { overflow-x: hidden; }
+  .board .pool { table-layout: fixed; width: 100%; font-size: 0.6875rem; }
+  .board .pool thead th { min-width: 0; height: 1.75rem; font-size: 1rem; }
+  .board .pool tbody th { width: 22px; min-width: 22px; font-size: 1rem; }
+  .board .pool .corner { width: 22px; min-width: 22px; font-size: 0.5rem; }
+  .board .cell { min-width: 0; width: auto; height: 2.75rem; }
+  .board .cell-btn { min-height: 2.75rem; padding: 3px 2px 2px; }
+  .board .cell-name { display: block; font-size: 0.625rem; letter-spacing: -0.01em; padding: 3px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; word-break: normal; -webkit-line-clamp: unset; }
+  .board .cell-amt { font-size: 0.625rem; padding: 0 2px 2px; }
+}
