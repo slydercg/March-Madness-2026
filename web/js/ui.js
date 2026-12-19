@@ -158,6 +158,26 @@ export const tabIcons = {
   activity: () => svg(raw('<path d="M3 12h4l3-8 4 16 3-8h4"/>')),
 };
 
+// Sport-themed tab icons: board / games / money, per board theme (css/themes.css).
+export const sportIcons = {
+  court: {
+    board: () => svg(raw('<circle cx="12" cy="12" r="9"/><path d="M3.5 9.5c3 .8 5.5.6 8.5-1.5s5.5-2.3 8.5-1.5M3.5 14.5c3-.8 5.5-.6 8.5 1.5s5.5 2.3 8.5 1.5M12 3v18"/>')),
+    games: () => svg(raw('<path d="M4 4v16M4 6h16v6a8 8 0 0 1-16 0z"/><path d="M8 12h8M9 12l1 7M15 12l-1 7"/>')),
+    money: () => svg(raw('<path d="M8 4h8v3a4 4 0 0 1-8 0zM6 4H4v2a3 3 0 0 0 3 3M18 4h2v2a3 3 0 0 1-3 3M12 11v4M9 20h6M12 15v5"/>')),
+  },
+  gridiron: {
+    board: () => svg(raw('<path d="M3 15.5C3 9 9 3 15.5 3 19 3 21 5 21 8.5 21 15 15 21 8.5 21 5 21 3 19 3 15.5z"/><path d="M8 16l8-8M9.5 12.5l2 2M12.5 9.5l2 2"/>')),
+    games: () => svg(raw('<path d="M4 4v16M20 4v16M4 10h16M12 10v10"/>')),
+    money: () => svg(raw('<path d="M8 4h8v3a4 4 0 0 1-8 0zM6 4H4v2a3 3 0 0 0 3 3M18 4h2v2a3 3 0 0 1-3 3M12 11v4M9 20h6M12 15v5"/>')),
+  },
+};
+// Small filled badge next to a themed board's title.
+export function emblem(sport) {
+  if (sport === 'court') return html`<svg class="emblem" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#e8742a"/><path d="M2.5 9c3 1 6 1 9.5-1.5S18.5 5 21.5 6M2.5 15c3-1 6-1 9.5 1.5s6.5 2.5 9.5 1.5M12 2v20" stroke="#4a2410" stroke-width="1.4" fill="none"/></svg>`;
+  if (sport === 'gridiron') return html`<svg class="emblem" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 15.5C3 9 9 3 15.5 3 19 3 21 5 21 8.5 21 15 15 21 8.5 21 5 21 3 19 3 15.5z" fill="#8a4b1f" stroke="#5a2e10" stroke-width="1"/><path d="M8 16l8-8M9.5 12.5l2 2M13 9l2 2" stroke="#fff" stroke-width="1.5"/></svg>`;
+  return '';
+}
+
 export function errorText(err) {
   if (!err) return 'Something went wrong.';
   if (err.code === 'locked') return 'This board is locked because its first game has started. Names, numbers and payouts can no longer change.';

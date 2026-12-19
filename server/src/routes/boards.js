@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { config, now } from '../config.js';
 import { secureShuffle } from '../security/crypto.js';
 import { requireUser, validate, limiters, notFound, bad, HttpError } from '../security/middleware.js';
-import { BoardName, Grid, Digits, Payouts, EventId, GameId, TeamColor, Sponsor, SquarePrice, PayHandles, PaidGrid, PaidSquares, RemindNames } from '../services/boards.js';
+import { BoardName, Grid, Digits, Payouts, EventId, GameId, TeamColor, Theme, Sponsor, SquarePrice, PayHandles, PaidGrid, PaidSquares, RemindNames } from '../services/boards.js';
 import { paymentSummary } from '../services/payments.js';
 import { computeBoardResults, buildActivity } from '../services/pool.js';
 import { EVENT_IDS, DEFAULT_EVENT, getEvent, gameOption } from '../services/events.js';
@@ -74,7 +74,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
         gameId: board.gameId, seasonLabel: await labelOf(board), locked, tipoff, past: isPast(board, locked, t),
         grid: board.grid, winDigits: board.winDigits, loseDigits: board.loseDigits,
         payouts: board.payouts, updatedAt: board.updatedAt,
-        teamColor: board.teamColor, sponsor: board.sponsor, drawnAt,
+        teamColor: board.teamColor, theme: board.theme, sponsor: board.sponsor, drawnAt,
         // Payment tracking: price, how to pay, and which squares are ticked off. Balances
         // per person are computed client-side for the name the viewer picked as theirs.
         squarePrice: board.squarePrice, payHandles: board.payHandles, paid: board.paid,
@@ -105,6 +105,39 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
   r.get('/events', async (_req, res) => {
     res.set('Cache-Control', 'public, max-age=300');
     res.json({ events: await Promise.all(EVENT_IDS.map(id => tournament.describe(id, getEvent(id).currentSeason(now())))) });
+  });
+
+  // Key events coming up within the next 180 days, one entry per event and season: the current
+  // season while it has not started, else the next one. Dates come from the feed when it has
+  // them and from the event's projected start otherwise (`projected: true`).
+  const UPCOMING_DAYS = 180;
+  r.get('/events/upcoming', async (_req, res) => {
+    const t = now();
+    const horizon = t.getTime() + UPCOMING_DAYS * 86400e3;
+    const out = [];
+    for (const id of EVENT_IDS) {
+      const e = getEvent(id);
+      const season = e.currentSeason(t);
+      for (const s of [season, season + 1]) {
+        let guess = null;
+        try { guess = e.projectedTipoff(s); } catch { guess = null; }
+        let startsAt = guess, projected = true;
+        // Only the current season is asked of the feed; next season's schedule is not out yet.
+        if (s === season) {
+          try { const real = await tournament.tipoff(id, s); if (real) { startsAt = real; projected = real === guess; } } catch { /* feed down: projected */ }
+        }
+        if (!startsAt) continue;
+        const ms = Date.parse(startsAt);
+        // Keep an event that started within the last day (it is still on), skip ones further back.
+        if (ms < t.getTime() - 86400e3 || ms > horizon) continue;
+        out.push({ event: id, season: s, name: e.name, short: e.short, sport: e.sport, startWord: e.startWord,
+          seasonLabel: e.seasonLabel(s), startsAt, projected, daysOut: Math.max(0, Math.round((ms - t.getTime()) / 86400e3)) });
+        break; // the nearer season is enough
+      }
+    }
+    out.sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+    res.set('Cache-Control', 'public, max-age=900');
+    res.json({ days: UPCOMING_DAYS, events: out });
   });
 
   // ── Participant (read-only) ──────────────────────────────────────────────
@@ -269,7 +302,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
   // Team color and sponsor. Cosmetic, so allowed after the board locks.
   admin.patch('/boards/:id/look', (req, res) => {
     const b = boards.requireAdmin(req.params.id, req.user.id);
-    const look = validate(z.object({ teamColor: TeamColor.optional(), sponsor: Sponsor.optional() }).strict()
+    const look = validate(z.object({ teamColor: TeamColor.optional(), theme: Theme.optional(), sponsor: Sponsor.optional() }).strict()
       .refine(p => Object.keys(p).length > 0, 'Nothing to update'), req.body);
     const { droppedLogo, ...board } = boards.updateLook(b, req.user.id, look);
     if (droppedLogo && media) media.delete(droppedLogo).catch(() => {});

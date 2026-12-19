@@ -36,6 +36,8 @@ export function payoutsFor(eventId) {
 }
 // Shape check only; the keys are checked against the board's event in update().
 // The board's look is cosmetic, so it can change after the board locks.
+export const THEMES = ['auto', 'classic', 'court', 'gridiron'];
+export const Theme = z.enum(THEMES);
 export const TeamColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a color like #ffc72c.').transform(s => s.toLowerCase()).nullable();
 const SponsorUrl = z.string().trim().max(200).url('Use a full web address, like https://example.com.')
   .refine(u => /^https:\/\//i.test(u), 'Use an address that starts with https://.');
@@ -82,6 +84,7 @@ export function hydrate(row) {
     loseDigits: row.lose_digits ? JSON.parse(row.lose_digits) : null,
     payouts: JSON.parse(row.payouts),
     teamColor: row.team_color || null,
+    theme: THEMES.includes(row.theme) ? row.theme : 'auto',
     sponsor: row.sponsor_name ? { name: row.sponsor_name, url: row.sponsor_url || null, logo: row.sponsor_logo ? `/media/${row.sponsor_logo}` : null } : null,
     sponsorLogoKey: row.sponsor_logo || null,
     squarePrice: row.square_price || 0,
@@ -169,10 +172,10 @@ export function createBoardStore(db, tournament) {
         const id = uuid();
         const t = now().toISOString();
         db.prepare(`INSERT INTO boards (id, name, season, event, game_id, grid, win_digits, lose_digits, payouts,
-                      team_color, sponsor_name, sponsor_url, square_price, pay_handles, created_by, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+                      team_color, theme, sponsor_name, sponsor_url, square_price, pay_handles, created_by, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
           .run(id, name, season, event.id, event.singleGame ? gameId : null, JSON.stringify(grid), JSON.stringify(payouts),
-            from?.teamColor || null, from?.sponsor?.name || null, from?.sponsor?.url || null,
+            from?.teamColor || null, from?.theme && from.theme !== 'auto' ? from.theme : null, from?.sponsor?.name || null, from?.sponsor?.url || null,
             from?.squarePrice || 0, from?.payHandles ? JSON.stringify(from.payHandles) : null, userId, t, t);
         db.prepare('INSERT INTO board_admins (board_id, user_id, added_at) VALUES (?, ?, ?)').run(id, userId, t);
         audit(id, userId, 'board.create', { name, event: event.id, ...(from && { from: from.id, fromName: from.name }) });
@@ -238,12 +241,13 @@ export function createBoardStore(db, tournament) {
     updateLook(board, userId, look) {
       const next = {
         teamColor: look.teamColor !== undefined ? look.teamColor : board.teamColor,
+        theme: look.theme !== undefined ? look.theme : board.theme,
         sponsor: look.sponsor !== undefined ? look.sponsor : board.sponsor,
       };
       // Clearing the sponsor drops its logo too; the caller deletes the file (see droppedLogo).
       const keepLogo = next.sponsor ? board.sponsorLogoKey : null;
-      db.prepare('UPDATE boards SET team_color = ?, sponsor_name = ?, sponsor_url = ?, sponsor_logo = ?, updated_at = ? WHERE id = ?')
-        .run(next.teamColor, next.sponsor ? next.sponsor.name : null, next.sponsor ? next.sponsor.url || null : null, keepLogo,
+      db.prepare('UPDATE boards SET team_color = ?, theme = ?, sponsor_name = ?, sponsor_url = ?, sponsor_logo = ?, updated_at = ? WHERE id = ?')
+        .run(next.teamColor, next.theme === 'auto' ? null : next.theme, next.sponsor ? next.sponsor.name : null, next.sponsor ? next.sponsor.url || null : null, keepLogo,
           now().toISOString(), board.id);
       audit(board.id, userId, 'board.look_changed', { fields: Object.keys(look) });
       const updated = this.get(board.id);

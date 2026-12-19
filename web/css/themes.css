@@ -1,0 +1,122 @@
+/* Sport themes for a board (design/sport-themes.html is the mockup this was built from).
+   A board root carries data-sport="court" | "gridiron"; no attribute is Classic, the plain look.
+   Rule: the court or field lives behind the header, the sponsor line and the grid axes. The 100
+   squares keep solid surfaces so names stay readable; the theme only tints their edges and the
+   live cues. Everything is a CSS gradient: no image files, nothing new for the CSP. */
+
+/* Hero: header, sign-in nudge and sponsor line share one block, themed or not. */
+.board-hero { display: grid; gap: var(--s3); position: relative; }
+.board-hero > .sponsor { margin: 0; }
+.board-hero > .signin-nudge { margin: calc(var(--s2) * -1) 0 0; }
+
+/* ── Shared scaffolding ─────────────────────────────────────────────────── */
+[data-sport] { --sport-ink: #fff; --sport-ink-2: rgb(255 255 255 / .82); --sport-line: rgb(255 255 255 / .55); }
+[data-sport] .board-hero {
+  margin: calc(-1 * var(--s4)) calc(-1 * var(--s4)) 0; padding: var(--s4) var(--s4) var(--s4); overflow: hidden; isolation: isolate;
+  background: var(--sport-bg); color: var(--sport-ink);
+}
+@media (min-width: 760px) { [data-sport] .board-hero { margin: 0; border-radius: var(--radius-lg, 14px); padding: var(--s4) var(--s5) var(--s5); } }
+[data-sport] .board-hero::before { content: ""; position: absolute; inset: 0; background: var(--sport-lines); pointer-events: none; z-index: -1; }
+[data-sport] .board-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(0 0 0 / .18), rgb(0 0 0 / .42)); z-index: -1; }
+[data-sport] .board-hero .board-title { color: var(--sport-ink); text-shadow: 0 1px 2px rgb(0 0 0 / .45); display: flex; align-items: center; gap: var(--s2); }
+[data-sport] .board-hero .board-meta, [data-sport] .board-hero .sponsor-label, [data-sport] .board-hero .signin-nudge { color: var(--sport-ink-2); }
+[data-sport] .board-hero .signin-nudge a { color: #fff; }
+[data-sport] .board-hero .sponsor-name { color: var(--sport-ink); }
+[data-sport] .board-hero .sponsor { border-color: var(--sport-line); color: var(--sport-ink-2); }
+[data-sport] .board-hero .live { color: #ffb4ad; }
+[data-sport] .board-hero .btn-secondary { background: rgb(0 0 0 / .35); color: #fff; border-color: rgb(255 255 255 / .35); backdrop-filter: blur(6px); }
+[data-sport] .emblem { width: 26px; height: 26px; flex: none; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .4)); }
+
+/* Scoreboard strip: dark slab with lit digits, whatever the sport. */
+[data-sport] .nowline {
+  background: linear-gradient(180deg, #1a1a1c, #0b0b0d); border: 1px solid rgb(255 255 255 / .14); color: #cfcfd6;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), 0 8px 24px rgb(0 0 0 / .35);
+}
+[data-sport] .nowline .num, [data-sport] .nowline .nowline-big, [data-sport] .nowline .nowline-team b { color: var(--sport-digit); text-shadow: 0 0 10px color-mix(in srgb, var(--sport-digit) 55%, transparent); }
+[data-sport] .nowline .pill.is-live { background: color-mix(in srgb, var(--live) 22%, #000); color: #ffb4ad; }
+[data-sport] .nowline b, [data-sport] .nowline-grow b { color: #fff; }
+[data-sport] .nowline-teams, [data-sport] .nowline-team, [data-sport] .nowline-team span, [data-sport] .nowline-at, [data-sport] .nowline-grow { color: #e4e4ea; }
+[data-sport] .nowline-at { color: #9a9aa6; }
+[data-sport] .nowline .prize { color: #7ee2a0; }
+
+/* Axes read like the field: themed headers, grid body untouched. */
+[data-sport] .pool thead th, [data-sport] .pool tbody th, [data-sport] .pool .corner { background: var(--sport-axis); color: var(--sport-axis-ink); border-color: var(--sport-axis-line); }
+[data-sport] .pool .corner { color: var(--sport-axis-ink-2); }
+[data-sport] .pool th.is-now { background: var(--sport-digit); color: #111; }
+[data-sport] .cell.in-now { background: color-mix(in srgb, var(--sport-accent) 9%, transparent); }
+[data-sport] .cell.has-win { background: color-mix(in srgb, var(--sport-accent) 16%, var(--surface)); }
+[data-sport] .cell.has-win.in-now { background: color-mix(in srgb, var(--sport-accent) 26%, var(--surface)); }
+[data-sport] .cell-amt { color: var(--sport-money, var(--money)); }
+[data-sport] .cell-live-badge, [data-sport] .lg-live .cell-live-badge { background: var(--sport-accent); color: var(--sport-accent-ink); }
+[data-sport] .cell-live-ring, [data-sport] .cell.is-live { border-color: var(--sport-accent); }
+[data-sport] .cell.is-live { box-shadow: inset 0 0 0 2px var(--sport-accent); animation: none; }
+
+/* Tabs and chips pick up the sport accent. */
+[data-sport] .tabbar-btn.is-on, [data-sport] .segmented .is-on { color: var(--sport-accent); }
+[data-sport] .who-select.is-set select { border-color: var(--sport-accent); background: color-mix(in srgb, var(--sport-accent) 16%, var(--surface)); }
+[data-sport] .ledger .is-money { color: var(--sport-money, var(--money)); }
+[data-sport] .prize { color: var(--sport-money, var(--money)); }
+
+/* ── Court (basketball): maple hardwood, painted lines, orange ─────────── */
+[data-sport="court"] {
+  --sport-accent: #e8742a; --sport-accent-ink: #fff; --sport-digit: #ffb347; --sport-money: #2f9e5a;
+  --sport-axis: #241a12; --sport-axis-ink: #ffcf8a; --sport-axis-ink-2: #c9a173; --sport-axis-line: #3b2c1f;
+  --sport-bg:
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0) 0 88px, rgb(0 0 0 / .08) 88px 90px),
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0) 0 11px, rgb(255 255 255 / .035) 11px 12px),
+    linear-gradient(90deg, #c88b4f, #d9a066 38%, #c48748 62%, #d39b60);
+  --sport-lines:
+    radial-gradient(circle at 50% 100%, transparent 0 118px, rgb(255 255 255 / .85) 118px 122px, transparent 122px),
+    radial-gradient(circle at 50% 100%, rgb(232 116 42 / .55) 0 40px, transparent 40px),
+    linear-gradient(90deg, transparent calc(50% - 2px), rgb(255 255 255 / .85) calc(50% - 2px) calc(50% + 2px), transparent calc(50% + 2px)),
+    linear-gradient(0deg, rgb(255 255 255 / .85) 0 4px, transparent 4px);
+}
+:root[data-theme="dark"] [data-sport="court"] {
+  --sport-bg:
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0) 0 88px, rgb(0 0 0 / .18) 88px 90px),
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0) 0 11px, rgb(255 255 255 / .03) 11px 12px),
+    linear-gradient(90deg, #6e4526, #85582f 38%, #6a4223 62%, #7d522c);
+}
+
+/* ── Gridiron (football): turf bands, yard lines, hash marks, gold ─────── */
+[data-sport="gridiron"] {
+  --sport-accent: #f2b705; --sport-accent-ink: #1a1400; --sport-digit: #ffd84d; --sport-money: #2f9e5a;
+  --sport-axis: #123a1c; --sport-axis-ink: #ffffff; --sport-axis-ink-2: #b9d6bf; --sport-axis-line: #1e5a2c;
+  --sport-bg:
+    repeating-linear-gradient(90deg, #2f8a3f 0 10%, #2a7c38 10% 20%);
+  --sport-lines:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / .9) 0 2px, transparent 2px 10%),
+    repeating-linear-gradient(90deg, transparent 0 calc(2% - 1px), rgb(255 255 255 / .38) calc(2% - 1px) calc(2% + 1px), transparent calc(2% + 1px) 2%) 0 46% / 100% 8px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 calc(2% - 1px), rgb(255 255 255 / .38) calc(2% - 1px) calc(2% + 1px), transparent calc(2% + 1px) 2%) 0 70% / 100% 8px no-repeat,
+    linear-gradient(0deg, rgb(255 255 255 / .9) 0 3px, transparent 3px);
+}
+:root[data-theme="dark"] [data-sport="gridiron"] {
+  --sport-bg: repeating-linear-gradient(90deg, #1f5f2b 0 10%, #1a5426 10% 20%);
+}
+[data-sport="gridiron"] .yardnums { position: absolute; left: 0; right: 0; bottom: 6px; display: flex; justify-content: space-around; font: 700 1.5rem/1 var(--font-num); color: rgb(255 255 255 / .35); letter-spacing: .06em; pointer-events: none; z-index: -1; }
+
+/* Theme picker in the editor's Look card. */
+.theme-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--s2); margin: 0; padding: 0; border: 0; }
+.theme-pick { position: relative; display: grid; gap: var(--s1); padding: var(--s2); border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; background: var(--surface); }
+.theme-pick input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.theme-pick:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.theme-pick:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.theme-pick-swatch { height: 34px; border-radius: var(--radius-sm); background: var(--line); }
+.theme-pick-swatch[data-pick="court"] { background: linear-gradient(90deg, #c88b4f, #d9a066 38%, #c48748 62%, #d39b60); }
+.theme-pick-swatch[data-pick="gridiron"] { background: repeating-linear-gradient(90deg, #2f8a3f 0 25%, #2a7c38 25% 50%), #2f8a3f; }
+.theme-pick-swatch[data-pick="auto"] { background: linear-gradient(90deg, #d9a066 0 50%, #2f8a3f 50%); }
+.theme-pick-swatch[data-pick="classic"] { background: linear-gradient(90deg, var(--bg) 0 50%, var(--surface-2, var(--surface)) 50%); border: 1px solid var(--line); }
+.theme-pick b { font-size: var(--fs-sm); }
+.theme-pick .muted { font-size: var(--fs-xs, 0.75rem); }
+
+/* "Coming up" on My boards: upcoming events, 180 days out, each a tap from a new board. */
+.coming-list { list-style: none; margin: var(--s3) 0 0; padding: 0; display: grid; gap: var(--s2); }
+.coming-row { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--radius); border-left-width: 4px; background: var(--surface); }
+.coming-row[data-sport="basketball"] { border-left-color: #e8742a; }
+.coming-row[data-sport="football"] { border-left-color: #2f8a3f; }
+.coming-when { display: grid; min-width: 7.5ch; font-size: var(--fs-sm); color: var(--ink-2); }
+.coming-when b { color: var(--ink); font: 700 1.0625rem/1.2 var(--font-num); }
+.coming-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.coming-main b { font-weight: 600; }
+.coming-main .muted, .coming-when span { font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 759px) { .coming-row { flex-wrap: wrap; } .coming-row .btn, .coming-row .pill { margin-left: auto; } }
