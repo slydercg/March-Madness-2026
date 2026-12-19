@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import {
   parseScoreboard, detectRound, currentSeason, projectedSchedule, scanDays, createTournamentService,
 } from '../src/services/tournament.js';
+import { EVENTS } from '../src/services/events.js';
 
 const fixture = name => JSON.parse(fs.readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
 
@@ -110,4 +111,20 @@ test('placeholder games with timeValid:false never set an early tipoff', async (
   const earlyReal = { date: '2027-03-16T21:00:00.000Z', timeValid: true };
   assert.equal(resolveTipoff([placeholder, earlyReal], 2027), '2027-03-16T21:00:00.000Z');
   assert.equal(resolveTipoff([], 2027), '2027-03-16T22:40:00.000Z');
+});
+
+test('a quarter counts as complete during the break, so the halftime winner does not wait for the 3rd quarter', () => {
+  const base = fixture('espn-superbowl-lx.json');
+  const mk = (status) => {
+    const d = JSON.parse(JSON.stringify(base));
+    d.events[0].status = status;
+    d.events[0].competitions[0].status = status;
+    return EVENTS.superbowl.parse(d, 2025)[0];
+  };
+  const live = { period: 2, displayClock: '0:00', type: { id: '2', name: 'STATUS_END_PERIOD', state: 'in', completed: false, description: 'In Progress', detail: 'End of 2nd Quarter', shortDetail: 'End of 2nd Quarter' } };
+  const half = { period: 2, displayClock: '0:00', type: { id: '23', name: 'STATUS_HALFTIME', state: 'in', completed: false, description: 'Halftime', detail: 'Halftime', shortDetail: 'Halftime' } };
+  const running = { period: 2, displayClock: '0:00', type: { id: '2', name: 'STATUS_IN_PROGRESS', state: 'in', completed: false, description: 'In Progress', detail: '0:00 - 2nd Quarter', shortDetail: '0:00 - 2nd' } };
+  assert.equal(mk(live).periodComplete, true);
+  assert.equal(mk(half).periodComplete, true);
+  assert.equal(mk(running).periodComplete, false, 'an untimed down can still be played at 0:00');
 });

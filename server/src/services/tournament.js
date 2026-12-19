@@ -129,6 +129,11 @@ export function parseScoreboard(data, season) {
       status,
       statusText: st.shortDetail || st.detail || '',
       period: Number.isFinite(Number(ev.status?.period)) ? Number(ev.status.period) : null,
+      // ESPN keeps `period` on the quarter that just ended through the break ("End of 2nd
+      // Quarter", "Halftime"), so without this the halftime winner would wait for the 3rd-quarter
+      // kickoff. Only the detail text says the quarter is over; a 0:00 clock can still have an
+      // untimed down to play.
+      periodComplete: status === 'in' && /\bend of\b|halftime/i.test(`${st.detail || ''} ${st.shortDetail || ''}`),
       home: team(home),
       away: team(away),
     });
