@@ -5,7 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import * as Sentry from '@sentry/cloudflare';
 import { handleAsNodeRequest } from 'cloudflare:node';
 import { createServer } from 'node:http';
-import { createApp } from '../../server/src/app.js';
+import { createApp, appLink } from '../../server/src/app.js';
 import { createFeedService } from '../../server/src/services/feeds.js';
 import { createMailer } from '../../server/src/services/mail.js';
 import { createPushService } from '../../server/src/services/push.js';
@@ -156,9 +156,11 @@ export default Sentry.withSentry(sentryOptions, {
       url.protocol = 'https:';
       return Response.redirect(url.toString(), 301);
     }
-    // Printed on the squares sheet's QR code. Points at sign-in today; once the iOS app is
-    // in the App Store this becomes the smart link (Universal Link / App Store fallback).
-    if (url.pathname === '/app') return Response.redirect(url.origin + '/#/signin', 302);
+    // Printed on the squares sheet's QR code: iPhones go to the App Store, the rest to sign-in.
+    if (url.pathname === '/app') {
+      const to = appLink(request.headers.get('user-agent'));
+      return Response.redirect(to.startsWith('/') ? url.origin + to : to, 302);
+    }
     // Uploaded files (sponsor logos) straight from R2, without a trip through the Durable Object.
     if (url.pathname.startsWith('/media/')) return serveMedia(request, url.pathname.slice(7), env);
     if (DYNAMIC.test(url.pathname)) {

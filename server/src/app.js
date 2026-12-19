@@ -31,6 +31,11 @@ function defaultMedia() {
   return createDiskMedia(config.mediaDir);
 }
 
+// The iOS app's App Store page. /app (the printed sheet's QR code, "Get the app" links) sends
+// iPhones and iPads there and everyone else to sign-in on the web.
+export const APP_STORE_URL = 'https://apps.apple.com/app/squares-pool-live-scores/id6848790424';
+export const appLink = (userAgent) => (/iPhone|iPad|iPod/i.test(userAgent || '') ? APP_STORE_URL : '/#/signin');
+
 export function createApp({ db, tournament = createFeedService(), webRoot, captcha = createCaptcha(),
   mail = createMailer(), push = createPushService({ db, tournament }), report = null, media = defaultMedia(), statusExtras = null,
   purchases = null }) {
@@ -94,7 +99,7 @@ export function createApp({ db, tournament = createFeedService(), webRoot, captc
     if (!config.ads.adsenseClient) return res.sendStatus(404);
     res.type('text/plain').send(`google.com, ${config.ads.adsenseClient.replace(/^ca-/, '')}, DIRECT, f08c47fec0942fa0\n`);
   });
-  app.get('/app', (_req, res) => res.redirect(302, '/#/signin')); // QR code on the printed sheet
+  app.get('/app', (req, res) => res.redirect(302, appLink(req.get('user-agent')))); // QR code on the printed sheet
 
   // Apple App Site Association — enables passkeys (webcredentials) for the iOS app.
   app.get('/.well-known/apple-app-site-association', (_req, res) => {

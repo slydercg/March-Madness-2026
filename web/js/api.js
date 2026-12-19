@@ -91,6 +91,10 @@ export async function api(path, { method = 'GET', body, shareToken, form, keepal
 export const privacyUrl = () => (apiBase() || '') + '/privacy';
 // Printable blank sheet (scripts/print-sheet.mjs) for pools that fill in names on paper.
 export const sheetUrl = () => (apiBase() || '') + '/squares-sheet.pdf';
+// The iOS app's App Store page (Squares Pool: Live Scores). Shown on the web only: inside the
+// app it would just bounce the person back to where they already are.
+export const APP_STORE_URL = 'https://apps.apple.com/app/squares-pool-live-scores/id6848790424';
+export const appStoreUrl = () => APP_STORE_URL;
 // Uploaded files (sponsor logos) are paths like /media/…; the app loads them from the server.
 export const mediaUrl = (path) => (path ? (apiBase() || '') + path : '');
 
