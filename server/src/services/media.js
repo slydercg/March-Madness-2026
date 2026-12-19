@@ -32,5 +32,7 @@ export function createBucketMedia(bucket) {
 
 // Response headers for a served file. Images only, never rendered as anything else.
 export function mediaHeaders(type) {
-  return { 'Content-Type': type, 'Cache-Control': MEDIA_CACHE, 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox" };
+  // Sponsor logos are public images; the iOS app draws them onto a canvas (winner cards) from
+  // another origin, which needs CORS or the canvas export is refused.
+  return { 'Content-Type': type, 'Cache-Control': MEDIA_CACHE, 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Access-Control-Allow-Origin': '*' };
 }

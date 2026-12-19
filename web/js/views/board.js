@@ -14,6 +14,7 @@ import { payMethods, balanceFor } from '../pay.js';
 import { winningsFor } from '../status.js';
 import { haptic } from '../native.js';
 import { showAds, hideAds, watchImpressions } from '../ads.js';
+import { printPoster, shareWinCard, shareWinText } from '../keepsake.js';
 
 export const name = 'board';
 export const back = (p) => (p.shareToken ? null : '/boards');
@@ -155,7 +156,7 @@ function panel() {
 function boardTab() {
   const noNames = !view.board.grid.flat().some((n) => n && n.trim());
   const waiting = noNames ? html`<div class="empty"><h2>Names aren’t in yet</h2><p>Your organizer is still filling the board. This page updates by itself, so you can leave it open.</p></div>` : '';
-  return html`${requestCard()}${waiting}${now()}${noNames ? '' : html`${boardBar()}${gridTab()}`}${youSection()}`;
+  return html`${requestCard()}${waiting}${now()}${noNames ? '' : html`${boardBar()}${gridTab()}${keepsakeBar()}`}${youSection()}`;
 }
 
 // ── Get squares: ask the organizer for squares without an account ─────────
@@ -677,6 +678,24 @@ function gridTab() {
     <p class="fine">${gridHint(ax)}${drawn() ? html` ${drawRecord()}` : ''}</p>`;
 }
 
+// Keepsakes: once the numbers are in, the board can be printed as a poster; once a payout has
+// landed, each win has a card to share. Both carry the sponsor and a Squares Pool credit.
+function keepsakeBar() {
+  if (!drawn()) return '';
+  const finals = view.results.filter((r) => r.prize != null);
+  const top = finals.slice().sort((a, b) => b.prize - a.prize)[0];
+  return html`
+    <div class="keepsakes">
+      <button class="btn btn-secondary btn-sm" data-action="print-poster">${tabIcons.grid()}Print poster</button>
+      ${top ? html`<button class="btn btn-secondary btn-sm" data-action="win-card" data-game="${top.gameId}" data-key="${top.payoutKey}">${tabIcons.payouts()}Share a winner card</button>` : ''}
+      <span class="keepsakes-hint">${top ? 'Tap any win in a square or the Money tab to share its card.' : 'A winner card unlocks when the first payout lands.'}</span>
+    </div>`;
+}
+
+function resultByKey(gameId, key) {
+  return view.results.find((r) => String(r.gameId) === String(gameId) && String(r.payoutKey) === String(key)) || null;
+}
+
 function gridHint(ax) {
   const tap = quarters() ? 'Tap a square to see its quarters.' : 'Tap a square to see its games.';
   if (!ax.homeAway) return `${tap} Across the top: the winning team’s last digit. Down the side: the losing team’s.`;
@@ -791,6 +810,7 @@ function resultLine(r) {
         <span class="list-meta">${label}${kind} · ${live ? 'In progress' : new Date(r.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
       </span>
       ${live ? liveDot() : r.prize ? html`<span class="prize num">+${money(r.prize)}</span>` : html`<span class="muted">—</span>`}
+      ${r.prize && (!r.kind || r.kind === 'win') ? html`<button class="icon-btn card-btn" data-action="win-card" data-game="${r.gameId}" data-key="${r.payoutKey}" aria-label="Share a winner card for ${r.holder || 'this square'}" title="Share a winner card">${tabIcons.payouts()}</button>` : ''}
     </li>`;
 }
 
@@ -926,6 +946,15 @@ export async function onAction(action, el, ctx) {
   else if (action === 'round') roundSheet(el.dataset.round);
   else if (action === 'clear-find') { setFind(''); repaint(ctx); }
   else if (action === 'more-activity') { showAllActivity = true; repaint(ctx); }
+  else if (action === 'print-poster') {
+    printPoster({ view, event: ev(), sport: resolveTheme(view.board.theme, ev().sport), winsByCell: cellWins(), unitName: (k) => unitName(ev(), k) });
+  } else if (action === 'win-card') {
+    const r = resultByKey(el.dataset.game, el.dataset.key);
+    if (!r || r.prize == null) { toast('That payout has not landed yet.'); return; }
+    const sc = unitScore(r) || {};
+    const card = { ...r, winScore: sc.home ?? r.winScore, loseScore: sc.away ?? r.loseScore };
+    await shareWinCard({ view, event: ev(), sport: resolveTheme(view.board.theme, ev().sport), result: card, unitLabel: r.unitLabel || unitName(ev(), r.payoutKey) });
+  } else if (action === 'share-card-text') { await shareWinText(el.dataset.text); }
   else if (action === 'request' || action === 'request-again') requestSheet();
   else if (action === 'request-pay') { const r = pendingRequest(); if (r) requestDoneSheet(r); }
   else if (action === 'follow') {
