@@ -71,3 +71,12 @@ test('a failing extras hook degrades the page instead of breaking it', async () 
     assert.equal(j.components.find(c => c.id === 'extras').status, 'degraded');
   } finally { bad.close(); }
 });
+
+test('/app sends iPhones to the App Store and everyone else to sign-in', async () => {
+  const phone = await fetch(`${base}/app`, { redirect: 'manual', headers: { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Safari/605.1' } });
+  assert.equal(phone.status, 302);
+  assert.match(phone.headers.get('location'), /^https:\/\/apps\.apple\.com\/app\/squares-pool-live-scores\/id6848790424$/);
+  const laptop = await fetch(`${base}/app`, { redirect: 'manual', headers: { 'user-agent': 'Mozilla/5.0 (Macintosh) Chrome/131' } });
+  assert.equal(laptop.status, 302);
+  assert.equal(laptop.headers.get('location'), '/#/signin');
+});

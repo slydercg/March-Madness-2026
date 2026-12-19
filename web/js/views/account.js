@@ -1,4 +1,4 @@
-import { api, isNative, setBearer, getBearer, privacyUrl } from '../api.js';
+import { api, isNative, setBearer, getBearer, privacyUrl, appStoreUrl } from '../api.js';
 import { WEB_BUILD } from '../version.js';
 import { html } from '../html.js';
 import { fmtDateTime, relTime, toast, confirmDialog, openSheet, closeSheet } from '../ui.js';
@@ -90,7 +90,7 @@ export async function render({ state }) {
         <p class="hint">Permanently deletes your account and passkeys. Boards where you are the only admin are deleted too.</p>
         <button class="btn btn-danger btn-sm" data-action="delete-account">Delete my account</button>
       </div>
-      <p class="fine"><a href="${privacyUrl()}" target="_blank" rel="noopener">Privacy Policy</a> · <a href="#/status">Service status</a> · ${appStamp()}</p>
+      <p class="fine"><a href="${privacyUrl()}" target="_blank" rel="noopener">Privacy Policy</a> · <a href="#/status">Service status</a>${isNative() ? '' : html` · <a href="${appStoreUrl()}" target="_blank" rel="noopener">Get the iPhone app</a>`} · ${appStamp()}</p>
     </section>`;
 }
 
