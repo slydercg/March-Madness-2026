@@ -16,11 +16,40 @@ export function apiBase() {
   return v.replace(/\/+$/, '');
 }
 
-// Lazily register an npm Capacitor plugin by name (no bundler in web/).
+// Reach a Capacitor plugin by name. web/ has no bundler, so @capacitor/core (which defines
+// Capacitor.registerPlugin) is never loaded in the app. The runtime the WebView injects does
+// give us what we need: PluginHeaders (the plugins compiled into the app), nativePromise()
+// for method calls and addListener() for events. Build a small proxy on those. Returns null
+// on the web and for plugins the app was built without.
 const pluginCache = {};
 export function nativePlugin(name) {
-  if (!isNative() || typeof window.Capacitor.registerPlugin !== 'function') return null;
-  return (pluginCache[name] ||= window.Capacitor.registerPlugin(name));
+  if (!isNative()) return null;
+  const cap = window.Capacitor;
+  if (pluginCache[name] !== undefined) return pluginCache[name];
+  let plugin = null;
+  if (typeof cap.registerPlugin === 'function') {
+    plugin = cap.registerPlugin(name);
+  } else if (typeof cap.nativePromise === 'function' && pluginAvailable(cap, name)) {
+    plugin = bridgeProxy(cap, name);
+  }
+  return (pluginCache[name] = plugin);
+}
+
+function pluginAvailable(cap, name) {
+  if (Array.isArray(cap.PluginHeaders)) return cap.PluginHeaders.some((h) => h && h.name === name);
+  return typeof cap.isPluginAvailable === 'function' ? cap.isPluginAvailable(name) : false;
+}
+
+function bridgeProxy(cap, name) {
+  const addListener = (event, cb) => cap.addListener(name, event, cb);
+  const target = { addListener, removeAllListeners: () => cap.nativePromise(name, 'removeAllListeners', {}) };
+  return new Proxy(target, {
+    get(t, prop) {
+      if (typeof prop !== 'string' || prop === 'then') return undefined; // not thenable
+      if (prop in t) return t[prop];
+      return (options = {}) => cap.nativePromise(name, prop, options);
+    },
+  });
 }
 export function setBearer(t) { bearer = t || null; }
 export function getBearer() { return bearer; }
