@@ -90,4 +90,6 @@ Build 1.0 (1) uploaded to App Store Connect as **Squares Pool: Live Scores** (co
 
 **Submitted to App Review** Dec 17, 2026 3:54 PM (submission 2de93bc5-5163-4e6f-aaea-42b5b75af995), version release set to manual. After approval: switch the `/app` redirect in worker/src/index.js to the App Store URL, release, announce.
 
+**Dec 19, 2026:** Build 1.0 (1) predates push notifications (uploaded 18:35 UTC Dec 17; push landed 21:16 UTC). The project is now at build 2 so the next archive uploads as 1.0 (2) for TestFlight; the submission under review stays on (1). APNs secrets are set on the Worker (`/api/status` shows `push: ok`); the first real send is the verification step in docs/PUSH.md.
+
 **Dec 18, 2026:** App Review asked for more information (Guideline 2.1, Information Needed: screen recording plus seven written answers). Answered the same day with the reply in docs/app-store/REVIEW_REPLY.md, a recording of build 1.0 (1) from TestFlight on a physical iPhone, and a demo account in the review notes. **Resubmitted** Dec 18. Keep the demo account and its board alive until the app is approved.
