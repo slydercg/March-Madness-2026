@@ -30,7 +30,8 @@
   // Ads (docs/ADS.md): add "HOUSE_ADS" (a JSON array as a string) to run a sponsor strip, and
   // "ADSENSE_CLIENT" + "ADSENSE_SLOT" to fill unsold space with Google AdSense on the website.
   // `wrangler secret put OWNER_EMAILS` names who may read GET /api/ads/stats.
-  // Paid ad-free board (docs/PURCHASES.md): secrets STRIPE_SECRET_KEY, STRIPE_PRICE_ADFREE,
+  // Paid ad-free board (docs/PURCHASES.md) and branded-board activation (docs/BRANDED.md,
+  // STRIPE_PRICE_BRANDED, var BRANDED_PRICE_LABEL default "$149"): secrets STRIPE_SECRET_KEY, STRIPE_PRICE_ADFREE,
   // STRIPE_WEBHOOK_SECRET for the website; APPLE_IAP_ISSUER_ID, APPLE_IAP_KEY_ID, APPLE_IAP_PRIVATE_KEY
   // for the app. Optional var ADFREE_PRICE_LABEL (default "$4.99") is the label shown before checkout.
   "vars": {

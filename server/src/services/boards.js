@@ -60,6 +60,24 @@ export const Sponsor = z.object({
 }).strict().nullable();
 export const Payouts = z.object({ rounds: z.record(z.string().max(8), RoundCfg), rules: PayoutRules.optional() }).strict();
 
+// Branded boards (docs/BRANDED.md): a business runs the board, supplies the prizes and never
+// collects money through the app. The brand itself (name, logo, link) is the sponsor fields;
+// this is what else the business says on the board.
+export const BOARD_KINDS = ['pool', 'branded'];
+export const BoardKind = z.enum(BOARD_KINDS);
+const PrizeText = z.string().trim().max(80);
+export const Brand = z.object({
+  offer: z.string().trim().max(140).optional(),                       // "Every square gets 10% off your next visit"
+  prizes: z.record(z.string().max(8), PrizeText).optional(),           // payout unit key → "$50 gift card"
+  cta: z.object({ label: z.string().trim().min(1).max(24), url: SponsorUrl }).strict().nullable().optional(),
+  terms: z.string().trim().max(240).optional(),                        // the business's own fine print
+}).strict();
+/** Brand with prize keys limited to the board's event. */
+export function brandFor(eventId) {
+  const keys = new Set(getEvent(eventId).payoutUnits.map(u => String(u.key)));
+  return Brand.refine(b => !b.prizes || Object.keys(b.prizes).every(k => keys.has(k)), { message: 'Prizes must match this event’s rounds.', path: ['prizes'] });
+}
+
 // Payment tracking (docs/API.md "Payments"). Whole dollars, like payouts.
 export const SquarePrice = z.number().int().min(0).max(10000);
 const Handle = z.string().trim().max(60).transform(s => s.replace(/^@+/, '')).nullable();
@@ -82,6 +100,12 @@ const cleanHandles = h => {
   for (const k of ['venmo', 'cashapp', 'paypal', 'zelle']) if (h && h[k]) out[k] = h[k];
   return Object.keys(out).length ? out : null;
 };
+
+function parseBrand(json) {
+  if (!json) return { offer: '', prizes: {}, cta: null, terms: '' };
+  try { const b = JSON.parse(json); return { offer: b.offer || '', prizes: b.prizes || {}, cta: b.cta || null, terms: b.terms || '' }; }
+  catch { return { offer: '', prizes: {}, cta: null, terms: '' }; }
+}
 
 export function hydrate(row) {
   if (!row) return null;
@@ -106,6 +130,10 @@ export function hydrate(row) {
     reminders: row.pay_reminders ? JSON.parse(row.pay_reminders) : {},
     adFree: Boolean(row.ad_free_at),
     adFreeAt: row.ad_free_at || null,
+    kind: row.kind === 'branded' ? 'branded' : 'pool',
+    brand: row.kind === 'branded' ? parseBrand(row.brand) : null,
+    branded: Boolean(row.branded_at),
+    brandedAt: row.branded_at || null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -188,25 +216,47 @@ export function createBoardStore(db, tournament) {
     // `from` is a template: another board of this admin's whose names, look and payment setup
     // carry over (payouts too, when the event is the same). Numbers are never copied, so the
     // new board gets a fresh draw, and paid marks start clear.
-    create(userId, name, eventId = DEFAULT_EVENT, gameId = null, from = null) {
+    // opts.kind 'branded' makes a business board: the business name becomes the sponsor line,
+    // there is no price per square and no payment handles (no money moves for these), and the
+    // brand (offer, prizes, link) starts empty for the editor to fill.
+    create(userId, name, eventId = DEFAULT_EVENT, gameId = null, from = null, opts = {}) {
       const event = getEvent(eventId);
       const season = event.currentSeason(now());
       const grid = from ? from.grid : emptyGrid();
       const payouts = from && from.event === event.id ? from.payouts : event.defaultPayouts;
+      const branded = opts.kind === 'branded' || (!opts.kind && from?.kind === 'branded');
+      const sponsorName = branded ? (opts.business || from?.sponsor?.name || null) : (from?.sponsor?.name || null);
+      const brand = branded ? JSON.stringify(from?.kind === 'branded' && from.brand ? from.brand : { offer: '', prizes: {}, cta: null, terms: '' }) : null;
       return tx(db, () => {
         assertNameFree([userId], name);
         const id = uuid();
         const t = now().toISOString();
         db.prepare(`INSERT INTO boards (id, name, season, event, game_id, grid, win_digits, lose_digits, payouts,
-                      team_color, theme, sponsor_name, sponsor_url, square_price, pay_handles, created_by, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+                      team_color, theme, sponsor_name, sponsor_url, square_price, pay_handles, kind, brand, created_by, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
           .run(id, name, season, event.id, event.singleGame ? gameId : null, JSON.stringify(grid), JSON.stringify(payouts),
-            from?.teamColor || null, from?.theme && from.theme !== 'auto' ? from.theme : null, from?.sponsor?.name || null, from?.sponsor?.url || null,
-            from?.squarePrice || 0, from?.payHandles ? JSON.stringify(from.payHandles) : null, userId, t, t);
+            from?.teamColor || null, from?.theme && from.theme !== 'auto' ? from.theme : null, sponsorName, from?.sponsor?.url || null,
+            branded ? 0 : (from?.squarePrice || 0), !branded && from?.payHandles ? JSON.stringify(from.payHandles) : null,
+            branded ? 'branded' : null, brand, userId, t, t);
         db.prepare('INSERT INTO board_admins (board_id, user_id, added_at) VALUES (?, ?, ?)').run(id, userId, t);
-        audit(id, userId, 'board.create', { name, event: event.id, ...(from && { from: from.id, fromName: from.name }) });
+        audit(id, userId, 'board.create', { name, event: event.id, ...(branded && { kind: 'branded' }), ...(from && { from: from.id, fromName: from.name }) });
         return this.get(id);
       });
+    },
+
+    // The business's offer, prizes and link. Cosmetic, so allowed after the board locks.
+    updateBrand(board, userId, patch) {
+      if (board.kind !== 'branded') throw bad('Only a branded board has a brand.');
+      const cur = board.brand || { offer: '', prizes: {}, cta: null, terms: '' };
+      const next = {
+        offer: patch.offer !== undefined ? patch.offer : cur.offer,
+        prizes: patch.prizes !== undefined ? Object.fromEntries(Object.entries(patch.prizes).filter(([, v]) => v)) : cur.prizes,
+        cta: patch.cta !== undefined ? patch.cta : cur.cta,
+        terms: patch.terms !== undefined ? patch.terms : cur.terms,
+      };
+      db.prepare('UPDATE boards SET brand = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(next), now().toISOString(), board.id);
+      audit(board.id, userId, 'board.brand_changed', { fields: Object.keys(patch) });
+      return this.get(board.id);
     },
 
     async update(board, userId, patch, action = 'board.update') {
@@ -292,6 +342,7 @@ export function createBoardStore(db, tournament) {
     // Payment tracking: price, handles and paid flags. Money is collected outside the app, so
     // this stays editable after the board locks (people pay up during the games).
     updatePayments(board, userId, patch) {
+      if (board.kind === 'branded') throw bad('A branded board collects no money: there is no price per square and nothing to mark paid.');
       // The price is fixed once money has been collected against it: a different price would
       // silently change what "collected" and "still owed" mean for squares already paid.
       if (patch.squarePrice !== undefined && patch.squarePrice !== board.squarePrice

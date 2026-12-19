@@ -70,9 +70,11 @@ export const config = {
   // available yet" and nothing can be bought.
   purchases: {
     priceLabel: (env.ADFREE_PRICE_LABEL || '$4.99').trim(),
+    brandedPriceLabel: (env.BRANDED_PRICE_LABEL || '$149').trim(),
     stripe: {
       secretKey: env.STRIPE_SECRET_KEY || null,
       priceAdFree: env.STRIPE_PRICE_ADFREE || null,        // price_... for the ad-free board
+      priceBranded: env.STRIPE_PRICE_BRANDED || null,      // price_... for activating a branded board (per event)
       webhookSecret: env.STRIPE_WEBHOOK_SECRET || null,     // whsec_... (optional; the return visit confirms too)
     },
     apple: {

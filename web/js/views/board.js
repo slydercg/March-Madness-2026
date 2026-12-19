@@ -112,7 +112,9 @@ function shell(state) {
       ${view.role === 'link' && !state.user ? html`
         <p class="signin-nudge">Viewing a shared link · <a href="#/signin">Sign in</a> or <a href="#/signup">create an account</a> to keep this board in one place.</p>` : ''}
       ${sponsorSlot(b)}
+      ${brandLine(b)}
       </div>
+      ${previewBanner(b)}
       ${delayBanner()}
       ${oweBanner()}
       <div class="segmented tabs-wide" role="tablist" aria-label="Board sections">
@@ -127,11 +129,33 @@ function shell(state) {
     </section>`;
 }
 
+const isBranded = (b) => b.kind === 'branded';
+// The business's prize for a payout unit, when it described one; else the dollar value.
+function prizeOf(rk, amount) {
+  const b = view.board;
+  const t = isBranded(b) && b.brand && b.brand.prizes ? b.brand.prizes[String(rk)] : null;
+  return t || money(amount);
+}
+
+// Branded boards: the offer every square gets and the business's call to action.
+function brandLine(b) {
+  if (!isBranded(b) || !b.brand) return '';
+  const { offer, cta } = b.brand;
+  if (!offer && !cta) return '';
+  return html`<p class="brand-offer">${offer ? html`<span>${offer}</span>` : ''}${cta && cta.url ? html`<a class="btn btn-primary btn-sm" href="${cta.url}" target="_blank" rel="sponsored noopener noreferrer">${cta.label}</a>` : ''}</p>`;
+}
+
+// A branded board that the business hasn't activated yet says so to everyone who opens it.
+function previewBanner(b) {
+  if (!isBranded(b) || b.branded) return '';
+  return html`<p class="banner banner-preview">Preview board${view.role === 'admin' ? html` · <a href="#/admin/b/${b.id}">activate it</a> before the event to remove this notice` : ' · not yet activated by the business'}.</p>`;
+}
+
 // One "Presented by" line per board. The link opens in a new tab and passes no referrer.
 function sponsorSlot(b) {
   const sp = b.sponsor;
   if (!sp) return '';
-  const inner = html`${sp.logo ? html`<img class="sponsor-logo" src="${mediaUrl(sp.logo)}" alt="" width="48" height="48" loading="lazy">` : html`<span class="sponsor-mark" aria-hidden="true">${(sp.name || '?').trim().charAt(0).toUpperCase()}</span>`}<span class="sponsor-text"><span class="sponsor-label">Presented by</span><span class="sponsor-name">${sp.name}</span></span>${sp.url ? html`<span class="sponsor-cta">Visit ${chevronIcon()}</span>` : ''}`;
+  const inner = html`${sp.logo ? html`<img class="sponsor-logo" src="${mediaUrl(sp.logo)}" alt="" width="48" height="48" loading="lazy">` : html`<span class="sponsor-mark" aria-hidden="true">${(sp.name || '?').trim().charAt(0).toUpperCase()}</span>`}<span class="sponsor-text"><span class="sponsor-label">${isBranded(b) ? 'Brought to you by' : 'Presented by'}</span><span class="sponsor-name">${sp.name}</span></span>${sp.url ? html`<span class="sponsor-cta">Visit ${chevronIcon()}</span>` : ''}`;
   return sp.url
     ? html`<a class="sponsor" href="${sp.url}" target="_blank" rel="sponsored noopener noreferrer" data-ad-unit="sponsor:${b.id}">${inner}</a>`
     : html`<p class="sponsor" data-ad-unit="sponsor:${b.id}">${inner}</p>`;
@@ -397,7 +421,7 @@ function preStart() {
   const b = view.board, e = ev();
   const filled = b.grid.flat().filter(Boolean).length;
   const rounds = Object.values(b.payouts.rounds || {}).filter((r) => r.enabled).length;
-  const pays = `Pays ${money(view.totals.pool)} across ${rounds} ${quarters() ? 'quarter' : 'round'}${rounds === 1 ? '' : 's'}`;
+  const pays = `${isBranded(b) ? 'Prizes worth' : 'Pays'} ${money(view.totals.pool)} across ${rounds} ${quarters() ? 'quarter' : 'round'}${rounds === 1 ? '' : 's'}`;
   return html`
     <section class="nowline" aria-label="Before ${e.startWord || 'the start'}">
       <span class="nowline-big num">${countdown(b.tipoff)}</span>
@@ -809,7 +833,7 @@ function resultLine(r) {
         <span class="list-title">${title}</span>
         <span class="list-meta">${label}${kind} · ${live ? 'In progress' : new Date(r.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
       </span>
-      ${live ? liveDot() : r.prize ? html`<span class="prize num">+${money(r.prize)}</span>` : html`<span class="muted">—</span>`}
+      ${live ? liveDot() : r.prize ? html`<span class="prize num">${isBranded(view.board) ? prizeOf(keyOf(r), r.prize) : `+${money(r.prize)}`}</span>` : html`<span class="muted">—</span>`}
       ${r.prize && (!r.kind || r.kind === 'win') ? html`<button class="icon-btn card-btn" data-action="win-card" data-game="${r.gameId}" data-key="${r.payoutKey}" aria-label="Share a winner card for ${r.holder || 'this square'}" title="Share a winner card">${tabIcons.payouts()}</button>` : ''}
     </li>`;
 }
@@ -817,7 +841,7 @@ function resultLine(r) {
 // ── Money: totals, leaders, payouts, activity ─────────────────────────────
 function moneyTab() {
   return html`${standingsTab()}
-    <h2 class="list-label">Payouts</h2>${payoutsTab()}
+    <h2 class="list-label">${isBranded(view.board) ? 'Prizes' : 'Payouts'}</h2>${payoutsTab()}
     ${view.role === 'admin' && !shareToken ? html`<h2 class="list-label">Activity</h2>${activityTab()}` : ''}`;
 }
 
@@ -825,10 +849,10 @@ function standingsTab() {
   const t = view.totals;
   return html`
     <div class="stats">
-      <div class="stat"><span class="stat-val num">${money(t.paid)}</span><span class="stat-label">Paid out</span></div>
+      <div class="stat"><span class="stat-val num">${money(t.paid)}</span><span class="stat-label">${isBranded(view.board) ? 'Won so far' : 'Paid out'}</span></div>
       <div class="stat"><span class="stat-val num">${money(t.remaining)}</span><span class="stat-label">Still to play for</span></div>
       ${quarters()
-        ? html`<div class="stat"><span class="stat-val num">${view.results.filter((r) => r.prize != null).length} of ${units().length}</span><span class="stat-label">Quarters paid</span></div>`
+        ? html`<div class="stat"><span class="stat-val num">${view.results.filter((r) => r.prize != null).length} of ${units().length}</span><span class="stat-label">${isBranded(view.board) ? 'Quarters won' : 'Quarters paid'}</span></div>`
         : html`<div class="stat"><span class="stat-val num">${t.gamesFinal}</span><span class="stat-label">Games final</span></div>`}
     </div>
     <h2 class="list-label">Leaders</h2>
@@ -865,23 +889,27 @@ function payoutsTab() {
         const cfg = rounds[rk] || { enabled: false, amount: 0 };
         const n = u.count;
         const winners = view.results.filter((r) => keyOf(r) === rk && r.prize != null).length;
-        const meta = !cfg.enabled ? 'Not paid in this pool'
-          : q ? (winners ? '1 × · Paid' : '1 × · Not paid yet')
-          : `${n} game${n === 1 ? '' : 's'} · ${winners} paid`;
+        const branded = isBranded(view.board);
+        const prizeText = branded && view.board.brand && view.board.brand.prizes ? view.board.brand.prizes[rk] : null;
+        const meta = !cfg.enabled ? (branded ? 'No prize this round' : 'Not paid in this pool')
+          : q ? (winners ? `1 × · ${branded ? 'Won' : 'Paid'}` : `1 × · ${branded ? 'Not won yet' : 'Not paid yet'}`)
+          : `${n} game${n === 1 ? '' : 's'} · ${winners} ${branded ? 'won' : 'paid'}`;
         return html`<li><button class="list-row" data-action="round" data-round="${rk}" ${cfg.enabled ? '' : 'disabled'}>
-          <span class="list-main"><span class="list-title">${u.label}</span>
+          <span class="list-main"><span class="list-title">${u.label}${prizeText && cfg.enabled ? html` <span class="label-aside muted">${prizeText}</span>` : ''}</span>
             <span class="list-meta">${meta}</span></span>
           <span class="amount num">${cfg.enabled ? money(cfg.amount) : '—'}</span>
         </button></li>`;
       })}
     </ul>
     ${rulesText()}
-    <div class="total-row"><span>${ruleOn('reverse') || ruleOn('touching') ? 'Total pool (up to)' : 'Total pool'}</span><span class="num">${money(view.totals.pool)}</span></div>
+    <div class="total-row"><span>${isBranded(view.board) ? (ruleOn('reverse') || ruleOn('touching') ? 'Prizes worth (up to)' : 'Prizes worth') : ruleOn('reverse') || ruleOn('touching') ? 'Total pool (up to)' : 'Total pool'}</span><span class="num">${money(view.totals.pool)}</span></div>
     ${view.board.squarePrice ? html`<div class="total-row"><span>Per square</span><span class="num">${money(view.board.squarePrice)}</span></div>
       ${payMethods(view.board.payHandles).length ? html`<p class="pay-how">Pay your organizer: ${payChips()}</p>` : ''}` : ''}
     <p class="fine">${q
-      ? 'At the end of each quarter, the last digit of each team’s total score picks one square. Whoever holds it gets that quarter’s payout. Overtime counts toward the final score.'
-      : 'When a game ends, the last digit of each team’s score picks one square. Whoever holds it gets that round’s payout.'} Payouts are set by your organizer; this app doesn’t collect or send money.</p>`;
+      ? 'At the end of each quarter, the last digit of each team’s total score picks one square. Whoever holds it gets that quarter’s prize. Overtime counts toward the final score.'
+      : 'When a game ends, the last digit of each team’s score picks one square. Whoever holds it gets that round’s prize.'} ${isBranded(view.board)
+      ? html`Prizes are provided by ${view.board.sponsor ? view.board.sponsor.name : 'the business running this board'}. Squares are free; no purchase is necessary and this app doesn’t collect or send money.${view.board.brand && view.board.brand.terms ? html` ${view.board.brand.terms}` : ''}`
+      : 'Payouts are set by your organizer; this app doesn’t collect or send money.'}</p>`;
 }
 
 // The board's bonus rules, in words.

@@ -24,6 +24,10 @@ webhook and a return visit, or a retried confirmation, never charge or record tw
 Each side is switched on only when its settings exist. Until then the editor card says "Not available
 yet" and nothing can be bought, so the code can ship ahead of the accounts.
 
+A second product shares the same plumbing: **activating a branded board** (`branded_board`,
+`STRIPE_PRICE_BRANDED`, label `BRANDED_PRICE_LABEL`, default `$149`), website only, which sets
+`branded_at` and `ad_free_at` together. See docs/BRANDED.md.
+
 ## Stripe (website)
 
 1. In the Stripe dashboard create a product "Ad-free board" with a one-time price. Copy the `price_…` id.

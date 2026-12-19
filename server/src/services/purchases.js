@@ -9,6 +9,8 @@ import { uuid } from '../security/crypto.js';
 import { HttpError, bad } from '../security/middleware.js';
 
 export const PRODUCT_AD_FREE = 'adfree_board';
+export const PRODUCT_BRANDED = 'branded_board'; // activates a business board for one event; includes ad-free
+const PRODUCTS = [PRODUCT_AD_FREE, PRODUCT_BRANDED];
 
 const STRIPE = 'https://api.stripe.com/v1';
 const APPLE = { production: 'https://api.storekit.itunes.apple.com', sandbox: 'https://api.storekit-sandbox.itunes.apple.com' };
@@ -49,10 +51,13 @@ export function createPurchases(db, { settings = config.purchases, fetchImpl = (
     byExternal: db.prepare('SELECT * FROM purchases WHERE provider = ? AND external_id = ?'),
     forBoard: db.prepare('SELECT * FROM purchases WHERE board_id = ? ORDER BY created_at'),
     markAdFree: db.prepare('UPDATE boards SET ad_free_at = COALESCE(ad_free_at, ?) WHERE id = ?'),
+    markBranded: db.prepare('UPDATE boards SET branded_at = COALESCE(branded_at, ?), ad_free_at = COALESCE(ad_free_at, ?) WHERE id = ?'),
     boardExists: db.prepare('SELECT id FROM boards WHERE id = ?'),
   };
   const stripe = settings.stripe, apple = settings.apple;
   const stripeOn = Boolean(stripe.secretKey && stripe.priceAdFree);
+  const brandedOn = Boolean(stripe.secretKey && stripe.priceBranded);
+  const priceFor = (product) => (product === PRODUCT_BRANDED ? stripe.priceBranded : stripe.priceAdFree);
   const appleOn = Boolean(apple.issuerId && apple.keyId && apple.privateKey && apple.bundleId && apple.productAdFree);
 
   // Records a completed purchase and switches the board. Idempotent on (provider, external id):
@@ -62,6 +67,7 @@ export function createPurchases(db, { settings = config.purchases, fetchImpl = (
     const at = new Date(clock()).toISOString();
     q.insert.run(uuid(), boardId, userId, product, provider, externalId, amountCents, currency, environment, at);
     if (product === PRODUCT_AD_FREE) q.markAdFree.run(at, boardId);
+    if (product === PRODUCT_BRANDED) q.markBranded.run(at, at, boardId);
     return q.byExternal.get(provider, externalId);
   }
 
@@ -87,9 +93,12 @@ export function createPurchases(db, { settings = config.purchases, fetchImpl = (
 
   return {
     PRODUCT_AD_FREE,
+    PRODUCT_BRANDED,
     priceLabel: settings.priceLabel,
     web: { available: stripeOn },
     ios: { available: appleOn, productId: apple.productAdFree },
+    // Branded boards are activated on the website only (a business purchase, not an app feature).
+    branded: { price: settings.brandedPriceLabel, web: { available: brandedOn } },
     listFor(boardId) {
       return q.forBoard.all(boardId).map(r => ({
         id: r.id, product: r.product, provider: r.provider, amountCents: r.amount_cents, currency: r.currency, environment: r.environment, createdAt: r.created_at,
@@ -99,19 +108,23 @@ export function createPurchases(db, { settings = config.purchases, fetchImpl = (
 
     /** A hosted Stripe Checkout page for one board. The return URL carries the session id in the
      *  query string (before the hash, which the router owns) so the editor can confirm it. */
-    async stripeCheckout(board, user, returnTo) {
-      if (!stripeOn) throw unavailable('Checkout');
-      if (board.adFree) throw new HttpError(409, 'already_upgraded', 'This board is already ad-free.');
+    async stripeCheckout(board, user, returnTo, product = PRODUCT_AD_FREE) {
+      if (!PRODUCTS.includes(product)) throw bad('Unknown product.');
+      if (product === PRODUCT_BRANDED && board.kind !== 'branded') throw bad('Only a branded board can be activated.');
+      if (!(product === PRODUCT_BRANDED ? brandedOn : stripeOn)) throw unavailable('Checkout');
+      if (product === PRODUCT_BRANDED ? board.branded : board.adFree) {
+        throw new HttpError(409, 'already_upgraded', product === PRODUCT_BRANDED ? 'This board is already activated.' : 'This board is already ad-free.');
+      }
       const back = `${config.publicOrigin}/?checkout={CHECKOUT_SESSION_ID}#/admin/b/${board.id}`;
       const session = await stripeCall('POST', '/checkout/sessions', {
         mode: 'payment',
-        'line_items[0][price]': stripe.priceAdFree,
+        'line_items[0][price]': priceFor(product),
         'line_items[0][quantity]': '1',
         client_reference_id: board.id,
         'metadata[board_id]': board.id,
         'metadata[user_id]': user.id,
-        'metadata[product]': PRODUCT_AD_FREE,
-        'payment_intent_data[description]': `Ad-free board: ${board.name}`,
+        'metadata[product]': product,
+        'payment_intent_data[description]': `${product === PRODUCT_BRANDED ? 'Branded board' : 'Ad-free board'}: ${board.name}`,
         success_url: back,
         cancel_url: returnTo || `${config.publicOrigin}/#/admin/b/${board.id}`,
         ...(user.email ? { customer_email: user.email } : {}),
@@ -125,10 +138,11 @@ export function createPurchases(db, { settings = config.purchases, fetchImpl = (
       if (!/^cs_[\w]+$/.test(sessionId || '')) throw bad('That checkout reference is not valid.');
       const s = await stripeCall('GET', `/checkout/sessions/${encodeURIComponent(sessionId)}`);
       if (s.client_reference_id !== board.id) throw bad('That checkout belongs to a different board.');
-      if (s.payment_status !== 'paid') return { adFree: Boolean(board.adFree), status: s.payment_status || 'unpaid' };
-      grant({ boardId: board.id, userId: user?.id || s.metadata?.user_id || null, provider: 'stripe', externalId: s.id,
+      const product = PRODUCTS.includes(s.metadata?.product) ? s.metadata.product : PRODUCT_AD_FREE;
+      if (s.payment_status !== 'paid') return { adFree: Boolean(board.adFree), activated: Boolean(board.branded), status: s.payment_status || 'unpaid', product };
+      grant({ boardId: board.id, userId: user?.id || s.metadata?.user_id || null, product, provider: 'stripe', externalId: s.id,
         amountCents: Number.isFinite(s.amount_total) ? s.amount_total : null, currency: s.currency || null, environment: s.livemode ? 'production' : 'test' });
-      return { adFree: true, status: 'paid' };
+      return { adFree: true, activated: product === PRODUCT_BRANDED || Boolean(board.branded), status: 'paid', product };
     },
 
     /** Handles a verified Stripe event. Only checkout.session.completed (paid) grants. */
@@ -141,9 +155,9 @@ export function createPurchases(db, { settings = config.purchases, fetchImpl = (
       try { ev = JSON.parse(rawBody); } catch { throw bad('Webhook body is not JSON.'); }
       if (ev.type !== 'checkout.session.completed' && ev.type !== 'checkout.session.async_payment_succeeded') return { handled: false };
       const s = ev.data?.object || {};
-      if (s.payment_status !== 'paid' || !s.client_reference_id || s.metadata?.product && s.metadata.product !== PRODUCT_AD_FREE) return { handled: false };
+      if (s.payment_status !== 'paid' || !s.client_reference_id || (s.metadata?.product && !PRODUCTS.includes(s.metadata.product))) return { handled: false };
       if (!q.boardExists.get(s.client_reference_id)) return { handled: false }; // deleted meanwhile: nothing to switch
-      grant({ boardId: s.client_reference_id, userId: s.metadata?.user_id || null, provider: 'stripe', externalId: s.id,
+      grant({ boardId: s.client_reference_id, userId: s.metadata?.user_id || null, product: s.metadata?.product || PRODUCT_AD_FREE, provider: 'stripe', externalId: s.id,
         amountCents: Number.isFinite(s.amount_total) ? s.amount_total : null, currency: s.currency || null, environment: s.livemode ? 'production' : 'test' });
       return { handled: true };
     },
