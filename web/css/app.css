@@ -818,3 +818,4 @@ a.pay-chip:hover { border-color: var(--accent); }
 /* Shared-link nudge: one quiet line under the title, next to Sign in at the top. */
 .signin-nudge { font-size: var(--fs-sm); color: var(--ink-3); margin: calc(var(--s2) * -1) 0 0; }
 .signin-nudge a { color: var(--accent); font-weight: 600; }
+.field-error { color: var(--danger, #e5484d); font-size: var(--fs-sm); margin: calc(var(--s2) * -1) 0 0; }

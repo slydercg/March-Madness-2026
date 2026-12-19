@@ -124,3 +124,5 @@
 .coming-main b { font-weight: 600; }
 .coming-main .muted, .coming-when span { font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 759px) { .coming-row { flex-wrap: wrap; } .coming-row .btn, .coming-row .pill { margin-left: auto; } }
+.coming-have { font-size: var(--fs-sm); color: var(--ink-2); }
+.coming-have a { font-weight: 600; }

@@ -39,8 +39,21 @@ export function payoutsFor(eventId) {
 export const THEMES = ['auto', 'classic', 'court', 'gridiron'];
 export const Theme = z.enum(THEMES);
 export const TeamColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a color like #ffc72c.').transform(s => s.toLowerCase()).nullable();
-const SponsorUrl = z.string().trim().max(200).url('Use a full web address, like https://example.com.')
-  .refine(u => /^https:\/\//i.test(u), 'Use an address that starts with https://.');
+// Organizers type "tonyspizza.com" as often as a full address: add the scheme for them, and
+// upgrade http to https (every sponsor site we have seen answers on https).
+const SponsorUrl = z.preprocess(
+  (v) => {
+    if (typeof v !== 'string') return v;
+    const t = v.trim();
+    if (!t) return t;
+    if (/^https:\/\//i.test(t)) return t;
+    if (/^http:\/\//i.test(t)) return 'https://' + t.slice(7);
+    if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(t)) return 'https://' + t;
+    return t;
+  },
+  z.string().trim().max(200).url('Use a web address, like tonyspizza.com or https://tonyspizza.com.')
+    .refine(u => /^https:\/\//i.test(u), 'Use a web address, like tonyspizza.com or https://tonyspizza.com.'),
+);
 export const Sponsor = z.object({
   name: z.string().max(80).transform(cleanName).pipe(z.string().min(2, 'Use at least 2 characters').max(40)),
   url: SponsorUrl.nullable().optional(),

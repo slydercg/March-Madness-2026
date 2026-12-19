@@ -47,18 +47,22 @@ export async function render({ state }) {
 // yours already follows this season are marked so you don't set up two.
 function comingUp(list, mine) {
   if (!list || !list.length) return '';
-  const have = new Set(mine.filter((b) => b.role === 'admin' && !b.past).map((b) => `${b.event}:${b.season}`));
+  // Boards you already run this season, by event. More than one board per event is normal
+  // (a work pool and a family pool), so this only names what exists next to the button.
+  const have = new Map();
+  for (const b of mine) if (b.role === 'admin' && !b.past) { const k = `${b.event}:${b.season}`; have.set(k, [...(have.get(k) || []), b]); }
   return html`
     <section class="card coming-up">
       <h2 class="card-title">Coming up</h2>
       <p class="hint">Key events in the next six months. Start a board early so names fill in before the first game.</p>
       <ul class="coming-list">
         ${list.map((e) => {
-          const running = have.has(`${e.event}:${e.season}`);
+          const running = have.get(`${e.event}:${e.season}`) || [];
           return html`<li class="coming-row" data-sport="${e.sport}">
             <span class="coming-when"><b class="num">${e.daysOut === 0 ? 'Today' : e.daysOut === 1 ? 'Tomorrow' : `${e.daysOut} days`}</b><span>${fmtDayLong(e.startsAt)}${e.projected ? ' · est.' : ''}</span></span>
-            <span class="coming-main"><b>${e.name}</b><span class="muted">${e.seasonLabel}${e.projected ? ` · ${e.startWord} time not posted yet` : ''}</span></span>
-            ${running ? html`<span class="pill">You have a board</span>` : html`<button class="btn btn-secondary btn-sm" data-action="new-board" data-event="${e.event}">Start a board</button>`}
+            <span class="coming-main"><b>${e.name}</b><span class="muted">${e.seasonLabel}${e.projected ? ` · ${e.startWord} time not posted yet` : ''}</span>
+              ${running.length ? html`<span class="coming-have">You run ${running.length === 1 ? html`<a href="#/admin/b/${running[0].id}">${running[0].name}</a>` : html`${running.length} boards`} for this. Add another for a different group.</span>` : ''}</span>
+            <button class="btn ${running.length ? 'btn-secondary' : 'btn-primary'} btn-sm" data-action="new-board" data-event="${e.event}">${running.length ? 'Start another' : 'Start a board'}</button>
           </li>`;
         })}
       </ul>
