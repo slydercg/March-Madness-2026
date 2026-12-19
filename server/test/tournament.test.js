@@ -121,7 +121,8 @@ test('a quarter counts as complete during the break, so the halftime winner does
     d.events[0].competitions[0].status = status;
     return EVENTS.superbowl.parse(d, 2025)[0];
   };
-  const live = { period: 2, displayClock: '0:00', type: { id: '2', name: 'STATUS_END_PERIOD', state: 'in', completed: false, description: 'In Progress', detail: 'End of 2nd Quarter', shortDetail: 'End of 2nd Quarter' } };
+  // As ESPN sent it during Indiana at BYU, Dec 19 2026: the name never changed, only the text.
+  const live = { period: 2, displayClock: '0:00', type: { id: '2', name: 'STATUS_IN_PROGRESS', state: 'in', completed: false, description: 'In Progress', detail: 'End of 2nd Quarter', shortDetail: 'End of 2nd' } };
   const half = { period: 2, displayClock: '0:00', type: { id: '23', name: 'STATUS_HALFTIME', state: 'in', completed: false, description: 'Halftime', detail: 'Halftime', shortDetail: 'Halftime' } };
   const running = { period: 2, displayClock: '0:00', type: { id: '2', name: 'STATUS_IN_PROGRESS', state: 'in', completed: false, description: 'In Progress', detail: '0:00 - 2nd Quarter', shortDetail: '0:00 - 2nd' } };
   assert.equal(mk(live).periodComplete, true);

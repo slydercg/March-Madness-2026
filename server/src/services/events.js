@@ -265,8 +265,11 @@ export function parseFootball(data, season, roundOf) {
       status,
       statusText: st.shortDetail || st.detail || '',
       period: Number.isFinite(Number(ev.status?.period)) ? Number(ev.status.period) : null,
-      // Between quarters ESPN keeps the period number but flags it as ended.
-      periodComplete: status === 'in' && /HALFTIME|END_PERIOD/.test(st.name || ''),
+      // Between quarters ESPN keeps the period number. Sometimes the status name says so
+      // (STATUS_END_PERIOD, STATUS_HALFTIME); during the Dec 19 2026 CFP game it stayed
+      // STATUS_IN_PROGRESS with detail "End of 2nd Quarter", so read the text too. A 0:00
+      // clock alone is not enough: an untimed down can still be played.
+      periodComplete: status === 'in' && (/HALFTIME|END_PERIOD/.test(st.name || '') || /\bend of\b|halftime/i.test(`${st.detail || ''} ${st.shortDetail || ''}`)),
       home: footballTeam(home),
       away: footballTeam(away),
     });
