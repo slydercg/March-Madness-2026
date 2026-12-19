@@ -967,7 +967,10 @@ export function mounted(ctx) {
   showAds({ event: view.board.event, boardId: view.board.id });
   const schedule = () => {
     clearTimeout(pollTimer);
-    if (polling && !document.hidden) pollTimer = setTimeout(tick, !drawn() && !view.board.locked ? 15_000 : 60_000);
+    // Every 15 s before the draw (people watch it happen), 20 s while a game is live (the server
+    // refreshes the feed every 20 s), otherwise once a minute.
+    const live = (view.games || []).some((g) => g.status === 'in');
+    if (polling && !document.hidden) pollTimer = setTimeout(tick, !drawn() && !view.board.locked ? 15_000 : live ? 20_000 : 60_000);
   };
   async function tick() {
     if (document.hidden || !polling) return;
