@@ -3,7 +3,7 @@
 
 import { api } from '../api.js';
 import { html, mount } from '../html.js';
-import { chevronIcon, money, fmtWhen, openSheet, closeSheet, toast } from '../ui.js';
+import { chevronIcon, money, fmtWhen, fmtDayLong, openSheet, closeSheet, toast } from '../ui.js';
 import { eventLine, startWord, loadEvents, eventList, eventSelect, rememberEvent } from '../events.js';
 import { boardStatus, winningsFor, shareRouteFrom } from '../status.js';
 
@@ -13,8 +13,14 @@ export const title = 'My boards';
 const MAX_STATUS = 12; // rows that load their status; the rest just link
 let boards = [];
 
+let upcoming = null; // GET /api/events/upcoming, cached for the session
+function loadUpcoming() {
+  if (!upcoming) upcoming = api('/events/upcoming').then((r) => (r && Array.isArray(r.events) ? r.events : [])).catch(() => { upcoming = null; return []; });
+  return upcoming;
+}
+
 export async function render({ state }) {
-  const [res] = await Promise.all([api('/boards'), loadEvents()]);
+  const [res, , coming] = await Promise.all([api('/boards'), loadEvents(), loadUpcoming()]);
   // Current pools first, so their status loads first; past pools are filed below them.
   boards = [...res.boards.filter((b) => !b.past), ...res.boards.filter((b) => b.past)];
   const current = boards.filter((b) => !b.past);
@@ -33,6 +39,29 @@ export async function render({ state }) {
       ${admin.length ? group('Boards you run', admin) : ''}
       ${following.length ? group('Boards you’re in', following) : ''}
       ${past.length ? pastGroup(past, !current.length) : ''}
+      ${comingUp(coming, boards)}
+    </section>`;
+}
+
+// Key sports events in the next 180 days, each a tap from a new board. Events a board of
+// yours already follows this season are marked so you don't set up two.
+function comingUp(list, mine) {
+  if (!list || !list.length) return '';
+  const have = new Set(mine.filter((b) => b.role === 'admin' && !b.past).map((b) => `${b.event}:${b.season}`));
+  return html`
+    <section class="card coming-up">
+      <h2 class="card-title">Coming up</h2>
+      <p class="hint">Key events in the next six months. Start a board early so names fill in before the first game.</p>
+      <ul class="coming-list">
+        ${list.map((e) => {
+          const running = have.has(`${e.event}:${e.season}`);
+          return html`<li class="coming-row" data-sport="${e.sport}">
+            <span class="coming-when"><b class="num">${e.daysOut === 0 ? 'Today' : e.daysOut === 1 ? 'Tomorrow' : `${e.daysOut} days`}</b><span>${fmtDayLong(e.startsAt)}${e.projected ? ' · est.' : ''}</span></span>
+            <span class="coming-main"><b>${e.name}</b><span class="muted">${e.seasonLabel}${e.projected ? ` · ${e.startWord} time not posted yet` : ''}</span></span>
+            ${running ? html`<span class="pill">You have a board</span>` : html`<button class="btn btn-secondary btn-sm" data-action="new-board" data-event="${e.event}">Start a board</button>`}
+          </li>`;
+        })}
+      </ul>
     </section>`;
 }
 
@@ -140,8 +169,9 @@ export function mounted() {
   });
 }
 
-export function onAction(action) {
+export function onAction(action, el) {
   if (action === 'new-board') {
+    const preset = el && el.dataset.event;
     const mine = boards.filter((b) => b.role === 'admin');
     openSheet('New board', html`
       <form data-form="new-board" class="form" novalidate>
@@ -152,7 +182,7 @@ export function onAction(action) {
             <option value="">A blank board</option>
             ${mine.map((b) => html`<option value="${b.id}" data-event="${b.event}">${b.name} · ${eventLine(b.event, b.seasonLabel) || b.season}</option>`)}
           </select></label>` : ''}
-        ${eventList().length ? html`<label class="field"><span>Event</span>${eventSelect({ id: 'new-board-event' })}</label>` : ''}
+        ${eventList().length ? html`<label class="field"><span>Event</span>${eventSelect({ id: 'new-board-event', selected: preset || undefined })}</label>` : ''}
         <p class="hint" id="new-board-hint">${mine.length
           ? 'Starting from a board copies its names, team color, sponsor and payment setup, and its payouts when the event is the same. Numbers are drawn fresh and nobody is marked paid.'
           : 'You’ll be the admin. Names, numbers and payouts can change until the first game starts.'}</p>

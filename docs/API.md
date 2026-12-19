@@ -189,6 +189,13 @@ Single-game events (`singleGame: true`, today only `cfpgame`) add to the EventDe
 ### `GET /api/events` (public)
 `{ events: EventDef[] }`: every supported event with its current season.
 
+### `GET /api/events/upcoming` (public, cached 15 min)
+`{ days: 180, events: [{ event, season, name, short, sport, startWord, seasonLabel, startsAt, projected, daysOut }] }`:
+every supported event whose start falls within the next 180 days (or began in the last day), soonest first.
+`startsAt` comes from the score feed when it has the schedule, else from the event's projected start
+(`projected: true`). Only the current season is asked of the feed; next season's events are always projected.
+The My boards page lists these as "Coming up", each with a "Start a board" shortcut.
+
 ### `GET /api/tournament?event=ncaam&season=2027` (public; both params optional, default `ncaam`, current season)
 Same shape as before, plus `event` (id). Games now also carry:
 - `period` (number|null): current or last period
@@ -211,6 +218,7 @@ Same shape as before, plus `event` (id). Games now also carry:
   - `feed`: `{ source: "espn"|"projected", provider: "espn"|"espn-mirror"|"snapshot"|"ncaa"|null, updatedAt, freshAt, partial, stale, delayed }`. `freshAt` is when scores last came from a live source; `stale` means the last good copy is being served; `delayed` means stale for more than 90 s during a game day with no backup able to help (the board shows a "Scores delayed" banner); `provider: "ncaa"` means NCAA.com scores are overlaid while ESPN is down (quarter line scores pause). See docs/MONITORING.md → Score feed failover.
   - each `results[]` item gains `payoutKey` (key into `payouts.rounds` and `event.payoutUnits`) and `unitLabel` (for example "Halftime" or "Wild Card"). Quarter-scored events produce up to 4 results for the one game.
   - `leaderboard[].byRound` is keyed by `payoutKey`.
+  - `board.theme`: `"auto"` (default; the board's sport picks the look: basketball → court, football → gridiron), `"classic"`, `"court"` or `"gridiron"`. Set with `PATCH /api/admin/boards/:id/look` `{ theme }`, allowed after the lock like the rest of the look.
   - `board.teamColor` (`"#rrggbb"` or null), `board.sponsor` (`{name, url}` or null), and `board.drawnAt`: when the numbers now on the board were drawn by the server, or null if there are none or they were typed in by hand.
 
 ### `GET /api/admin/feeds/:event?refresh=1` (signed-in admins of any board)

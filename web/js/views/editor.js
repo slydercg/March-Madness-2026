@@ -348,13 +348,20 @@ function dupWarning() {
 }
 
 // ── Look: team color and sponsor (allowed after the lock) ─────────────────
+// Board themes (css/themes.css). Auto follows the event's sport.
+const THEMES = [
+  ['auto', 'Match the sport', 'Court for basketball, field for football'],
+  ['classic', 'Classic', 'Plain, team color only'],
+  ['court', 'Court', 'Hardwood and painted lines'],
+  ['gridiron', 'Gridiron', 'Turf, yard lines and gold'],
+];
 function lookCard() {
   const b = data.board;
   const cur = b.teamColor || '';
   const sp = b.sponsor || {};
   return html`
     <form class="card look" data-form="look" id="look-card" novalidate>
-      <h2 class="card-title">Team color and sponsor</h2>
+      <h2 class="card-title">Look: color, theme and sponsor</h2>
       <p class="hint">The color carries your board for everyone who opens it. Any color works; text is adjusted so it stays easy to read.</p>
       <fieldset class="swatches"><legend class="sr-only">Team color</legend>
         <label class="swatch is-none ${cur ? '' : 'is-on'}"><input type="radio" name="teamColor" value="" ${cur ? '' : 'checked'}><span>Default</span></label>
@@ -365,6 +372,10 @@ function lookCard() {
       <div class="look-preview" id="look-preview" aria-hidden="true">
         <span class="btn btn-primary btn-sm">Draw numbers</span><span class="look-link">Your squares</span><span class="cell-chip">Sam O.</span>
       </div>
+      <fieldset class="theme-picks"><legend class="sr-only">Board theme</legend>
+        ${THEMES.map(([val, label, note]) => html`<label class="theme-pick"><input type="radio" name="theme" value="${val}" ${(b.theme || 'auto') === val ? 'checked' : ''}><span class="theme-pick-swatch" data-pick="${val}"></span><b>${label}</b><span class="muted">${note}</span></label>`)}
+      </fieldset>
+      <p class="hint">The theme paints the top of the board and the grid’s edges for everyone. Names and squares stay plain so they are easy to read.</p>
       <label class="field"><span>Presented by (optional)</span>
         <input name="sponsorName" maxlength="40" value="${sp.name || ''}" placeholder="e.g. Tony’s Pizza"></label>
       <label class="field"><span>Sponsor website (optional)</span>
@@ -380,7 +391,7 @@ function lookCard() {
         </div>` : html`<p class="hint muted">Save a sponsor name to add their logo.</p>`}
       ${data.sponsorStats && (data.sponsorStats.impressions || data.sponsorStats.taps) ? html`
         <p class="hint sponsor-reach">Your sponsor line has been seen <b class="num">${data.sponsorStats.impressions.toLocaleString('en-US')}</b> ${data.sponsorStats.impressions === 1 ? 'time' : 'times'}${sp.url ? html` and tapped <b class="num">${data.sponsorStats.taps.toLocaleString('en-US')}</b> ${data.sponsorStats.taps === 1 ? 'time' : 'times'}` : ''}. Good to pass along to them.</p>` : ''}
-      <button class="btn btn-secondary btn-sm" type="submit">Save color and sponsor</button>
+      <button class="btn btn-secondary btn-sm" type="submit">Save look</button>
     </form>`;
 }
 
@@ -1105,11 +1116,12 @@ export async function onSubmit(form, el) {
     if (url && !name) { toast('Add the sponsor’s name too, or clear the website.', 'error'); return; }
     await api(`/admin/boards/${data.board.id}/look`, { method: 'PATCH', body: {
       teamColor: color || null,
+      theme: f.theme || 'auto',
       sponsor: name ? { name, url: url || null } : null,
     } });
     await reload();
     applyTeamColor(document.documentElement, data.board.teamColor);
-    toast('Color and sponsor saved.');
+    toast('Look saved.');
     return;
   }
   if (form === 'add-admin') {

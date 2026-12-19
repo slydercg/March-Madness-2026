@@ -284,6 +284,11 @@ test('tipoff lock: content edits return 423 after tipoff; viewing still works', 
 test('board look: team color and sponsor validate, survive the lock, and reach the view with the draw time', async () => {
   const look = (body, token = adminA) => call('PATCH', `/api/admin/boards/${boardId}/look`, { token, body });
   assert.equal((await look({ teamColor: 'gold' })).status, 400);
+  assert.equal((await look({ theme: 'neon' })).status, 400);
+  assert.equal((await look({ theme: 'court' })).status, 200);
+  assert.equal((await call('GET', `/api/boards/${boardId}/view`, { token: adminA })).json.board.theme, 'court');
+  assert.equal((await look({ theme: 'auto' })).status, 200);
+  assert.equal((await call('GET', `/api/boards/${boardId}/view`, { token: adminA })).json.board.theme, 'auto');
   assert.equal((await look({ sponsor: { name: 'Pizza Co', url: 'javascript:alert(1)' } })).status, 400);
   assert.equal((await look({ sponsor: { name: 'Pizza Co', url: 'http://pizza.example' } })).status, 400);
   assert.equal((await look({ teamColor: '#123456' }, viewer)).status, 404);
@@ -331,4 +336,32 @@ test('account deletion removes the account and solo-admin boards', async () => {
   const del = await call('DELETE', '/api/auth/account', { token: t, body: { password: 'correct horse battery' } });
   assert.equal(del.status, 200);
   assert.equal((await call('GET', '/api/auth/me', { token: t })).status, 401, 'sessions revoked');
+});
+
+test('upcoming events: 180-day window, soonest first, projected when the feed has no schedule', async () => {
+  const saved = tournament.tipoff;
+  tournament.tipoff = async () => { throw new Error('feed down'); };
+  try {
+    const res = await call('GET', '/api/events/upcoming');
+    assert.equal(res.status, 200);
+    assert.equal(res.json.days, 180);
+    const list = res.json.events;
+    assert.ok(Array.isArray(list));
+    const now = Date.now();
+    for (const e of list) {
+      assert.ok(['basketball', 'football'].includes(e.sport), e.event);
+      assert.ok(typeof e.name === 'string' && e.name);
+      assert.ok(typeof e.seasonLabel === 'string' && e.seasonLabel);
+      const ms = Date.parse(e.startsAt);
+      assert.ok(ms >= now - 86400e3 && ms <= now + 180 * 86400e3, `${e.event} ${e.startsAt}`);
+      assert.equal(e.daysOut, Math.max(0, Math.round((ms - now) / 86400e3)));
+      assert.equal(e.projected, true);
+    }
+    for (let i = 1; i < list.length; i++) assert.ok(Date.parse(list[i - 1].startsAt) <= Date.parse(list[i].startsAt));
+    assert.equal(new Set(list.map(e => e.event)).size, list.length);
+  } finally { tournament.tipoff = saved; }
+  // With the feed up, a real schedule beats the projection (the mock's dates are in 2099, so they fall outside the window).
+  const live = await call('GET', '/api/events/upcoming');
+  assert.equal(live.status, 200);
+  assert.ok(Array.isArray(live.json.events));
 });

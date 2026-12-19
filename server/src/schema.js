@@ -216,6 +216,10 @@ export const MIGRATIONS = [
   `
   ALTER TABLE boards ADD COLUMN pay_reminders TEXT;
   `,
+  // v13: board theme. 'auto' (default, follows the event's sport), 'classic', 'court', 'gridiron'.
+  `
+  ALTER TABLE boards ADD COLUMN theme TEXT;
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,

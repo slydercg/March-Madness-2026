@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Squares Pool · sport themes</title>
+<link rel="stylesheet" href="../web/css/tokens.css">
+<link rel="stylesheet" href="../web/css/app.css">
+<link rel="stylesheet" href="sport-themes.css">
+<style>
+body { background: #0b0d12; }
+.lab { padding: 32px 24px 80px; display: grid; gap: 48px; max-width: 1600px; margin: 0 auto; }
+.lab h1 { font: 700 2rem/1.1 var(--font-display); color: #fff; }
+.lab-intro { color: #aab; max-width: 70ch; }
+.lab-row { display: grid; gap: 24px; grid-template-columns: 380px 1fr; align-items: start; }
+.lab-note { position: sticky; top: 24px; display: grid; gap: 10px; color: #aab; font-size: 0.9375rem; }
+.lab-note h2 { font: 700 1.375rem/1.1 var(--font-display); color: #fff; }
+.lab-note .tag { font-size: 0.75rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #ffb347; }
+.lab-note ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.lab-note code { font-size: 0.8125rem; background: #1c1f27; padding: 1px 5px; border-radius: 4px; color: #dde; }
+.shots { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+.phone { width: 390px; height: 844px; border-radius: 40px; border: 10px solid #1c1f27; background: var(--bg); color: var(--ink); overflow: hidden; position: relative; box-shadow: 0 30px 80px rgba(0,0,0,.5); flex: none; }
+.phone .screen { height: 100%; overflow-y: auto; scrollbar-width: none; }
+.phone .screen::-webkit-scrollbar { display: none; }
+.phone .main { padding: 0 var(--s4) calc(var(--s6) + 64px); display: grid; gap: var(--s4); }
+.phone .topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; padding: 14px var(--s4) 8px; background: var(--bg); }
+.phone .topbar-title { font-weight: 600; font-size: 0.9375rem; }
+.phone .tabbar { position: absolute; display: flex; }
+.desk { width: 100%; max-width: 960px; border-radius: 16px; border: 1px solid #2a2d36; background: var(--bg); color: var(--ink); overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+.desk .main { padding: var(--s5) var(--s6) var(--s7); display: grid; gap: var(--s4); }
+.controls { display: flex; gap: 8px; flex-wrap: wrap; }
+.controls button { padding: 8px 14px; border-radius: 999px; border: 1px solid #3a3d47; background: #171a21; color: #eee; font: 600 .875rem var(--font); cursor: pointer; }
+.controls button.is-on { background: #ffb347; color: #111; border-color: #ffb347; }
+/* mockup-only pieces already in the app */
+.who { display: flex; align-items: center; gap: var(--s2); }
+.who-select { position: relative; display: inline-flex; }
+.who-select select { appearance: none; min-height: 40px; padding: 0 34px 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: 600 0.9375rem/1 var(--font); }
+.who-select::after { content: ""; position: absolute; right: 14px; top: 50%; width: 8px; height: 8px; border-right: 2px solid var(--ink-2); border-bottom: 2px solid var(--ink-2); transform: translateY(-70%) rotate(45deg); }
+.board-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 44px; }
+.board-bar .list-label { margin: 0; }
+.board-hero { display: grid; gap: var(--s3); }
+.sponsor { display: flex; gap: var(--s2); align-items: baseline; padding: var(--s2) 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: var(--fs-sm); }
+.sponsor-label { color: var(--ink-3); }
+.sponsor-name { font-weight: 600; }
+.ledger { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s3); margin: 0; padding: var(--s3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.ledger dt { font-size: var(--fs-xs); color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
+.ledger dd { margin: 0; font: 700 1.5rem/1.1 var(--font-num); }
+.ledger .is-money { color: var(--money); }
+</style>
+</head>
+<body>
+<main class="lab">
+  <header>
+    <h1>Sport themes for a board</h1>
+    <p class="lab-intro">Three looks for the same live board. <b>Classic</b> is today. <b>Court</b> and <b>Gridiron</b> paint the field behind the header, the strip and the axes; the 100 squares stay solid so names read. The theme follows the board's event (basketball → Court, football → Gridiron) and the admin can override it under Look.</p>
+    <div class="controls" style="margin-top:12px">
+      <button data-theme-set="dark" class="is-on">Dark</button><button data-theme-set="light">Light</button>
+      <span style="width:12px"></span>
+      <button data-state="live" class="is-on">Live (Q2)</button><button data-state="pre">Before kickoff</button>
+    </div>
+  </header>
+
+  <section class="lab-row" id="court">
+    <aside class="lab-note"><span class="tag">Theme A</span><h2>Court</h2>
+      <p>Maple hardwood with painted lines and the key in team orange. Scoreboard strip with amber digits. Axes become the dark scorer's table.</p>
+      <ul><li>Accent <code>#e8742a</code>, digits <code>#ffb347</code></li><li>Emblem: basketball; tabs: ball, hoop, trophy</li><li>Default for the NCAA tournament</li></ul></aside>
+    <div class="shots">
+      <div class="phone"><div class="screen"><div class="topbar"><span>‹</span><span class="topbar-title">March Madness 2027</span><span>Account</span></div><div class="main board" data-sport="court" data-ev="ncaam"></div></div><nav class="tabbar" data-sport="court" data-tabbar="court" style="position:absolute;bottom:0;left:0;right:0"></nav></div>
+      <div class="desk"><div class="main" data-sport="court" data-ev="ncaam" data-desk="1"></div></div>
+    </div>
+  </section>
+
+  <section class="lab-row" id="gridiron">
+    <aside class="lab-note"><span class="tag">Theme B</span><h2>Gridiron</h2>
+      <p>Turf bands, yard lines and hash marks, with championship gold. Same scoreboard strip. Axes become white-on-green yard markers.</p>
+      <ul><li>Accent <code>#f2b705</code>, digits <code>#ffd84d</code></li><li>Emblem: football; tabs: football, goalposts, trophy</li><li>Default for CFP, NFL playoffs and Super Bowl</li></ul></aside>
+    <div class="shots">
+      <div class="phone"><div class="screen"><div class="topbar"><span>‹</span><span class="topbar-title">CFP test, Indiana at BYU</span><span>Account</span></div><div class="main board" data-sport="gridiron" data-ev="cfp"></div></div><nav class="tabbar" data-sport="gridiron" data-tabbar="gridiron" style="position:absolute;bottom:0;left:0;right:0"></nav></div>
+      <div class="desk"><div class="main" data-sport="gridiron" data-ev="cfp" data-desk="1"></div></div>
+    </div>
+  </section>
+
+  <section class="lab-row" id="classic">
+    <aside class="lab-note"><span class="tag">Today</span><h2>Classic</h2><p>The current look, for comparison and as the override for anyone who wants it plain.</p></aside>
+    <div class="shots">
+      <div class="phone"><div class="screen"><div class="topbar"><span>‹</span><span class="topbar-title">CFP test, Indiana at BYU</span><span>Account</span></div><div class="main board" data-ev="cfp"></div></div><nav class="tabbar" data-tabbar="classic" style="position:absolute;bottom:0;left:0;right:0"></nav></div>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+const NAMES = ['Hadley','Delaney','Mark','Grant','Emerson','Mark','Hadley','Grant','Delaney','Emerson'];
+const W = [3,9,6,4,7,2,5,8,1,0], L = [0,7,2,1,6,4,9,5,3,8];
+const grid = Array.from({length:10},(_,r)=>Array.from({length:10},(_,c)=>NAMES[(r*3+c*7+r*c*2)%NAMES.length]));
+const Q1 = {r:0,c:3}; grid[Q1.r][Q1.c] = 'Mark';
+const LIVE = {r:5,c:7}; grid[LIVE.r][LIVE.c] = 'Emerson';
+const names = [...new Set(grid.flat())].sort();
+const I = (d, extra='') => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
+const icons = {
+  classic: { board: I('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>'), games: I('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14M3 12h4M17 12h4"/>'), money: I('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>') },
+  court: { board: I('<circle cx="12" cy="12" r="9"/><path d="M3.5 9.5c3 1 5.5 1 8.5-1s5.5-2 8.5-1M3.5 14.5c3-1 5.5-1 8.5 1s5.5 2 8.5 1M12 3v18"/>'), games: I('<rect x="4" y="3" width="16" height="11" rx="1"/><path d="M8 14v3h8v-3M9 17c0 2 1 3 3 3s3-1 3-3M4 7h16"/>'), money: I('<path d="M7 4h10v4a5 5 0 01-10 0V4zM7 6H4a3 3 0 003 3M17 6h3a3 3 0 01-3 3M12 13v4M8 21h8"/>') },
+  gridiron: { board: I('<path d="M4 15C4 9 9 4 15 4c3 0 5 2 5 5 0 6-5 11-11 11-3 0-5-2-5-5z"/><path d="M8 16l8-8M10 12l2 2M13 9l2 2"/>'), games: I('<path d="M12 21V9M5 3v6h14V3M5 9h14"/>'), money: I('<path d="M7 4h10v4a5 5 0 01-10 0V4zM7 6H4a3 3 0 003 3M17 6h3a3 3 0 01-3 3M12 13v4M8 21h8"/>') },
+};
+const emblem = { court: '<svg class="emblem" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#e8742a"/><path d="M2.5 9c3 1 6 1 9.5-1.5S18.5 5 21.5 6M2.5 15c3-1 6-1 9.5 1.5s6.5 2.5 9.5 1.5M12 2v20" stroke="#4a2410" stroke-width="1.4" fill="none"/></svg>', gridiron: '<svg class="emblem" viewBox="0 0 24 24"><path d="M3 15.5C3 9 9 3 15.5 3 19 3 21 5 21 8.5 21 15 15 21 8.5 21 5 21 3 19 3 15.5z" fill="#8a4b1f" stroke="#5a2e10" stroke-width="1"/><path d="M8 16l8-8M9.5 12.5l2 2M13 9l2 2" stroke="#fff" stroke-width="1.5"/></svg>' };
+document.querySelectorAll('[data-tabbar]').forEach(n => { const k = icons[n.dataset.tabbar]; n.innerHTML = `<button class="tabbar-btn is-on">${k.board}<span>Board</span></button><button class="tabbar-btn">${k.games}<span>Games</span></button><button class="tabbar-btn">${k.money}<span>Money</span></button>`; });
+
+const EV = { ncaam: { title: 'March Madness 2027', sub: '2027 tournament · Sweet 16', home: 'DUKE', away: 'UCONN', unit: 'Game 3', hs: 41, as: 38, lead: 'Emerson', clock: '2nd 12:04' }, cfp: { title: 'CFP test, Indiana at BYU', sub: '2026–27 CFP · First Round', home: 'BYU', away: 'IU', unit: 'Halftime', hs: 28, as: 14, lead: 'Emerson', clock: 'End of 2nd' } };
+const picker = `<div class="who"><span class="who-select"><select aria-label="Which name is yours?"><option>Your name</option>${names.map(n => `<option>${n}</option>`).join('')}</select></span></div>`;
+function hero(ev, sport, pre) {
+  const e = EV[ev];
+  const now = pre ? `<div class="nowline"><span class="num">2 hr 19 min</span><span class="nowline-grow">until ${ev==='ncaam'?'tipoff':'kickoff'} · Fri 8:00 PM</span><span class="pill">Numbers drawn</span><span class="pill">100/100 filled</span></div>`
+    : `<div class="nowline is-live"><span class="pill is-live">${e.clock}</span><span class="teams"><span>${e.away} <span class="num">${e.as}</span></span><span class="nowline-k"> at </span><span>${e.home} <span class="num">${e.hs}</span></span></span><span class="nowline-grow">${e.unit}: <b>${e.lead}</b> · <span class="num" style="font-size:1rem">$200</span></span></div>`;
+  return `<div class="board-hero">${sport==='gridiron' ? '<div class="yardnums"><span>10</span><span>20</span><span>30</span><span>40</span><span>50</span><span>40</span><span>30</span><span>20</span><span>10</span></div>' : ''}
+    <header class="board-head"><div class="board-head-main"><h1 class="board-title">${sport ? emblem[sport] : ''}${e.title}</h1><p class="board-meta">${e.sub} · ${pre ? 'Locks at kickoff' : '<span style="color:#ff9b93">● Live</span>'}</p></div><a class="btn btn-secondary btn-sm">Edit</a></header>
+    <p class="sponsor"><span class="sponsor-label">Presented by</span><span class="sponsor-name">Mark's fun test</span></p>
+    ${now}</div>`;
+}
+function table(pre, ev) {
+  const e = EV[ev];
+  const rows = grid.map((row, r) => `<tr><th scope="row" class="num ${!pre && r===LIVE.r ? 'is-now' : ''}">${L[r]}</th>${row.map((nm, c) => {
+    const win = !pre && r===Q1.r && c===Q1.c, live = !pre && r===LIVE.r && c===LIVE.c, inNow = !pre && !live && (r===LIVE.r || c===LIVE.c);
+    return `<td class="cell ${win?'has-win':''} ${live?'is-live':''} ${inNow?'in-now':''}"><button class="cell-btn"><span class="cell-name">${nm}</span>${win?'<span class="cell-amt num">$200</span>':''}${live?'<span class="cell-live"><span class="cell-live-ring"></span><span class="cell-live-badge">$</span></span>':''}</button></td>`;
+  }).join('')}</tr>`).join('');
+  return `<div class="grid-scroll"><table class="pool"><thead><tr><th class="corner"><span class="axis-w">${e.home}</span><span class="axis-l">${e.away}</span></th>${W.map((d,c) => `<th class="num ${!pre && c===LIVE.c ? 'is-now' : ''}">${d}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+  ${pre ? '' : '<ul class="grid-legend"><li><span class="lg lg-live"><span class="cell-live-badge">$</span></span>Winning right now</li><li><span class="lg lg-won"></span>Won</li></ul>'}`;
+}
+const ledger = `<dl class="ledger"><div><dt>Won so far</dt><dd class="is-money num">$200</dd></div><div><dt>Your squares</dt><dd class="num">11</dd></div><div><dt>Wins</dt><dd class="num">1</dd></div></dl>`;
+let state = 'live';
+function render() {
+  document.querySelectorAll('[data-ev]').forEach(el => {
+    const sport = el.dataset.sport, ev = el.dataset.ev, pre = state === 'pre';
+    el.innerHTML = hero(ev, sport, pre) + `<div class="board-bar"><h2 class="list-label">The board</h2>${picker}</div>` + table(pre, ev) + ledger + `<p class="fine">Tap a square to see its ${ev==='ncaam'?'games':'quarters'}. Across the top: ${EV[ev].home}’s last digit. Down the side: ${EV[ev].away}’s.</p>`;
+  });
+}
+render();
+document.querySelectorAll('[data-theme-set]').forEach(b => b.onclick = () => { document.documentElement.dataset.theme = b.dataset.themeSet; document.querySelectorAll('[data-theme-set]').forEach(x => x.classList.toggle('is-on', x === b)); });
+document.querySelectorAll('[data-state]').forEach(b => b.onclick = () => { state = b.dataset.state; render(); document.querySelectorAll('[data-state]').forEach(x => x.classList.toggle('is-on', x === b)); });
+</script>
+</body>
+</html>

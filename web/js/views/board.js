@@ -6,7 +6,7 @@ import { api, mediaUrl } from '../api.js';
 import { html, mount } from '../html.js';
 import {
   money, unitName, axes, fmtDayLong, fmtTime, dayKey, relTime, openSheet, closeSheet, toast,
-  tabIcons, liveDot, errorText,
+  tabIcons, sportIcons, emblem, liveDot, errorText,
 } from '../ui.js';
 import { boardEvent } from '../events.js';
 import { applyTeamColor } from '../color.js';
@@ -21,6 +21,14 @@ export const title = () => (view ? view.board.name : '');
 
 const TABS = [['board', 'Board'], ['games', 'Games'], ['money', 'Money']];
 const TAB_ICON = { board: tabIcons.grid, games: tabIcons.scores, money: tabIcons.payouts };
+// Which look a board gets: its own setting, or the one that fits its sport (css/themes.css).
+const SPORT_THEME = { basketball: 'court', football: 'gridiron' };
+export function resolveTheme(theme, sport) {
+  if (theme === 'court' || theme === 'gridiron') return theme;
+  if (theme === 'classic') return null;
+  return SPORT_THEME[sport] || null;
+}
+const YARDS = [10, 20, 30, 40, 50, 40, 30, 20, 10];
 // Tabs from before the redesign, still in people's session storage.
 const LEGACY_TAB = { grid: 'board', scores: 'games', standings: 'money', payouts: 'money', activity: 'money' };
 const normTab = (t) => { t = LEGACY_TAB[t] || t; return TABS.some(([k]) => k === t) ? t : 'board'; };
@@ -79,11 +87,15 @@ function shell(state) {
   const e = ev();
   const season = b.seasonLabel || e.seasonLabel || '';
   const canSave = view.role === 'link' && state.user && !(state.followed || {})[b.id];
+  const sport = resolveTheme(b.theme, e.sport);
+  const icons = sportIcons[sport] || TAB_ICON;
   return html`
-    <section class="board">
+    <section class="board" ${sport ? html`data-sport="${sport}"` : ''}>
+      <div class="board-hero">
+      ${sport === 'gridiron' ? html`<div class="yardnums" aria-hidden="true">${YARDS.map((y) => html`<span>${y}</span>`)}</div>` : ''}
       <header class="board-head">
         <div class="board-head-main">
-          <h1 class="board-title">${b.name}</h1>
+          <h1 class="board-title">${emblem(sport)}${b.name}</h1>
           <p class="board-meta">
             ${season ? html`${season} · ` : ''}
             ${b.past ? 'Season over · results are final'
@@ -98,6 +110,7 @@ function shell(state) {
       ${view.role === 'link' && !state.user ? html`
         <p class="signin-nudge">Viewing a shared link · <a href="#/signin">Sign in</a> or <a href="#/signup">create an account</a> to keep this board in one place.</p>` : ''}
       ${sponsorSlot(b)}
+      </div>
       ${delayBanner()}
       ${oweBanner()}
       <div class="segmented tabs-wide" role="tablist" aria-label="Board sections">
@@ -107,7 +120,7 @@ function shell(state) {
       <nav class="tabbar" aria-label="Board sections">
         ${TABS.map(([k, label]) => html`
           <button class="tabbar-btn ${tab === k ? 'is-on' : ''}" aria-current="${tab === k ? 'page' : 'false'}" data-action="tab" data-tab="${k}">
-            ${TAB_ICON[k]()}<span>${label}</span></button>`)}
+            ${icons[k]()}<span>${label}</span></button>`)}
       </nav>
     </section>`;
 }
