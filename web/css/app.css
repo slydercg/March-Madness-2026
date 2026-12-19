@@ -819,3 +819,52 @@ a.pay-chip:hover { border-color: var(--accent); }
 .signin-nudge { font-size: var(--fs-sm); color: var(--ink-3); margin: calc(var(--s2) * -1) 0 0; }
 .signin-nudge a { color: var(--accent); font-weight: 600; }
 .field-error { color: var(--danger, #e5484d); font-size: var(--fs-sm); margin: calc(var(--s2) * -1) 0 0; }
+
+/* ── Keepsakes: poster and winner card ─────────────────────────────────── */
+.keepsakes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.keepsakes .btn .icon { width: 16px; height: 16px; margin-right: 6px; }
+.keepsakes-hint { font-size: var(--fs-sm); color: var(--ink-3); flex: 1 1 16ch; }
+.card-btn { color: var(--ink-2); }
+.card-btn .icon { width: 18px; height: 18px; }
+.win-card-img { display: block; width: 100%; max-width: 360px; height: auto; margin: 0 auto var(--s3); border-radius: var(--radius); border: 1px solid var(--line); }
+.row-actions { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.row-actions .btn { flex: 1 1 10ch; }
+.print-poster { display: none; }
+@media print {
+  body.printing-poster > *:not(.print-poster) { display: none !important; }
+  body.printing-poster { background: #fff; }
+  body.printing-poster .print-poster { display: block !important; color: #000; font-family: var(--font); font-size: 10pt; }
+  body.printing-poster { --poster-accent: #1f3a5f; }
+  body.printing-poster .poster-court { --poster-accent: #e8742a; }
+  body.printing-poster .poster-gridiron { --poster-accent: #1f5f2b; }
+  body.printing-poster .poster-diamond { --poster-accent: #d7263d; }
+  body.printing-poster .poster-pitch { --poster-accent: #22642f; }
+  .poster-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 0.3in; border-bottom: 3pt solid var(--poster-accent); padding-bottom: 8pt; margin-bottom: 10pt; }
+  .poster-kicker { margin: 0; font-size: 9pt; letter-spacing: 0.14em; text-transform: uppercase; color: var(--poster-accent); font-weight: 600; }
+  .poster-title { margin: 2pt 0 0; font-family: var(--font-display); font-size: 28pt; line-height: 1; }
+  .poster-sub { margin: 2pt 0 0; font-size: 11pt; color: #333; }
+  .poster-sponsor { display: flex; align-items: center; gap: 8pt; }
+  .poster-sponsor img { width: 0.6in; height: 0.6in; object-fit: contain; border-radius: 4pt; }
+  .poster-sponsor span { display: grid; }
+  .poster-sponsor small { font-size: 8pt; letter-spacing: 0.12em; text-transform: uppercase; color: #555; }
+  .poster-sponsor b { font-family: var(--font-display); font-size: 16pt; }
+  .poster-body { display: grid; grid-template-columns: 1fr 2.3in; gap: 0.25in; align-items: start; }
+  .poster-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .poster-grid th, .poster-grid td { border: 0.75pt solid #999; text-align: center; padding: 0; height: 0.46in; overflow: hidden; }
+  .poster-grid th { background: var(--poster-accent); color: #fff; font-family: var(--font-num); font-size: 16pt; width: 0.4in; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .poster-grid thead th { height: 0.36in; }
+  .poster-corner { font-size: 6pt !important; line-height: 1.1; }
+  .poster-corner span { display: block; }
+  .poster-grid td .nm { display: block; font-size: 8.5pt; font-weight: 600; line-height: 1.15; padding: 0 2pt; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .poster-grid td .amt { display: block; font-family: var(--font-num); font-size: 9pt; color: #1b7a3d; font-weight: 700; }
+  .poster-grid td.won { background: #fff3d6; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .poster-side h2 { margin: 0 0 4pt; font-family: var(--font-display); font-size: 14pt; }
+  .poster-side ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 3pt; }
+  .poster-side li { display: grid; grid-template-columns: 1fr auto; font-size: 9pt; border-bottom: 0.5pt solid #ddd; padding-bottom: 2pt; }
+  .poster-side li b { font-size: 10pt; }
+  .poster-side li span { grid-column: 1; color: #555; font-size: 8pt; }
+  .poster-side li em { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-style: normal; font-family: var(--font-num); font-size: 13pt; font-weight: 700; color: #1b7a3d; }
+  .poster-pool { margin: 8pt 0 0; font-weight: 600; font-size: 10pt; }
+  .poster-foot { margin-top: 8pt; padding-top: 6pt; border-top: 0.75pt solid #ccc; font-size: 8pt; color: #555; text-align: center; }
+  @page { size: letter landscape; margin: 0.4in; }
+}
