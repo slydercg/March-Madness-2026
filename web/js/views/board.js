@@ -607,7 +607,10 @@ function cellWins() {
     // A quarter can be paid while its game is still live, so a prize counts as a win on its own.
     const won = r.prize != null || r.status === 'post';
     if (won) { map[k].wins++; map[k].total += r.prize || 0; }
-    else if (r.status === 'in' && view.board.payouts.rounds[keyOf(r)]?.enabled !== false) map[k].live = true;
+    else if (r.status === 'in' && view.board.payouts.rounds[keyOf(r)]?.enabled !== false) {
+      map[k].live = true;
+      map[k].liveAmount = view.board.payouts.rounds[keyOf(r)]?.amount || 0;
+    }
   }
   return map;
 }
@@ -619,6 +622,10 @@ function gridTab() {
   const W = b.winDigits, L = b.loseDigits;
   const ax = axes(ev());
   const sw = ev().startWord || 'start';
+  // Crosshair: the row and column of every square that is winning right now.
+  const nowCols = new Set(), nowRows = new Set();
+  for (const [k, w] of Object.entries(wins)) if (w.live) { const [r, c] = k.split(':'); nowRows.add(+r); nowCols.add(+c); }
+  const anyWon = Object.values(wins).some((w) => w.wins);
   return html`
     ${(!W || !L) && b.locked ? html`<p class="banner">Numbers not drawn yet. Your organizer draws them before ${sw}; they show here as soon as they do.</p>` : ''}
     <div class="grid-scroll" tabindex="0" aria-label="Pool grid. Columns are ${ax.colWho}’s last digit; rows are ${ax.rowWho}’s last digit.">
@@ -626,27 +633,33 @@ function gridTab() {
         <caption class="sr-only">Pool grid, 10 by 10. Column headers are ${ax.colWho}’s last digit, row headers are ${ax.rowWho}’s last digit.${W && L ? '' : ' Numbers are not drawn yet.'}</caption>
         <thead>
           <tr><th class="corner" scope="col"><span class="axis-w" aria-hidden="true">${ax.colShort}</span><span class="axis-l" aria-hidden="true">${ax.rowShort}</span><span class="sr-only">${ax.colShort} across, ${ax.rowShort} down</span></th>
-            ${Array.from({ length: 10 }, (_, c) => html`<th scope="col" class="num rv rv-${c}" aria-label="${W ? `${ax.colShort} ${W[c]}` : `${ax.colShort} column ${c + 1}, not drawn`}">${W ? W[c] : '–'}</th>`)}</tr>
+            ${Array.from({ length: 10 }, (_, c) => html`<th scope="col" class="num rv rv-${c}${nowCols.has(c) ? ' is-now' : ''}" aria-label="${W ? `${ax.colShort} ${W[c]}` : `${ax.colShort} column ${c + 1}, not drawn`}${nowCols.has(c) ? ', current' : ''}">${W ? W[c] : '–'}</th>`)}</tr>
         </thead>
         <tbody>
           ${b.grid.map((row, ri) => html`
-            <tr><th scope="row" class="num rv rv-${ri + 10}" aria-label="${L ? `${ax.rowShort} ${L[ri]}` : `${ax.rowShort} row ${ri + 1}, not drawn`}">${L ? L[ri] : '–'}</th>
+            <tr><th scope="row" class="num rv rv-${ri + 10}${nowRows.has(ri) ? ' is-now' : ''}" aria-label="${L ? `${ax.rowShort} ${L[ri]}` : `${ax.rowShort} row ${ri + 1}, not drawn`}${nowRows.has(ri) ? ', current' : ''}">${L ? L[ri] : '–'}</th>
               ${row.map((nm, ci) => {
                 const w = wins[ri + ':' + ci];
                 const hit = q && nm && nm.toLowerCase().includes(q);
-                const cls = ['cell', w && w.wins ? 'has-win' : '', w && w.live ? 'is-live' : '', hit ? 'is-hit' : '', q && !hit ? 'is-dim' : ''].join(' ');
+                const inNow = !(w && w.live) && (nowRows.has(ri) || nowCols.has(ci));
+                const cls = ['cell', w && w.wins ? 'has-win' : '', w && w.live ? 'is-live' : '', inNow ? 'in-now' : '', hit ? 'is-hit' : '', q && !hit ? 'is-dim' : ''].join(' ');
                 const where = W && L ? `${ax.colShort} ${W[ci]}, ${ax.rowShort} ${L[ri]}` : `row ${ri + 1}, column ${ci + 1}`;
-                const label = `${nm || 'Empty square'}, ${where}${w && w.total ? ', won ' + money(w.total) : ''}${w && w.live ? ', winning right now' : ''}${hit ? ', yours' : ''}`;
-                return html`<td class="${cls}"><button class="cell-btn" data-action="cell" data-r="${ri}" data-c="${ci}" aria-label="${label}">
+                const label = `${nm || 'Empty square'}, ${where}${w && w.total ? ', won ' + money(w.total) : ''}${w && w.live ? ', winning right now' + (w.liveAmount ? ' for ' + money(w.liveAmount) : '') : ''}${hit ? ', yours' : ''}`;
+                return html`<td class="${cls}"><button class="cell-btn" data-action="cell" data-r="${ri}" data-c="${ci}" aria-label="${label}" data-pop="${w && (w.wins || w.live) ? '1' : ''}">
                   <span class="cell-name">${nm || ''}</span>
-                  ${w && w.total ? html`<span class="cell-amt num">${money(w.total)}</span>` : ''}
-                  ${w && w.live ? html`<span class="cell-live-dot" aria-hidden="true"></span>` : ''}
+                  ${w && w.total ? html`<span class="cell-amt num">${money(w.total)}${w.wins > 1 ? html`<span class="cell-x">×${w.wins}</span>` : ''}</span>` : ''}
+                  ${w && w.live ? html`<span class="cell-live" aria-hidden="true"><span class="cell-live-ring"></span><span class="cell-live-badge">$</span></span>` : ''}
                 </button></td>`;
               })}
             </tr>`)}
         </tbody>
       </table>
     </div>
+    ${nowRows.size || anyWon || q ? html`<ul class="grid-legend" aria-label="Legend">
+      ${nowRows.size ? html`<li><span class="lg lg-live"><span class="cell-live-badge">$</span></span>Winning right now</li>` : ''}
+      ${anyWon ? html`<li><span class="lg lg-won"></span>Won</li>` : ''}
+      ${q ? html`<li><span class="lg lg-you"></span>Yours</li>` : ''}
+    </ul>` : ''}
     <p class="fine">${gridHint(ax)}${drawn() ? html` ${drawRecord()}` : ''}</p>`;
 }
 
@@ -658,7 +671,7 @@ function gridHint(ax) {
     : `${tap} Across the top: the home team’s last digit. Down the side: the away team’s.`;
 }
 
-function cellSheet(ri, ci) {
+function cellDetails(ri, ci) {
   const b = view.board;
   const nm = b.grid[ri][ci] || 'Empty square';
   const list = (cellWins()[ri + ':' + ci] || { list: [] }).list;
@@ -668,11 +681,80 @@ function cellSheet(ri, ci) {
     : ax.homeAway ? `${ax.col} ends in ${b.winDigits[ci]}, ${ax.row} ends in ${b.loseDigits[ri]}`
     : `Winner ends in ${b.winDigits[ci]}, loser ends in ${b.loseDigits[ri]}`;
   const paidLine = b.squarePrice && b.grid[ri][ci] ? html`<p class="sheet-text ${b.paid[ri][ci] ? 'is-paid' : 'is-unpaid'}">${b.paid[ri][ci] ? 'Paid' : `Not paid yet · ${money(b.squarePrice)}`}</p>` : '';
-  openSheet(nm, html`
+  const body = html`
     <p class="sheet-text">${digits}</p>
     ${paidLine}
     ${list.length ? html`<ul class="list">${list.map(resultLine)}</ul>` : html`<p class="muted">${quarters() ? 'No quarter has landed on this square yet.' : 'No games have landed on this square yet.'}</p>`}
-  `);
+  `;
+  return { title: nm, body };
+}
+
+function cellSheet(ri, ci) {
+  const d = cellDetails(ri, ci);
+  openSheet(d.title, d.body);
+}
+
+// Hover card on desktop: the same details the tap sheet shows, without leaving the grid.
+// Only squares that have won or are winning get one; touch devices keep the sheet.
+const HOVER_OK = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+let popEl = null, popTimer = null, popFor = null;
+function hidePop() {
+  clearTimeout(popTimer); popTimer = null; popFor = null;
+  if (popEl) { popEl.remove(); popEl = null; }
+}
+function showPop(btn) {
+  const ri = +btn.dataset.r, ci = +btn.dataset.c;
+  if (popFor === btn) return;
+  hidePop();
+  popFor = btn;
+  const d = cellDetails(ri, ci);
+  popEl = document.createElement('div');
+  popEl.className = 'cell-pop';
+  popEl.setAttribute('role', 'tooltip');
+  mount(popEl, html`<p class="cell-pop-title">${d.title}</p>${d.body}`);
+  document.body.appendChild(popEl);
+  const r = btn.getBoundingClientRect();
+  const pw = popEl.offsetWidth, ph = popEl.offsetHeight, pad = 8;
+  let left = r.left + r.width / 2 - pw / 2;
+  left = Math.max(pad, Math.min(left, window.innerWidth - pw - pad));
+  let top = r.top - ph - 10;
+  if (top < pad) { top = r.bottom + 10; popEl.classList.add('is-below'); }
+  popEl.style.left = `${Math.round(left)}px`;
+  popEl.style.top = `${Math.round(top)}px`;
+  popEl.style.setProperty('--arrow-x', `${Math.round(r.left + r.width / 2 - left)}px`);
+}
+function onPopOver(e) {
+  const btn = e.target.closest?.('.cell-btn[data-pop="1"]');
+  if (!btn) return;
+  clearTimeout(popTimer);
+  popTimer = setTimeout(() => showPop(btn), 120);
+}
+function onPopOut(e) {
+  const btn = e.target.closest?.('.cell-btn');
+  if (!btn) return;
+  const to = e.relatedTarget;
+  if (to && (btn.contains(to) || popEl?.contains(to))) return;
+  hidePop();
+}
+function installHover(root) {
+  if (!HOVER_OK()) return;
+  root.addEventListener('mouseover', onPopOver);
+  root.addEventListener('mouseout', onPopOut);
+  root.addEventListener('focusin', (e) => { const b = e.target.closest?.('.cell-btn[data-pop="1"]'); if (b) showPop(b); });
+  root.addEventListener('focusout', onPopOut);
+  root.addEventListener('click', hidePop, true);
+  window.addEventListener('scroll', hidePop, { passive: true, capture: true });
+  installHover._root = root;
+}
+function removeHover() {
+  hidePop();
+  const root = installHover._root;
+  if (!root) return;
+  root.removeEventListener('mouseover', onPopOver);
+  root.removeEventListener('mouseout', onPopOut);
+  root.removeEventListener('click', hidePop, true);
+  window.removeEventListener('scroll', hidePop, { passive: true, capture: true });
+  installHover._root = null;
 }
 
 function resultLine(r) {
@@ -881,6 +963,7 @@ export function mounted(ctx) {
   stopPolling();
   polling = true;
   watchImpressions(document.getElementById('view'));
+  installHover(document.getElementById('view'));
   showAds({ event: view.board.event, boardId: view.board.id });
   const schedule = () => {
     clearTimeout(pollTimer);
@@ -921,4 +1004,4 @@ function stopPolling() {
   clearTimeout(pollTimer); pollTimer = null;
   if (mounted._onVis) document.removeEventListener('visibilitychange', mounted._onVis);
 }
-export function unmount() { stopPolling(); hideAds(); applyTeamColor(document.documentElement, null); }
+export function unmount() { stopPolling(); removeHover(); hideAds(); applyTeamColor(document.documentElement, null); }

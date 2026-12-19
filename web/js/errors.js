@@ -3,6 +3,7 @@
 // in the browser. Kept small on purpose: at most a few reports per page load, no duplicates,
 // never anything typed into a form.
 import { api, isNative } from './api.js';
+import { WEB_BUILD } from './version.js';
 
 const MAX_PER_LOAD = 5;
 const seen = new Set();
@@ -28,6 +29,7 @@ export function reportError(err, extra = {}) {
     route: location.hash.slice(0, 200),
     platform: isNative() ? 'native' : 'web',
     userAgent: navigator.userAgent.slice(0, 300),
+    version: WEB_BUILD,
   };
   api('/client-errors', { method: 'POST', body }).catch(() => {});
 }

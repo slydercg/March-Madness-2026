@@ -1,4 +1,5 @@
 import { api, isNative, setBearer, getBearer, privacyUrl } from '../api.js';
+import { WEB_BUILD } from '../version.js';
 import { html } from '../html.js';
 import { fmtDateTime, relTime, toast, confirmDialog, openSheet, closeSheet } from '../ui.js';
 import { createPasskey, passkeysSupported } from '../passkeys.js';
@@ -15,6 +16,7 @@ export async function render({ state }) {
     api('/auth/passkeys'), api('/auth/sessions'), biometricAvailable(), hasStoredSession(), pushPermission(),
   ]);
   const pushOn = pushWanted() && pushPerm === 'granted';
+  sendDiagnostics();
   const u = state.user;
   return html`
     <section class="page">
@@ -88,8 +90,31 @@ export async function render({ state }) {
         <p class="hint">Permanently deletes your account and passkeys. Boards where you are the only admin are deleted too.</p>
         <button class="btn btn-danger btn-sm" data-action="delete-account">Delete my account</button>
       </div>
-      <p class="fine"><a href="${privacyUrl()}" target="_blank" rel="noopener">Privacy Policy</a> · <a href="#/status">Service status</a></p>
+      <p class="fine"><a href="${privacyUrl()}" target="_blank" rel="noopener">Privacy Policy</a> · <a href="#/status">Service status</a> · ${appStamp()}</p>
     </section>`;
+}
+
+// What this copy of the app can do, in one line, so a screenshot of the Account page says
+// which web bundle a phone has and which native plugins the app was built with.
+function nativeInfo() {
+  const cap = window.Capacitor;
+  if (!isNative() || !cap) return null;
+  const headers = Array.isArray(cap.PluginHeaders) ? cap.PluginHeaders.map((h) => h && h.name).filter(Boolean) : [];
+  return { platform: typeof cap.getPlatform === 'function' ? cap.getPlatform() : 'native', plugins: headers, registerPlugin: typeof cap.registerPlugin === 'function' };
+}
+function appStamp() {
+  const n = nativeInfo();
+  if (!n) return html`<span class="muted">Web ${WEB_BUILD}</span>`;
+  const list = n.plugins.length ? n.plugins.join(', ') : 'none found';
+  return html`<span class="muted">App web ${WEB_BUILD} · ${n.platform} plugins: ${list}</span>`;
+}
+let diagSent = false;
+function sendDiagnostics() {
+  const n = nativeInfo();
+  if (!n || diagSent) return;
+  diagSent = true;
+  const stack = `web ${WEB_BUILD}; platform ${n.platform}; registerPlugin ${n.registerPlugin}; plugins ${n.plugins.join(',') || 'none'}; push ${pushSupported()}`;
+  api('/client-errors', { method: 'POST', body: { message: 'iOS app diagnostics', stack, version: WEB_BUILD } }).catch(() => {});
 }
 
 async function signedOut(ctx) {
