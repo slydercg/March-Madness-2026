@@ -22,7 +22,11 @@
 [data-sport] .board-hero .board-meta, [data-sport] .board-hero .sponsor-label, [data-sport] .board-hero .signin-nudge { color: var(--sport-ink-2); }
 [data-sport] .board-hero .signin-nudge a { color: #fff; }
 [data-sport] .board-hero .sponsor-name { color: var(--sport-ink); }
-[data-sport] .board-hero .sponsor { border-color: var(--sport-line); color: var(--sport-ink-2); }
+[data-sport] .board-hero .sponsor { background: rgb(255 255 255 / .16); border-color: rgb(255 255 255 / .4); color: var(--sport-ink-2); backdrop-filter: blur(8px); box-shadow: 0 6px 20px rgb(0 0 0 / .25); }
+[data-sport] .board-hero .sponsor-label { color: var(--sport-digit); }
+[data-sport] .board-hero .sponsor-name { text-shadow: 0 1px 2px rgb(0 0 0 / .45); }
+[data-sport] .board-hero .sponsor-cta { color: #fff; }
+[data-sport] .board-hero .sponsor-mark { background: var(--sport-accent); color: var(--sport-accent-ink); }
 [data-sport] .board-hero .live { color: #ffb4ad; }
 [data-sport] .board-hero .btn-secondary { background: rgb(0 0 0 / .35); color: #fff; border-color: rgb(255 255 255 / .35); backdrop-filter: blur(6px); }
 [data-sport] .emblem { width: 26px; height: 26px; flex: none; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .4)); }

@@ -473,10 +473,15 @@ button.list-row:disabled { cursor: default; color: var(--ink-3); }
 .hero-stat-label { font-size: var(--fs-sm); color: var(--ink-3); }
 
 /* Sponsor slot: one per board, designed in, never louder than the content */
-.sponsor { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--ink-2); font-size: var(--fs-sm); text-decoration: none; }
-.sponsor-label { font-size: var(--fs-xs); color: var(--ink-3); }
-.sponsor-name { font-weight: 600; color: var(--ink); }
-.sponsor-logo { width: 36px; height: 36px; border-radius: var(--radius-sm); object-fit: contain; background: var(--surface-2); flex: none; }
+/* The organizer's sponsor: a billboard, not a footnote. Logo (or initial), eyebrow, big name, a Visit cue when it links. */
+.sponsor { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink-2); font-size: var(--fs-sm); text-decoration: none; }
+.sponsor-text { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.sponsor-label { font-size: var(--fs-xs); color: var(--ink-3); letter-spacing: .12em; text-transform: uppercase; font-weight: 600; }
+.sponsor-name { font: 700 1.25rem/1.1 var(--font-display); color: var(--ink); overflow: hidden; text-overflow: ellipsis; }
+.sponsor-logo { width: 48px; height: 48px; border-radius: var(--radius-sm); object-fit: contain; background: #fff; flex: none; padding: 2px; }
+.sponsor-mark { width: 48px; height: 48px; border-radius: var(--radius-sm); flex: none; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink, #fff); font: 700 1.375rem/1 var(--font-display); }
+.sponsor-cta { display: inline-flex; align-items: center; gap: 2px; font-weight: 600; color: var(--accent); white-space: nowrap; }
+.sponsor-cta .icon { width: 16px; height: 16px; }
 
 /* ── Board tab (Phase 1): you, now, the grid ──────────────────────────── */
 .req-row { align-items: flex-start; flex-wrap: wrap; }

@@ -41,6 +41,26 @@ appears in the admin editor, and it's sold **per event**:
 - **What:** a one-time **$2.99–$4.99 per board per event** that an admin can choose to pay to remove banners and sponsors from their board. The app stays free; this is opt-in.
 - **Apple's cut:** on iOS this must be an in-app purchase, and Apple keeps 15% under its Small Business Program.
 
+## More ways to earn, ranked by fit (added Dec 2026)
+
+Everything below keeps the app free to use and keeps pool money out of it.
+
+| Idea | What it is | Why it fits | Effort |
+|---|---|---|---|
+| **Sponsor upgrade for organizers** | The "Presented by" billboard is free. Sell a **Featured sponsor** tier ($20–$50 per board-event, web checkout): logo on the share preview image, a second line of copy, a tap-through stat report emailed to the sponsor after the event. | The pizza place that donated is already in the product; the organizer asks them for $25 to cover it. Warmest lead we have. | Small: a flag on the board, Stripe Checkout link, one email. |
+| **Season packages for local businesses** | One business sponsors every board an organizer runs for a season, or every board in a school or league (an admin "organization" grouping). | Youth-sports fundraisers run several pools a year; sponsors want a season, not a game. | Medium: organizations, invoicing. |
+| **Branded boards for businesses** | A bar, restaurant or dealership runs its own public squares board (no money, prizes they supply) with their logo, colors and an offer on every square. Priced per event, $100–$500. | Businesses already do Super Bowl squares on paper. We are the tool and the audience in one. | Small: it is a themed board plus a "prize sponsor" field. Needs the no-money rule stated clearly. |
+| **Printable and digital keepsakes** | Season recap: a printable poster of the final grid with winners, and a "Winner" share card. Free with a sponsor logo, or $3–$5 clean. | Turns the result into a souvenir and a social post that advertises the app. | Small: print CSS exists; add a share image route. |
+| **Affiliate gear and tickets** | Fanatics (Impact) links next to teams after a result; SeatGeek or StubHub for upcoming games listed in "Coming up". | Low effort, on-brand, no sportsbooks. | Small. |
+| **"Coming up" placements** | A sponsor line inside the Coming up card and on the empty-state of My boards ("Set up your Super Bowl board, presented by …"). | The highest-intent moment: an organizer about to create a board. | Small: reuse HOUSE_ADS with a placement field. |
+| **Push notification sponsor** | "Numbers are in" and "You won" pushes carry a one-line sponsor credit when the board has a featured sponsor. | Pushes are opened at a far higher rate than banners. | Small, once push is confirmed working. |
+| **Ad-free board (IAP)** | Already planned above; price it as a tip ("Keep the board clean, $2.99"). | Opt-in, honest, Apple-compliant. | Medium: StoreKit through Capacitor. |
+| **White-label for leagues and media** | A league, radio station or team shop runs boards under its own name and domain for a flat annual fee. | Recurring revenue from a handful of accounts, not thousands of users. | Large: multi-tenant theming, custom domain on the Worker. |
+| **Data we can sell without selling users** | Aggregate, anonymous reach numbers in the "Advertise with us" page (boards per state, views per event). Never personal data. | It is what makes every sponsor sale credible. | Small: `GET /api/ads/stats` already counts it. |
+
+Not pursued: sportsbook or casino affiliates and ads (App Store 5.3, audience fit), paid entry or
+pool payouts (regulated money movement), selling or sharing user data.
+
 ## What we won't do
 - **Pool money:** no charging to join a board, and no collecting, holding or paying out pool money. That's regulated money movement and would turn the app into gambling under App Store rule 5.3.
 - **Data:** no selling or sharing user data, and no tracking across apps.

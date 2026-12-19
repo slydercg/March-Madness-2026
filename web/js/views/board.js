@@ -6,7 +6,7 @@ import { api, mediaUrl } from '../api.js';
 import { html, mount } from '../html.js';
 import {
   money, unitName, axes, fmtDayLong, fmtTime, dayKey, relTime, openSheet, closeSheet, toast,
-  tabIcons, sportIcons, emblem, liveDot, errorText,
+  tabIcons, sportIcons, emblem, liveDot, errorText, chevronIcon,
 } from '../ui.js';
 import { boardEvent } from '../events.js';
 import { applyTeamColor } from '../color.js';
@@ -129,7 +129,7 @@ function shell(state) {
 function sponsorSlot(b) {
   const sp = b.sponsor;
   if (!sp) return '';
-  const inner = html`${sp.logo ? html`<img class="sponsor-logo" src="${mediaUrl(sp.logo)}" alt="" width="36" height="36" loading="lazy">` : ''}<span class="sponsor-label">Presented by</span><span class="sponsor-name">${sp.name}</span>`;
+  const inner = html`${sp.logo ? html`<img class="sponsor-logo" src="${mediaUrl(sp.logo)}" alt="" width="48" height="48" loading="lazy">` : html`<span class="sponsor-mark" aria-hidden="true">${(sp.name || '?').trim().charAt(0).toUpperCase()}</span>`}<span class="sponsor-text"><span class="sponsor-label">Presented by</span><span class="sponsor-name">${sp.name}</span></span>${sp.url ? html`<span class="sponsor-cta">Visit ${chevronIcon()}</span>` : ''}`;
   return sp.url
     ? html`<a class="sponsor" href="${sp.url}" target="_blank" rel="sponsored noopener noreferrer" data-ad-unit="sponsor:${b.id}">${inner}</a>`
     : html`<p class="sponsor" data-ad-unit="sponsor:${b.id}">${inner}</p>`;
@@ -797,7 +797,7 @@ function resultLine(r) {
 function moneyTab() {
   return html`${standingsTab()}
     <h2 class="list-label">Payouts</h2>${payoutsTab()}
-    ${view.role === 'admin' ? html`<h2 class="list-label">Activity</h2>${activityTab()}` : ''}`;
+    ${view.role === 'admin' && !shareToken ? html`<h2 class="list-label">Activity</h2>${activityTab()}` : ''}`;
 }
 
 function standingsTab() {
