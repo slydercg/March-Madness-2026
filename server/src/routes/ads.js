@@ -20,6 +20,8 @@ export function adsRoutes({ boards, adStats }) {
       client: z.enum(['web', 'native']).default('web'),
     }), req.query);
     res.set('Cache-Control', 'private, no-store');
+    // A board whose organizer bought the ad-free upgrade shows nothing in the slot, to anyone.
+    if (board && boards.get(board)?.adFree) return res.json({ unit: null });
     res.json({ unit: pickUnit({ event, boardId: board || '', client }) });
   });
 

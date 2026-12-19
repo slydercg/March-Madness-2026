@@ -8,7 +8,7 @@ import {
   confirmDialog, errorText,
 } from '../ui.js';
 import { boardEvent, eventSelect, eventList, eventLine, findEvent, rememberEvent } from '../events.js';
-import { shareLink, copyText, haptic } from '../native.js';
+import { shareLink, copyText, haptic, canBuyNative, nativePrice, buyNative, finishPurchase, unfinishedPurchases } from '../native.js';
 import { refreshUser } from '../app.js';
 import { applyTeamColor } from '../color.js';
 import { parseNameList, placeNames, findDuplicates, mergeSpellings, filledCount, openCount, wontFitMessage, qrSvg, loadQr, shareMessage } from '../setup.js';
@@ -59,6 +59,101 @@ async function load(id) {
     requests: res.requests || { pending: [], recent: [] },
   };
   resetDraft();
+  loadUpgrade(id);
+}
+
+// ── Ad-free upgrade (docs/PURCHASES.md) ────────────────────────────────────
+// Status comes separately so a slow or failing lookup never holds the editor. On the website
+// the Stripe return visit carries ?checkout=<session> before the hash; confirm it once, then
+// drop it from the address bar so a reload does not confirm again.
+let upgrade = null;    // { adFree, price, web: {available}, ios: {available, productId}, purchases }
+let upgradeBusy = false;
+async function loadUpgrade(id) {
+  upgrade = null;
+  try { upgrade = await api(`/admin/boards/${encodeURIComponent(id)}/upgrade`); } catch { upgrade = { unavailable: true }; }
+  if (upgrade && !upgrade.unavailable && upgrade.ios?.available && canBuyNative() && !upgrade.adFree) {
+    const price = await nativePrice(upgrade.ios.productId);
+    if (price) upgrade.price = price;
+  }
+  const el = document.getElementById('upgrade-card');
+  if (el && data && data.board.id === id) mount(el, upgradeCardBody());
+  if (!data || data.board.id !== id) return;
+  const pending = new URLSearchParams(location.search).get('checkout');
+  if (pending && /^cs_/.test(pending) && !data.board.adFree) {
+    history.replaceState(null, '', location.pathname + location.hash);
+    try {
+      const r = await api(`/admin/boards/${encodeURIComponent(id)}/upgrade/confirm`, { method: 'POST', body: { sessionId: pending } });
+      applyUpgrade(r);
+      toast(r.adFree ? 'Thanks! This board is now ad-free.' : 'The payment hasn’t gone through yet. If you paid, it will show here within a minute.', r.adFree ? 'success' : 'info');
+    } catch (err) { toast(errorText(err), 'error'); }
+  } else if (canBuyNative() && !data.board.adFree) {
+    // A purchase the app paid for but never got to confirm (offline, app closed): finish it now.
+    for (const t of await unfinishedPurchases()) {
+      if (String(t.appAccountToken || '').toLowerCase() === id.toLowerCase()) await confirmApple(id, t.transactionId, true);
+    }
+  }
+}
+
+function applyUpgrade(r) {
+  if (!r) return;
+  upgrade = { ...(upgrade || {}), ...r };
+  if (r.adFree && data) { data.board.adFree = true; data.board.adFreeAt = r.adFreeAt || new Date().toISOString(); }
+  const el = document.getElementById('upgrade-card');
+  if (el) mount(el, upgradeCardBody());
+}
+
+function upgradeCard() {
+  return html`<div class="card" id="upgrade-card">${upgradeCardBody()}</div>`;
+}
+
+function upgradeCardBody() {
+  const b = data.board;
+  if (b.adFree) {
+    return html`
+      <div class="card-head"><h2 class="card-title">Ad-free board</h2><span class="pill is-ok">On</span></div>
+      <p class="hint">Nobody sees ads on this board, and its poster and winner card carry no Squares Pool credit line. Your sponsor line stays exactly as you set it. Thank you for supporting the app.</p>`;
+  }
+  const u = upgrade;
+  const native = canBuyNative();
+  const can = u && !u.unavailable && (native ? u.ios?.available : u.web?.available);
+  return html`
+    <div class="card-head"><h2 class="card-title">Ad-free board</h2>${u && !u.unavailable ? html`<span class="muted num">${u.price}</span>` : ''}</div>
+    <p class="hint">Squares Pool is free and runs a small ad on each board page. A one-time purchase turns ads off on this board for everyone who opens it and removes the Squares Pool credit from its keepsakes. It never touches the pool’s money.</p>
+    ${!u ? html`<p class="muted">Checking…</p>`
+      : can ? html`<button class="btn btn-secondary btn-sm" data-action="buy-adfree" ${upgradeBusy ? 'disabled' : ''}>${upgradeBusy ? 'One moment…' : `Remove ads · ${u.price}`}</button>
+          ${native ? html`<p class="hint">Billed through the App Store.</p>` : html`<p class="hint">Secure checkout by Stripe. Works for this board only.</p>`}`
+      : html`<p class="muted">Not available yet on ${native ? 'the app' : 'the website'}. Check back soon.</p>`}`;
+}
+
+async function buyAdFree() {
+  const id = data.board.id;
+  if (upgradeBusy) return;
+  upgradeBusy = true; applyUpgrade({});
+  try {
+    if (canBuyNative()) {
+      const r = await buyNative(upgrade.ios.productId, id);
+      if (r.state === 'purchased' && r.transactionId) await confirmApple(id, r.transactionId);
+      else if (r.state === 'pending') toast('Your purchase is waiting for approval. The board turns ad-free once it goes through.');
+    } else {
+      const r = await api(`/admin/boards/${encodeURIComponent(id)}/upgrade/checkout`, { method: 'POST', body: {} });
+      if (r.url) { location.href = r.url; return; }
+      throw new Error('Checkout did not open. Please try again.');
+    }
+  } catch (err) {
+    toast(errorText(err), 'error');
+  } finally {
+    upgradeBusy = false; applyUpgrade({});
+  }
+}
+
+async function confirmApple(id, transactionId, quiet = false) {
+  try {
+    const r = await api(`/admin/boards/${encodeURIComponent(id)}/upgrade/apple`, { method: 'POST', body: { transactionId: String(transactionId) } });
+    applyUpgrade(r);
+    if (r.adFree) { await finishPurchase(transactionId); if (!quiet) { toast('Thanks! This board is now ad-free.', 'success'); haptic('success'); } }
+  } catch (err) {
+    if (!quiet) toast(`${errorText(err)} The purchase is kept on this device; open the board again to retry.`, 'error');
+  }
 }
 
 function resetDraft() {
@@ -660,6 +755,8 @@ function tpl() {
 
       ${lookCard()}
 
+      ${upgradeCard()}
+
       <div class="card">
         <div class="card-head"><h2 class="card-title">Admins</h2><span class="muted">${data.admins.length} of 2</span></div>
         <ul class="list">
@@ -993,6 +1090,8 @@ export async function onAction(action, el, ctx) {
   const id = data.board.id;
   if (action === 'check-feed') {
     await loadFeed(true);
+  } else if (action === 'buy-adfree') {
+    await buyAdFree();
   } else if (action === 'save' || action === 'retry-save') {
     saveTries = 0; await changedNow();
   } else if (action === 'draw') {

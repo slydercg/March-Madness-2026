@@ -220,6 +220,26 @@ export const MIGRATIONS = [
   `
   ALTER TABLE boards ADD COLUMN theme TEXT;
   `,
+  // v14: paid upgrades (docs/PURCHASES.md). One row per completed purchase, keyed by the
+  // provider's own id so a webhook and a return visit never grant twice. ad_free_at on the
+  // board is the switch the rest of the app reads.
+  `
+  CREATE TABLE purchases (
+    id TEXT PRIMARY KEY,
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    user_id TEXT,
+    product TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    amount_cents INTEGER,
+    currency TEXT,
+    environment TEXT,
+    created_at TEXT NOT NULL,
+    UNIQUE (provider, external_id)
+  );
+  CREATE INDEX purchases_board ON purchases(board_id);
+  ALTER TABLE boards ADD COLUMN ad_free_at TEXT;
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,

@@ -13,6 +13,8 @@ import { createPushService } from './services/push.js';
 import { pushRoutes } from './routes/push.js';
 import { reportRoutes } from './routes/report.js';
 import { adsRoutes } from './routes/ads.js';
+import { purchaseRoutes, stripeWebhookRoutes } from './routes/purchases.js';
+import { createPurchases } from './services/purchases.js';
 import { statusRoutes } from './routes/status.js';
 import { createAdStats } from './services/ads.js';
 import { createDiskMedia, mediaHeaders, KEY_RE } from './services/media.js';
@@ -30,9 +32,11 @@ function defaultMedia() {
 }
 
 export function createApp({ db, tournament = createFeedService(), webRoot, captcha = createCaptcha(),
-  mail = createMailer(), push = createPushService({ db, tournament }), report = null, media = defaultMedia(), statusExtras = null }) {
+  mail = createMailer(), push = createPushService({ db, tournament }), report = null, media = defaultMedia(), statusExtras = null,
+  purchases = null }) {
   const app = express();
   const boards = createBoardStore(db, tournament);
+  purchases ??= createPurchases(db);
   const adStats = createAdStats(db);
   app.locals.push = push;
   app.locals.boards = boards;
@@ -99,12 +103,17 @@ export function createApp({ db, tournament = createFeedService(), webRoot, captc
     res.json({ webcredentials: { apps: [appId] } });
   });
 
+  // Provider webhooks come from other servers, without our CSRF header: verified by signature
+  // instead, over the raw body, and mounted ahead of the guard.
+  app.use('/api/webhooks', limiters.api, express.json({ limit: '256kb', verify: (req, _res, buf) => { req.rawBody = buf.toString('utf8'); } }),
+    stripeWebhookRoutes({ purchases }));
   app.use('/api', limiters.api, express.json({ limit: '64kb' }), authenticate(db), csrfGuard);
   app.use('/api/auth', authRoutes({ db, boards, captcha, mail }));
   app.use('/api', pushRoutes({ push }));
   app.use('/api', reportRoutes({ report }));
   app.use('/api', boardRoutes({ db, boards, tournament, push, adStats, media }));
   app.use('/api', adsRoutes({ boards, adStats }));
+  app.use('/api', purchaseRoutes({ boards, purchases }));
   app.use('/api', statusRoutes({ db, tournament, mail, push, extras: statusExtras }));
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'not_found', 'Not found.')));
 
