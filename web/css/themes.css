@@ -99,8 +99,47 @@
 }
 [data-sport="gridiron"] .yardnums { position: absolute; left: 0; right: 0; bottom: 6px; display: flex; justify-content: space-around; font: 700 1.5rem/1 var(--font-num); color: rgb(255 255 255 / .35); letter-spacing: .06em; pointer-events: none; z-index: -1; }
 
+/* ── Diamond (baseball): outfield grass, infield dirt arc, white baselines, red stitching ── */
+[data-sport="diamond"] {
+  --sport-accent: #d7263d; --sport-accent-ink: #fff; --sport-digit: #ffd166; --sport-money: #2f9e5a;
+  --sport-axis: #1a3a22; --sport-axis-ink: #ffffff; --sport-axis-ink-2: #b7d2bd; --sport-axis-line: #27552f;
+  --sport-bg:
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0) 0 26px, rgb(255 255 255 / .05) 26px 52px),
+    linear-gradient(180deg, #3f9a4e, #358a44);
+  --sport-lines:
+    radial-gradient(circle at 50% 100%, rgb(255 255 255 / .9) 0 7px, transparent 8px),
+    radial-gradient(ellipse 34% 60% at 50% 100%, rgb(150 92 48 / .95) 0 60%, rgb(201 141 86 / .95) 61% 100%, transparent 101%),
+    linear-gradient(45deg, transparent calc(50% - 2px), rgb(255 255 255 / .9) calc(50% - 2px) calc(50% + 2px), transparent calc(50% + 2px)) 0 0 / 100% 200% no-repeat,
+    linear-gradient(-45deg, transparent calc(50% - 2px), rgb(255 255 255 / .9) calc(50% - 2px) calc(50% + 2px), transparent calc(50% + 2px)) 0 0 / 100% 200% no-repeat,
+    radial-gradient(ellipse 48% 86% at 50% 100%, transparent 0 98%, rgb(201 141 86 / .9) 98% 100%, transparent 101%);
+}
+:root[data-theme="dark"] [data-sport="diamond"] {
+  --sport-bg:
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0) 0 26px, rgb(255 255 255 / .04) 26px 52px),
+    linear-gradient(180deg, #24602f, #1d5128);
+}
+
+/* ── Pitch (soccer): mown stripes, the penalty area and goal mouth, lime accent ─────────── */
+[data-sport="pitch"] {
+  --sport-accent: #d4ff3f; --sport-accent-ink: #10260f; --sport-digit: #e2ff6a; --sport-money: #2f9e5a;
+  --sport-axis: #0f3d1c; --sport-axis-ink: #ffffff; --sport-axis-ink-2: #b3d1b8; --sport-axis-line: #1c5b2c;
+  --sport-bg: repeating-linear-gradient(90deg, #3c9b4f 0 12.5%, #35904a 12.5% 25%);
+  --sport-lines:
+    linear-gradient(0deg, rgb(255 255 255 / .9) 0 3px, transparent 3px),
+    linear-gradient(90deg, transparent calc(50% - 32% - 2px), rgb(255 255 255 / .85) calc(50% - 32% - 2px) calc(50% - 32%), transparent calc(50% - 32%)) 0 100% / 100% 62% no-repeat,
+    linear-gradient(90deg, transparent calc(50% + 32%), rgb(255 255 255 / .85) calc(50% + 32%) calc(50% + 32% + 2px), transparent calc(50% + 32% + 2px)) 0 100% / 100% 62% no-repeat,
+    linear-gradient(0deg, transparent 0 calc(62% - 2px), rgb(255 255 255 / .85) calc(62% - 2px) 62%, transparent 62%) 18% 0 / 64% 100% no-repeat,
+    linear-gradient(90deg, transparent calc(50% - 13% - 2px), rgb(255 255 255 / .85) calc(50% - 13% - 2px) calc(50% - 13%), transparent calc(50% - 13%)) 0 100% / 100% 26% no-repeat,
+    linear-gradient(90deg, transparent calc(50% + 13%), rgb(255 255 255 / .85) calc(50% + 13%) calc(50% + 13% + 2px), transparent calc(50% + 13% + 2px)) 0 100% / 100% 26% no-repeat,
+    linear-gradient(0deg, transparent 0 calc(26% - 2px), rgb(255 255 255 / .85) calc(26% - 2px) 26%, transparent 26%) 37% 0 / 26% 100% no-repeat,
+    radial-gradient(circle at 50% 70%, rgb(255 255 255 / .9) 0 3px, transparent 4px);
+}
+:root[data-theme="dark"] [data-sport="pitch"] {
+  --sport-bg: repeating-linear-gradient(90deg, #22642f 0 12.5%, #1d5a2a 12.5% 25%);
+}
+
 /* Theme picker in the editor's Look card. */
-.theme-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--s2); margin: 0; padding: 0; border: 0; }
+.theme-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--s2); margin: 0; padding: 0; border: 0; }
 .theme-pick { position: relative; display: grid; gap: var(--s1); padding: var(--s2); border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; background: var(--surface); }
 .theme-pick input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
 .theme-pick:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -108,6 +147,8 @@
 .theme-pick-swatch { height: 34px; border-radius: var(--radius-sm); background: var(--line); }
 .theme-pick-swatch[data-pick="court"] { background: linear-gradient(90deg, #c88b4f, #d9a066 38%, #c48748 62%, #d39b60); }
 .theme-pick-swatch[data-pick="gridiron"] { background: repeating-linear-gradient(90deg, #2f8a3f 0 25%, #2a7c38 25% 50%), #2f8a3f; }
+.theme-pick-swatch[data-pick="diamond"] { background: radial-gradient(ellipse 60% 90% at 50% 100%, #c98d56 0 60%, transparent 61%), #3f9a4e; }
+.theme-pick-swatch[data-pick="pitch"] { background: linear-gradient(0deg, transparent 0 calc(60% - 2px), #fff calc(60% - 2px) 60%, transparent 60%) 25% 0 / 50% 100% no-repeat, repeating-linear-gradient(90deg, #3c9b4f 0 25%, #35904a 25% 50%); }
 .theme-pick-swatch[data-pick="auto"] { background: linear-gradient(90deg, #d9a066 0 50%, #2f8a3f 50%); }
 .theme-pick-swatch[data-pick="classic"] { background: linear-gradient(90deg, var(--bg) 0 50%, var(--surface-2, var(--surface)) 50%); border: 1px solid var(--line); }
 .theme-pick b { font-size: var(--fs-sm); }

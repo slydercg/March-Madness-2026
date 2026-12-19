@@ -350,10 +350,12 @@ function dupWarning() {
 // ── Look: team color and sponsor (allowed after the lock) ─────────────────
 // Board themes (css/themes.css). Auto follows the event's sport.
 const THEMES = [
-  ['auto', 'Match the sport', 'Court for basketball, field for football'],
+  ['auto', 'Match the sport', 'Court, field, diamond or pitch, by the event'],
   ['classic', 'Classic', 'Plain, team color only'],
   ['court', 'Court', 'Hardwood and painted lines'],
   ['gridiron', 'Gridiron', 'Turf, yard lines and gold'],
+  ['diamond', 'Diamond', 'Infield dirt, grass and baselines'],
+  ['pitch', 'Pitch', 'Striped turf and the penalty box'],
 ];
 function lookCard() {
   const b = data.board;

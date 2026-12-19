@@ -287,6 +287,8 @@ test('board look: team color and sponsor validate, survive the lock, and reach t
   assert.equal((await look({ theme: 'neon' })).status, 400);
   assert.equal((await look({ theme: 'court' })).status, 200);
   assert.equal((await call('GET', `/api/boards/${boardId}/view`, { token: adminA })).json.board.theme, 'court');
+  assert.equal((await look({ theme: 'diamond' })).status, 200);
+  assert.equal((await look({ theme: 'pitch' })).status, 200);
   assert.equal((await look({ theme: 'auto' })).status, 200);
   assert.equal((await call('GET', `/api/boards/${boardId}/view`, { token: adminA })).json.board.theme, 'auto');
   assert.equal((await look({ sponsor: { name: 'Pizza Co', url: 'javascript:alert(1)' } })).status, 400);
