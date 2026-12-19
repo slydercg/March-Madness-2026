@@ -84,7 +84,7 @@ async function loadUpgrade(id) {
     try {
       const r = await api(`/admin/boards/${encodeURIComponent(id)}/upgrade/confirm`, { method: 'POST', body: { sessionId: pending } });
       applyUpgrade(r);
-      toast(r.adFree ? 'Thanks! This board is now ad-free.' : 'The payment hasn’t gone through yet. If you paid, it will show here within a minute.', r.adFree ? 'success' : 'info');
+      toast(r.adFree ? (r.product === 'branded_board' ? 'Thanks! This board is activated.' : 'Thanks! This board is now ad-free.') : 'The payment hasn’t gone through yet. If you paid, it will show here within a minute.', r.adFree ? 'success' : 'info');
     } catch (err) { toast(errorText(err), 'error'); }
   } else if (canBuyNative() && !data.board.adFree) {
     // A purchase the app paid for but never got to confirm (offline, app closed): finish it now.
@@ -98,6 +98,7 @@ function applyUpgrade(r) {
   if (!r) return;
   upgrade = { ...(upgrade || {}), ...r };
   if (r.adFree && data) { data.board.adFree = true; data.board.adFreeAt = r.adFreeAt || new Date().toISOString(); }
+  if (r.activated === true && data) { data.board.branded = true; const ban = document.querySelector('.editor > .banner-preview'); if (ban) ban.remove(); }
   const el = document.getElementById('upgrade-card');
   if (el) mount(el, upgradeCardBody());
 }
@@ -108,6 +109,7 @@ function upgradeCard() {
 
 function upgradeCardBody() {
   const b = data.board;
+  if (branded()) return brandedUpgradeBody();
   if (b.adFree) {
     return html`
       <div class="card-head"><h2 class="card-title">Ad-free board</h2><span class="pill is-ok">On</span></div>
@@ -123,6 +125,43 @@ function upgradeCardBody() {
       : can ? html`<button class="btn btn-secondary btn-sm" data-action="buy-adfree" ${upgradeBusy ? 'disabled' : ''}>${upgradeBusy ? 'One moment…' : `Remove ads · ${u.price}`}</button>
           ${native ? html`<p class="hint">Billed through the App Store.</p>` : html`<p class="hint">Secure checkout by Stripe. Works for this board only.</p>`}`
       : html`<p class="muted">Not available yet on ${native ? 'the app' : 'the website'}. Check back soon.</p>`}`;
+}
+
+// Branded boards are activated per event on the website; activation includes ad-free.
+function brandedUpgradeBody() {
+  const b = data.board;
+  if (b.branded) {
+    return html`
+      <div class="card-head"><h2 class="card-title">Branded board</h2><span class="pill is-ok">Active</span></div>
+      <p class="hint">This board is activated for this event: no preview notice, no ads, and keepsakes without the Squares Pool credit. Thank you.</p>`;
+  }
+  const u = upgrade;
+  const info = u && !u.unavailable ? u.branded : null;
+  const native = canBuyNative();
+  const can = info && info.web && info.web.available && !native;
+  return html`
+    <div class="card-head"><h2 class="card-title">Branded board</h2>${info ? html`<span class="muted num">${info.price} per event</span>` : ''}</div>
+    <p class="hint">Set up and preview for free. Activating removes the “Preview” notice for everyone who opens the board, turns ads off and gives clean keepsakes. One activation covers this board for its event.</p>
+    ${!u ? html`<p class="muted">Checking…</p>`
+      : native ? html`<p class="muted">Activate from the website: open this board at playsquarespool.com and use this card there.</p>`
+      : can ? html`<button class="btn btn-primary btn-sm" data-action="buy-branded" ${upgradeBusy ? 'disabled' : ''}>${upgradeBusy ? 'One moment…' : `Activate · ${info.price}`}</button>
+          <p class="hint">Secure checkout by Stripe. A receipt is emailed to you.</p>`
+      : html`<p class="muted">Activation isn’t available yet. Check back soon.</p>`}`;
+}
+
+async function buyBranded() {
+  const id = data.board.id;
+  if (upgradeBusy) return;
+  upgradeBusy = true; applyUpgrade({});
+  try {
+    const r = await api(`/admin/boards/${encodeURIComponent(id)}/upgrade/checkout`, { method: 'POST', body: { product: 'branded_board' } });
+    if (r.url) { location.href = r.url; return; }
+    throw new Error('Checkout did not open. Please try again.');
+  } catch (err) {
+    toast(errorText(err), 'error');
+  } finally {
+    upgradeBusy = false; applyUpgrade({});
+  }
 }
 
 async function buyAdFree() {
@@ -177,6 +216,7 @@ export async function render({ params, state }) {
 }
 
 const locked = () => !!data.board.locked;
+const branded = () => data.board.kind === 'branded';
 
 // Payouts keyed exactly by the event's payout units (the server rejects any other keys).
 const RULES = [
@@ -382,7 +422,7 @@ function steps() {
   return [
     { id: 'event', label: 'Event and game', done: true,
       detail: game ? `${game.roundLabel || 'Game'} · ${game.teams}` : (b.seasonLabel || e.name) },
-    { id: 'payouts', label: 'Payouts', done: pool > 0, detail: pool > 0 ? `${money(pool)} pool` : 'No payouts set' },
+    { id: 'payouts', label: branded() ? 'Prizes' : 'Payouts', done: pool > 0, detail: pool > 0 ? (branded() ? `${money(pool)} in prizes` : `${money(pool)} pool`) : (branded() ? 'No prizes set' : 'No payouts set') },
     { id: 'names', label: 'Names', done: filled === 100, detail: `${filled}/100 sold` },
     { id: 'draw', label: 'Draw numbers', done: !!b.winDigits, detail: b.winDigits ? (drawnAt() ? `Drawn ${fmtDateTime(drawnAt())}` : 'Entered by hand') : 'Not drawn yet' },
     { id: 'share', label: 'Share', done: live > 0, detail: live ? `${live} link${live === 1 ? '' : 's'} out` : 'No links yet' },
@@ -458,7 +498,7 @@ function lookCard() {
   const sp = b.sponsor || {};
   return html`
     <form class="card look" data-form="look" id="look-card" novalidate>
-      <h2 class="card-title">Look: color, theme and sponsor</h2>
+      <h2 class="card-title">${branded() ? 'Look: color, theme and business' : 'Look: color, theme and sponsor'}</h2>
       <p class="hint">The color carries your board for everyone who opens it. Any color works; text is adjusted so it stays easy to read.</p>
       <fieldset class="swatches"><legend class="sr-only">Team color</legend>
         <label class="swatch is-none ${cur ? '' : 'is-on'}"><input type="radio" name="teamColor" value="" ${cur ? '' : 'checked'}><span>Default</span></label>
@@ -473,12 +513,12 @@ function lookCard() {
         ${THEMES.map(([val, label, note]) => html`<label class="theme-pick"><input type="radio" name="theme" value="${val}" ${(b.theme || 'auto') === val ? 'checked' : ''}><span class="theme-pick-swatch" data-pick="${val}"></span><b>${label}</b><span class="muted">${note}</span></label>`)}
       </fieldset>
       <p class="hint">The theme paints the top of the board and the grid’s edges for everyone. Names and squares stay plain so they are easy to read.</p>
-      <label class="field"><span>Presented by (optional)</span>
-        <input name="sponsorName" maxlength="40" value="${sp.name || ''}" placeholder="e.g. Tony’s Pizza"></label>
-      <label class="field"><span>Sponsor website (optional)</span>
+      <label class="field"><span>${branded() ? 'Business name' : 'Presented by (optional)'}</span>
+        <input name="sponsorName" maxlength="40" value="${sp.name || ''}" placeholder="e.g. Tony’s Pizza" ${branded() ? 'required' : ''}></label>
+      <label class="field"><span>${branded() ? 'Business website (optional)' : 'Sponsor website (optional)'}</span>
         <input name="sponsorUrl" type="text" maxlength="200" value="${sp.url || ''}" placeholder="tonyspizza.com" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="look-error"></label>
       <p class="field-error" id="look-error" role="alert" hidden></p>
-      <p class="hint">Shown as one “Presented by” line at the top of the board. You can change this after the board locks.</p>
+      <p class="hint">${branded() ? 'Shown as “Brought to you by” at the top of the board, with the logo below.' : 'Shown as one “Presented by” line at the top of the board.'} You can change this after the board locks.</p>
       ${sp.name ? html`
         <div class="logo-row">
           ${sp.logo ? html`<img class="sponsor-logo logo-preview" src="${mediaUrl(sp.logo)}" alt="Current sponsor logo" width="36" height="36">` : html`<span class="sponsor-logo logo-empty" aria-hidden="true"></span>`}
@@ -622,6 +662,35 @@ function requestsCard() {
     </div>`;
 }
 
+// ── Branded boards: what the business says on the board (docs/BRANDED.md) ──
+function brandCard() {
+  const br = data.board.brand || { offer: '', prizes: {}, cta: null, terms: '' };
+  const biz = data.board.sponsor ? data.board.sponsor.name : 'the business';
+  return html`
+    <form class="card" data-form="brand" id="brand-card" novalidate>
+      <h2 class="card-title">Business &amp; prizes</h2>
+      <p class="hint">A branded board collects no money: squares are free, ${biz} supplies the prizes, and the board says so. Fill in what every square gets and what each round wins.</p>
+      <label class="field"><span>Offer on every square (optional)</span>
+        <input name="offer" maxlength="140" value="${br.offer || ''}" placeholder="e.g. Every square gets 10% off your next visit"></label>
+      <p class="list-title">Prizes by round</p>
+      <div class="brand-prizes">
+        ${units().map((u) => html`<label class="brand-prize"><span class="muted">${u.label}</span>
+          <input class="prize-in" name="prize:${u.key}" maxlength="80" value="${(br.prizes || {})[String(u.key)] || ''}" placeholder="e.g. $50 gift card"></label>`)}
+      </div>
+      <p class="hint">Shown next to each round on the board and on the winner card. Leave a round blank to show its dollar value only.</p>
+      <div class="brand-prize">
+        <label class="field"><span>Button text (optional)</span>
+          <input name="ctaLabel" maxlength="24" value="${br.cta ? br.cta.label : ''}" placeholder="e.g. Book a table"></label>
+        <label class="field"><span>Button link</span>
+          <input name="ctaUrl" type="text" maxlength="200" value="${br.cta ? br.cta.url : ''}" placeholder="tonyspizza.com/squares" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+      </div>
+      <label class="field"><span>Your fine print (optional)</span>
+        <input name="terms" maxlength="240" value="${br.terms || ''}" placeholder="e.g. One prize per person. Must be 21+ to claim."></label>
+      <p class="field-error" id="brand-error" role="alert" hidden></p>
+      <button class="btn btn-secondary btn-sm" type="submit">Save business details</button>
+    </form>`;
+}
+
 function paymentsCard() {
   const p = data.payments;
   const owing = p ? p.people.filter((x) => x.paid < x.squares).length : 0;
@@ -650,6 +719,8 @@ function tpl() {
       ${locked()
         ? html`<p class="banner banner-strong">Locked at ${sw()}${b.tipoff ? ` (${fmtDayLong(b.tipoff)})` : ''}. Names, numbers and payouts can no longer change.</p>`
         : html`<p class="banner">You can edit until ${sw()}${b.tipoff ? html`: ${fmtDayLong(b.tipoff)}, ${fmtTime(b.tipoff)}` : ''}. After that the board locks for everyone, including admins.</p>`}
+
+      ${branded() && !data.board.branded ? html`<p class="banner banner-preview">Preview board. Everyone who opens it sees a “Preview” notice until you activate it (see Branded board below).</p>` : ''}
 
       ${locked() ? '' : setupCard()}
 
@@ -703,8 +774,8 @@ function tpl() {
       ${requestsCard()}
 
       <div class="card" id="step-payouts">
-        <h2 class="card-title">Payouts</h2>
-        <p class="hint">${payoutHint()}</p>
+        <h2 class="card-title">${branded() ? 'Prize values' : 'Payouts'}</h2>
+        <p class="hint">${branded() ? 'The dollar value of each round’s prize (a $50 gift card is 50). Describe the prizes themselves in the Business & prizes card below; the values add up to what the board is worth.' : payoutHint()}</p>
         <ul class="payout-edit">
           ${units().map((u) => {
             const rk = u.key;
@@ -730,10 +801,10 @@ function tpl() {
             </li>`;
           })}
         </ul>
-        <div class="total-row"><span>${hasRules() ? 'Total pool (up to)' : 'Total pool'}</span><span class="num" id="pool-total">${money(poolTotal())}</span></div>
+        <div class="total-row"><span>${branded() ? (hasRules() ? 'Prizes worth (up to)' : 'Prizes worth') : hasRules() ? 'Total pool (up to)' : 'Total pool'}</span><span class="num" id="pool-total">${money(poolTotal())}</span></div>
       </div>
 
-      ${paymentsCard()}
+      ${branded() ? brandCard() : paymentsCard()}
 
       ${!locked() ? html`
         <div class="autosave" id="autosave" role="status" aria-live="polite">${autosaveText()}
@@ -1092,6 +1163,8 @@ export async function onAction(action, el, ctx) {
     await loadFeed(true);
   } else if (action === 'buy-adfree') {
     await buyAdFree();
+  } else if (action === 'buy-branded') {
+    await buyBranded();
   } else if (action === 'save' || action === 'retry-save') {
     saveTries = 0; await changedNow();
   } else if (action === 'draw') {
@@ -1235,6 +1308,29 @@ export async function onSubmit(form, el) {
     await reload();
     applyTeamColor(document.documentElement, data.board.teamColor);
     toast('Look saved.');
+    return;
+  }
+  if (form === 'brand') {
+    const errBox = el.querySelector('#brand-error');
+    const showErr = (msg) => { if (errBox) { errBox.textContent = msg; errBox.hidden = !msg; } };
+    showErr('');
+    const prizes = {};
+    for (const u of units()) prizes[String(u.key)] = String(f[`prize:${u.key}`] || '').trim();
+    const label = String(f.ctaLabel || '').trim();
+    let url = String(f.ctaUrl || '').trim();
+    if (url && !/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) url = 'https://' + url;
+    if ((label && !url) || (url && !label)) { showErr('A button needs both its text and a link, or neither.'); return; }
+    try {
+      await api(`/admin/boards/${data.board.id}/brand`, { method: 'PATCH', body: {
+        offer: String(f.offer || '').trim(), prizes, cta: label ? { label, url } : null, terms: String(f.terms || '').trim(),
+      } });
+    } catch (err) {
+      const fieldMsg = err && err.fields && (err.fields['cta.url'] || Object.values(err.fields)[0]);
+      showErr(fieldMsg || errorText(err));
+      throw err;
+    }
+    await reload();
+    toast('Business details saved.');
     return;
   }
   if (form === 'add-admin') {

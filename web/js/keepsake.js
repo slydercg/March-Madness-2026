@@ -44,7 +44,7 @@ export function printPoster({ view, event, sport, winsByCell, unitName }) {
       <aside class="poster-side">
         <h2>Winners</h2>
         ${finals.length ? html`<ol>${finals.map((r) => html`<li><b>${r.holder || 'Empty square'}</b><span>${r.unitLabel || unitName(r.payoutKey)} · ${teamShort(r.away)} ${r.loseScore ?? r.away?.score ?? ''}, ${teamShort(r.home)} ${r.winScore ?? r.home?.score ?? ''}</span><em>${money(r.prize)}</em></li>`)}</ol>` : html`<p>No payouts yet.</p>`}
-        <p class="poster-pool">Total pool ${money(view.totals.pool)}</p>
+        <p class="poster-pool">${b.kind === 'branded' ? `Prizes worth ${money(view.totals.pool)}` : `Total pool ${money(view.totals.pool)}`}</p>
       </aside>
     </div>
     <footer class="poster-foot">${b.adFree ? '' : `Made free with Squares Pool · ${APP_URL}`}${b.drawnAt ? `${b.adFree ? '' : ' · '}Numbers drawn at random ${new Date(b.drawnAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}` : ''}</footer>`);
@@ -65,7 +65,8 @@ export async function shareWinCard({ view, event, sport, result, unitLabel }) {
   const png = await drawWinCard({ board: b, event, sport, result, unitLabel });
   if (!png) { toast('Could not make the card on this device.', 'error'); return; }
   const file = new File([png], `${slug(b.name)}-${slug(result.holder || 'winner')}.png`, { type: 'image/png' });
-  const text = `${result.holder || 'Someone'} won ${money(result.prize)} on ${b.name}!`;
+  const prizeText = b.kind === 'branded' && b.brand?.prizes?.[String(result.payoutKey)] ? b.brand.prizes[String(result.payoutKey)] : money(result.prize);
+  const text = `${result.holder || 'Someone'} won ${prizeText} on ${b.name}!`;
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: b.name, text }); return; } catch { /* cancelled: fall through to the sheet */ }
   }
@@ -106,8 +107,9 @@ async function drawWinCard({ board, event, sport, result, unitLabel }) {
   g.font = '600 40px "Barlow", sans-serif'; g.fillText('WINNER', Wd / 2, 190);
   g.fillStyle = '#fff'; g.font = '700 120px "Barlow Condensed", "Barlow", sans-serif';
   fitText(g, result.holder || 'Empty square', Wd / 2, 330, Wd - 200, 120);
-  g.fillStyle = '#7ee2a0'; g.font = '700 170px "Barlow Condensed", "Barlow", sans-serif';
-  g.fillText(money(result.prize), Wd / 2, 520);
+  const prizeLabel = board.kind === 'branded' && board.brand?.prizes?.[String(result.payoutKey)];
+  g.fillStyle = '#7ee2a0'; g.font = `700 ${prizeLabel ? 96 : 170}px "Barlow Condensed", "Barlow", sans-serif`;
+  if (prizeLabel) fitText(g, prizeLabel, Wd / 2, 500, Wd - 160, 96); else g.fillText(money(result.prize), Wd / 2, 520);
   g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '600 44px "Barlow", sans-serif';
   g.fillText(unitLabel, Wd / 2, 600);
   const away = result.away || {}, home = result.home || {};

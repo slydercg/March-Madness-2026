@@ -125,7 +125,7 @@ Games per round used for pool totals: `{0:4,1:32,2:16,3:8,4:4,5:2,6:1}`.
 | Method | Path | Body | Notes |
 |---|---|---|---|
 | GET | `/admin/boards` | – | `{boards:[BoardSummary & {admins:[{id,displayName,email}], shareLinks:n}]}` |
-| POST | `/admin/boards` | `{name, event?, gameId?, templateId?}` | creates board for current season; caller becomes admin. The event (or `gameId`) must not have started → `423 locked`. Name unique per admin (case-insensitive) → 409. `templateId` (a board you admin, else 404) copies its names, team color, sponsor, square price and pay handles, and its payouts when the event is the same; numbers and paid marks are never copied |
+| POST | `/admin/boards` | `{name, event?, gameId?, templateId?, kind?: 'pool'\|'branded', business?}` | creates board for current season; caller becomes admin. The event (or `gameId`) must not have started → `423 locked`. Name unique per admin (case-insensitive) → 409. `templateId` (a board you admin, else 404) copies its names, team color, sponsor, square price and pay handles, and its payouts when the event is the same; numbers and paid marks are never copied |
 | GET | `/admin/boards/:id` | – | full board + admins + shareLinks + audit (last 50) + `payments` + `sponsorStats` (`{impressions, taps}` for the board's "Presented by" line, `null` without a sponsor) + `requests: {pending:[SquareRequest], recent:[SquareRequest]}` (`SquareRequest` = `{id, name, count, contact, note, status: "pending"|"placed"|"declined", cells: [{r,c}]|null, createdAt, resolvedAt}`; recent = last 20 handled, pruned after 90 days) |
 | PATCH | `/admin/boards/:id` | any of `{name, grid, winDigits, loseDigits, payouts}` | 423 after tipoff |
 | POST | `/admin/boards/:id/randomize-digits` | – | server CSPRNG shuffle of both axes; 423 after tipoff |
@@ -196,6 +196,14 @@ Single-game events (`singleGame: true`, today only `cfpgame`) add to the EventDe
 | POST | `/webhooks/stripe` | Stripe event | Signature-verified (`Stripe-Signature`, raw body); `checkout.session.completed` grants. No CSRF header needed; 404 until `STRIPE_WEBHOOK_SECRET` is set |
 
 Board views carry `board.adFree`; `GET /api/ads?board=<id>` answers `{unit: null}` for an ad-free board.
+
+### Branded boards (docs/BRANDED.md)
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| PATCH | `/admin/boards/:id/brand` | `{offer?, prizes?: {<unitKey>: text}, cta?: {label, url} \| null, terms?}` | Branded boards only (else 400). Prize keys must be the event's rounds; blank prizes are dropped; `cta.url` is normalized like sponsor links. Allowed after the lock. → `{board}` |
+| POST | `/admin/boards/:id/upgrade/checkout` | `{product: 'branded_board'}` | Activation checkout (website only). `GET …/upgrade` adds `branded: { active, activeAt, product, price, web: {available} }` on branded boards |
+
+Branded boards carry `kind: 'branded'`, `brand`, and `branded` (activated) in list rows and views; `squarePrice` is 0 and `PATCH …/payments` answers 400.
 
 ### `GET /api/events` (public)
 `{ events: EventDef[] }`: every supported event with its current season. Each entry also carries

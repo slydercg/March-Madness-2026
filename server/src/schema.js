@@ -240,6 +240,14 @@ export const MIGRATIONS = [
   CREATE INDEX purchases_board ON purchases(board_id);
   ALTER TABLE boards ADD COLUMN ad_free_at TEXT;
   `,
+  // v15: branded boards for businesses (docs/BRANDED.md). kind is 'pool' (default, NULL) or
+  // 'branded'; brand holds the offer line, prize descriptions and call to action as JSON;
+  // branded_at is set once the business activates the board (a per-event purchase).
+  `
+  ALTER TABLE boards ADD COLUMN kind TEXT;
+  ALTER TABLE boards ADD COLUMN brand TEXT;
+  ALTER TABLE boards ADD COLUMN branded_at TEXT;
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,

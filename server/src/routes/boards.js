@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { config, now } from '../config.js';
 import { secureShuffle } from '../security/crypto.js';
 import { requireUser, validate, limiters, notFound, bad, HttpError } from '../security/middleware.js';
-import { BoardName, Grid, Digits, Payouts, EventId, GameId, TeamColor, Theme, Sponsor, SquarePrice, PayHandles, PaidGrid, PaidSquares, RemindNames } from '../services/boards.js';
+import { BoardName, Grid, Digits, Payouts, EventId, GameId, TeamColor, Theme, Sponsor, SquarePrice, PayHandles, PaidGrid, PaidSquares, RemindNames, BoardKind, brandFor } from '../services/boards.js';
 import { paymentSummary } from '../services/payments.js';
 import { computeBoardResults, buildActivity } from '../services/pool.js';
 import { EVENT_IDS, DEFAULT_EVENT, getEvent, gameOption } from '../services/events.js';
@@ -55,6 +55,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
     return {
       id: b.id, name: b.name, season: b.season, event: b.event, seasonLabel: await labelOf(b),
       role, locked: l.locked, tipoff: l.tipoff, past: isPast(b, l.locked, t), updatedAt: b.updatedAt,
+      kind: b.kind, branded: b.branded,
     };
   }
 
@@ -76,6 +77,9 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
         payouts: board.payouts, updatedAt: board.updatedAt,
         teamColor: board.teamColor, theme: board.theme, sponsor: board.sponsor, drawnAt,
         adFree: board.adFree, // paid upgrade: no ad slot on this board, keepsakes without the credit line
+        // Branded boards (docs/BRANDED.md): the business's offer, prizes and link; `branded` is
+        // false while the board is still a preview (not yet activated).
+        kind: board.kind, brand: board.brand, branded: board.branded,
         // Payment tracking: price, how to pay, and which squares are ticked off. Balances
         // per person are computed client-side for the name the viewer picked as theirs.
         squarePrice: board.squarePrice, payHandles: board.payHandles, paid: board.paid,
@@ -240,14 +244,17 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
   });
 
   admin.post('/boards', async (req, res) => {
-    const { name, event, gameId, templateId } = validate(z.object({
+    const { name, event, gameId, templateId, kind, business } = validate(z.object({
       name: BoardName, event: EventId.optional(), gameId: GameId.optional(),
       templateId: z.string().min(1).max(64).optional(), // copy names, look, payment setup (and payouts when the event matches)
+      kind: BoardKind.optional(),                        // 'branded': a business board (docs/BRANDED.md)
+      business: z.string().trim().min(2).max(40).optional(), // the business name, for a branded board
     }), req.body);
+    if (kind === 'branded' && !business && !templateId) throw bad('Add the business name.', { business: 'Add the business name.' });
     const from = templateId ? boards.requireAdmin(templateId, req.user.id) : null;
     const eventId = event || from?.event || DEFAULT_EVENT;
     await boards.assertOpen(eventId, gameId || null); // 423 once the event (or game) has started
-    let b = boards.create(req.user.id, name, eventId, null, from);
+    let b = boards.create(req.user.id, name, eventId, null, from, { kind, business });
     if (gameId) b = await boards.update(b, req.user.id, { gameId });
     res.status(201).json({ board: await summary(b, 'admin') });
   });
@@ -330,6 +337,15 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
     const { droppedLogo, ...board } = boards.updateLook(b, req.user.id, look);
     if (droppedLogo && media) media.delete(droppedLogo).catch(() => {});
     res.json({ board });
+  });
+
+  // Branded boards: the business's offer line, prize per round and call to action. Cosmetic,
+  // so allowed after the lock.
+  admin.patch('/boards/:id/brand', (req, res) => {
+    const b = boards.requireAdmin(req.params.id, req.user.id);
+    if (b.kind !== 'branded') throw bad('Only a branded board has a brand.');
+    const patch = validate(brandFor(b.event).refine(p => Object.keys(p).length > 0, 'Nothing to update'), req.body);
+    res.json({ board: boards.updateBrand(b, req.user.id, patch) });
   });
 
   // Sponsor logo: a small square image kept in the media store and shown next to "Presented by".

@@ -126,7 +126,7 @@ function rows(list) {
         <li><a class="list-row ${b.past ? 'is-settled' : ''}" href="#/b/${b.id}">
           <span class="list-main">
             <span class="list-title">${b.name}</span>
-            <span class="list-meta">${eventLine(b.event, b.seasonLabel) || b.season}${b.past && b.role === 'admin' ? ' · you ran it' : ''}</span>
+            <span class="list-meta">${eventLine(b.event, b.seasonLabel) || b.season}${b.kind === 'branded' ? (b.branded ? ' · Branded' : ' · Branded · preview') : ''}${b.past && b.role === 'admin' ? ' · you ran it' : ''}</span>
             <span class="board-status" data-status-for="${b.id}">${b.past
               ? html`<span class="status is-final">Final</span>`
               : html`<span class="status is-quiet">Loading…</span>`}</span>
@@ -179,8 +179,14 @@ export function onAction(action, el) {
     const mine = boards.filter((b) => b.role === 'admin');
     openSheet('New board', html`
       <form data-form="new-board" class="form" novalidate>
+        <fieldset class="kind-picks"><legend class="sr-only">Board type</legend>
+          <label class="kind-pick"><input type="radio" name="kind" value="pool" checked data-action-change="kind"><span><b>Pool</b><span class="muted">Friends, family, a team fundraiser. Money is settled outside the app.</span></span></label>
+          <label class="kind-pick"><input type="radio" name="kind" value="branded" data-action-change="kind"><span><b>Branded board for a business</b><span class="muted">A bar, restaurant or dealership runs it with their logo, an offer on every square and prizes they supply. No money changes hands.</span></span></label>
+        </fieldset>
         <label class="field"><span>Board name</span>
           <input name="name" required maxlength="60" placeholder="e.g. Hornets Boosters Super Bowl" autofocus></label>
+        <label class="field" id="new-board-business" hidden><span>Business name</span>
+          <input name="business" maxlength="40" placeholder="e.g. Tony’s Pizza"></label>
         ${mine.length ? html`<label class="field"><span>Start from</span>
           <select class="select" name="template" data-action-change="template">
             <option value="">A blank board</option>
@@ -198,6 +204,14 @@ export function onAction(action, el) {
 // Picking a template points the event at the template's event (it can still be changed),
 // unless that event has already started: then the event stays as it was.
 export function onChange(el) {
+  if (el.dataset.actionChange === 'kind') {
+    const biz = document.getElementById('new-board-business');
+    const branded = el.value === 'branded' && el.checked;
+    if (biz) { biz.hidden = !branded; biz.querySelector('input').required = branded; }
+    const hint = document.getElementById('new-board-hint');
+    if (hint && branded) hint.textContent = 'A branded board is free to set up and preview. Activate it before the event to remove the preview banner; activation also makes it ad-free.';
+    return;
+  }
   if (el.dataset.actionChange !== 'template') return;
   const opt = el.selectedOptions[0];
   const ev = document.getElementById('new-board-event');
@@ -217,6 +231,12 @@ export async function onSubmit(form, el, ctx) {
     const body = { name: String(f.name || '').trim() };
     if (f.event) body.event = String(f.event);
     if (f.template) body.templateId = String(f.template);
+    if (f.kind === 'branded') {
+      body.kind = 'branded';
+      const business = String(f.business || '').trim();
+      if (!business) throw new Error('Add the business name.');
+      body.business = business;
+    }
     const res = await api('/admin/boards', { method: 'POST', body });
     if (body.event) rememberEvent(body.event);
     closeSheet();
