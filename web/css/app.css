@@ -299,19 +299,60 @@ button.list-row:disabled { cursor: default; color: var(--ink-3); }
 @media (min-width: 760px) { .cell { min-width: 88px; width: 88px; } .pool thead th { min-width: 88px; } }
 .cell-btn {
   width: 100%; min-height: 3.375rem; height: 100%; border: 0; background: none; padding: 4px 4px 3px; cursor: pointer; position: relative;
-  display: flex; flex-direction: column; justify-content: space-between; align-items: stretch; text-align: left;
+  display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; text-align: center;
 }
 .cell-name {
   font-size: 0.7188rem; line-height: 1.2; color: var(--ink); font-weight: 500;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; max-width: 100%; min-width: 0;
 }
-.cell-amt { font: 700 0.8125rem/1 var(--font-num); color: var(--money); text-align: right; }
-.cell-live-dot { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--live); }
+.cell-amt { font: 700 0.8125rem/1 var(--font-num); color: var(--money); text-align: center; display: inline-flex; align-items: baseline; gap: 3px; }
+.cell-x { font-size: 0.625rem; color: var(--ink-3); font-weight: 600; }
 .cell.has-win { background: var(--win-1); }
-.cell.is-live { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--live) 70%, transparent); }
+.cell.has-win .cell-name { font-weight: 600; }
+
+/* Winning right now: a dollar badge that breathes, a glowing edge, and the row and column it
+   sits on lit up so the eye can read the score off the axes. */
+.cell-live { position: absolute; top: 3px; right: 3px; width: 16px; height: 16px; pointer-events: none; }
+.cell-live-badge {
+  position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%;
+  background: var(--live); color: #fff; font: 800 0.625rem/1 var(--font-num); box-shadow: 0 1px 3px rgba(0,0,0,.25);
+}
+.cell-live-ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--live); animation: live-ring 1.8s ease-out infinite; }
+@keyframes live-ring { 0% { transform: scale(.7); opacity: .9; } 100% { transform: scale(2.1); opacity: 0; } }
+.cell.is-live { position: relative; z-index: 1; box-shadow: inset 0 0 0 2px var(--live); animation: live-edge 2.4s ease-in-out infinite; }
+@keyframes live-edge { 0%, 100% { box-shadow: inset 0 0 0 2px var(--live), 0 0 0 0 color-mix(in srgb, var(--live) 0%, transparent); } 50% { box-shadow: inset 0 0 0 2px var(--live), 0 0 0 4px color-mix(in srgb, var(--live) 22%, transparent); } }
+.cell.is-live .cell-name { font-weight: 700; }
+.cell.in-now { background: color-mix(in srgb, var(--live) 7%, transparent); }
+.cell.has-win.in-now { background: color-mix(in srgb, var(--live) 7%, var(--win-1)); }
+.pool th.is-now { color: var(--live); background: color-mix(in srgb, var(--live) 14%, var(--surface-2)); }
 .cell.is-hit { background: var(--hit); box-shadow: inset 0 0 0 2px var(--accent); }
-.cell.is-hit.is-live { box-shadow: inset 0 0 0 2px var(--live), inset 0 0 0 4px var(--accent); }
+.cell.is-hit.is-live { box-shadow: inset 0 0 0 2px var(--live), inset 0 0 0 4px var(--accent); animation: none; }
 .cell.is-dim .cell-name { color: var(--ink-3); }
+@media (prefers-reduced-motion: reduce) { .cell-live-ring, .cell.is-live { animation: none; } }
+
+/* Legend under the grid */
+.grid-legend { list-style: none; margin: var(--s2) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); font-size: var(--fs-sm); color: var(--ink-2); }
+.grid-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.lg { width: 16px; height: 16px; border-radius: 4px; position: relative; display: inline-block; }
+.lg-live .cell-live-badge { border-radius: 50%; }
+.lg-won { background: var(--win-1); border: 1px solid var(--line); }
+.lg-you { background: var(--hit); box-shadow: inset 0 0 0 2px var(--accent); }
+
+/* Hover card (desktop only, see installHover in board.js) */
+.cell-pop {
+  position: fixed; z-index: 60; width: 300px; max-width: calc(100vw - 16px); padding: var(--s3) var(--s4);
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgba(0,0,0,.22); animation: pop-in .12s ease-out; pointer-events: none;
+}
+.cell-pop::after {
+  content: ''; position: absolute; left: var(--arrow-x, 50%); bottom: -6px; width: 10px; height: 10px; transform: translateX(-50%) rotate(45deg);
+  background: var(--surface); border-right: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong);
+}
+.cell-pop.is-below::after { bottom: auto; top: -6px; border: 0; border-left: 1px solid var(--line-strong); border-top: 1px solid var(--line-strong); }
+.cell-pop-title { margin: 0 0 var(--s1); font-weight: 700; font-size: var(--fs-md); }
+.cell-pop .sheet-text { margin: 0 0 var(--s1); }
+.cell-pop .list { margin-top: var(--s2); }
+@keyframes pop-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 .cell-btn:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
 
 /* Standings / stats */
@@ -749,8 +790,10 @@ a.pay-chip:hover { border-color: var(--accent); }
   .board .pool .corner { width: 22px; min-width: 22px; font-size: 0.5rem; }
   .board .cell { min-width: 0; width: auto; height: 2.75rem; }
   .board .cell-btn { min-height: 2.75rem; padding: 3px 2px 2px; }
-  .board .cell-name { display: block; font-size: 0.625rem; letter-spacing: -0.01em; padding: 3px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; word-break: normal; -webkit-line-clamp: unset; }
+  .board .cell-name { display: block; width: 100%; font-size: 0.625rem; letter-spacing: -0.01em; padding: 3px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; word-break: normal; -webkit-line-clamp: unset; }
   .board .cell-amt { font-size: 0.625rem; padding: 0 2px 2px; }
+  .board .cell-live { top: 2px; right: 2px; width: 13px; height: 13px; }
+  .board .cell-live-badge { font-size: 0.5rem; }
 }
 
 /* ── Appearance (theme) ──────────────────────────────────────────────────── */

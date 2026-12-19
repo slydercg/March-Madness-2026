@@ -240,7 +240,7 @@ function payouts() {
 function table(me, fit, pre) {
   const rows = grid.map((row, r) => `<tr><th scope="row" class="num">${L[r]}</th>${row.map((nm, c) => {
     const hit = me && nm === me, win = !pre && r === Q1.r && c === Q1.c, live = !pre && r === LIVE.r && c === LIVE.c;
-    return `<td class="cell ${win ? 'has-win' : ''} ${live ? 'is-live' : ''} ${hit ? 'is-hit' : ''} ${me && !hit ? 'is-dim' : ''}"><button class="cell-btn"><span class="cell-name">${nm}</span>${win ? '<span class="cell-amt num">$250</span>' : ''}${live ? '<span class="cell-live-dot"></span>' : ''}</button></td>`;
+    return `<td class="cell ${win ? 'has-win' : ''} ${live ? 'is-live' : ''} ${hit ? 'is-hit' : ''} ${me && !hit ? 'is-dim' : ''}"><button class="cell-btn"><span class="cell-name">${nm}</span>${win ? '<span class="cell-amt num">$250</span>' : ''}${live ? '<span class="cell-live"><span class="cell-live-ring"></span><span class="cell-live-badge">$</span></span>' : ''}</button></td>`;
   }).join('')}</tr>`).join('');
   return `<div class="grid-scroll ${fit ? 'is-flush' : ''}" tabindex="0"><table class="pool ${fit ? 'is-fit' : ''}"><thead><tr><th class="corner"><span class="axis-w">BYU</span><span class="axis-l">IU</span></th>${W.map(d => `<th class="num">${d}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
