@@ -64,6 +64,25 @@ export const config = {
     adsenseSlot: /^\d{6,}$/.test(env.ADSENSE_SLOT || '') ? env.ADSENSE_SLOT : null,
     houseAdsJson: env.HOUSE_ADS || '',
   },
+  // Paid upgrades (docs/PURCHASES.md). The website checks out through Stripe; the iOS app buys
+  // through the App Store and the server confirms the transaction with Apple. Each side is
+  // switched on only when its settings are present; until then the upgrade card says "not
+  // available yet" and nothing can be bought.
+  purchases: {
+    priceLabel: (env.ADFREE_PRICE_LABEL || '$4.99').trim(),
+    stripe: {
+      secretKey: env.STRIPE_SECRET_KEY || null,
+      priceAdFree: env.STRIPE_PRICE_ADFREE || null,        // price_... for the ad-free board
+      webhookSecret: env.STRIPE_WEBHOOK_SECRET || null,     // whsec_... (optional; the return visit confirms too)
+    },
+    apple: {
+      issuerId: env.APPLE_IAP_ISSUER_ID || null,            // App Store Connect API key: issuer
+      keyId: env.APPLE_IAP_KEY_ID || null,                  // ... key id
+      privateKey: env.APPLE_IAP_PRIVATE_KEY || null,        // ... the .p8 file's PEM contents
+      bundleId: env.APNS_BUNDLE_ID || 'com.playsquarespool.app',
+      productAdFree: env.APPLE_PRODUCT_ADFREE || 'com.playsquarespool.app.adfree_board',
+    },
+  },
   // Accounts allowed to read site-wide ad statistics (GET /api/ads/stats).
   ownerEmails: list(env.OWNER_EMAILS, []).map(s => s.toLowerCase()),
   // Optional override for the tournament year (testing only).

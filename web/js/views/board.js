@@ -1007,7 +1007,7 @@ export function mounted(ctx) {
   polling = true;
   watchImpressions(document.getElementById('view'));
   installHover(document.getElementById('view'));
-  showAds({ event: view.board.event, boardId: view.board.id });
+  if (view.board.adFree) hideAds(); else showAds({ event: view.board.event, boardId: view.board.id });
   const schedule = () => {
     clearTimeout(pollTimer);
     // Every 15 s before the draw (people watch it happen), 20 s while a game is live (the server

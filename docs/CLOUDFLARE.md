@@ -81,6 +81,11 @@ Or add it in the dashboard: Workers & Pages → squares-pool → Settings → Va
 - The Durable Object alarm now also drains the push outbox: hourly, or every 5 minutes while a
   board with a push-registered member has a live game.
 
+### Paid upgrades
+- Stripe: `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ADFREE`, `STRIPE_WEBHOOK_SECRET` via `wrangler secret put`.
+  App Store: `APPLE_IAP_ISSUER_ID`, `APPLE_IAP_KEY_ID`, `APPLE_IAP_PRIVATE_KEY` (the `.p8` contents).
+  Nothing can be bought until they are set. Setup and testing: `docs/PURCHASES.md`.
+
 ### Error monitoring
 - `SENTRY_DSN` var (public key) turns on Sentry for the Worker, the Durable Object, Express 500s and
   relayed client errors. Empty means off. Setup and what is sent: `docs/MONITORING.md`.

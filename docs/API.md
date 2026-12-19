@@ -186,6 +186,17 @@ Single-game events (`singleGame: true`, today only `cfpgame`) add to the EventDe
 - `gameOptions`: `[{ id, round, roundLabel, teams, date, timeValid, status, home, away }]`, every playoff game ESPN lists
 - `game`: the option the board (or, in `GET /api/events`, the default) follows
 
+### Paid upgrades (docs/PURCHASES.md), admins of the board only
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| GET | `/admin/boards/:id/upgrade` | | `{ adFree, adFreeAt, product: 'adfree_board', price, web: {available}, ios: {available, productId}, purchases: [{ id, product, provider, amountCents, currency, environment, createdAt }] }` |
+| POST | `/admin/boards/:id/upgrade/checkout` | `{}` | `{ url, sessionId }`: a hosted Stripe Checkout page. `503 payments_unavailable` until Stripe is configured, `409 already_upgraded` once bought |
+| POST | `/admin/boards/:id/upgrade/confirm` | `{sessionId}` | Reads the Checkout Session from Stripe; grants when paid. `{ adFree, status, …upgrade status }` |
+| POST | `/admin/boards/:id/upgrade/apple` | `{transactionId}` | Confirms a StoreKit transaction with the App Store Server API (production, then sandbox); it must be this app's ad-free product with `appAccountToken` = the board id. `{ adFree, status, …upgrade status }` |
+| POST | `/webhooks/stripe` | Stripe event | Signature-verified (`Stripe-Signature`, raw body); `checkout.session.completed` grants. No CSRF header needed; 404 until `STRIPE_WEBHOOK_SECRET` is set |
+
+Board views carry `board.adFree`; `GET /api/ads?board=<id>` answers `{unit: null}` for an ad-free board.
+
 ### `GET /api/events` (public)
 `{ events: EventDef[] }`: every supported event with its current season. Each entry also carries
 `tipoff` (ISO start of the event, or of its earliest unplayed game for single-game events; `null` when

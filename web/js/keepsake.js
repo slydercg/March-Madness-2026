@@ -1,7 +1,7 @@
 // Keepsakes: a printable poster of the finished board and a winner card to share.
-// Both carry the organizer's sponsor and a Squares Pool credit (the free version; a clean,
-// credit-free version is planned as a paid option, see docs/MONETIZATION.md). No new network
-// calls: everything is drawn from the BoardView already on the page, in the browser.
+// Both carry the organizer's sponsor and, unless the board has the paid ad-free upgrade, a
+// Squares Pool credit (docs/MONETIZATION.md). No new network calls: everything is drawn from
+// the BoardView already on the page, in the browser.
 
 import { html, mount, raw } from './html.js';
 import { mediaUrl } from './api.js';
@@ -47,7 +47,7 @@ export function printPoster({ view, event, sport, winsByCell, unitName }) {
         <p class="poster-pool">Total pool ${money(view.totals.pool)}</p>
       </aside>
     </div>
-    <footer class="poster-foot">Made free with Squares Pool · ${APP_URL}${b.drawnAt ? ` · Numbers drawn at random ${new Date(b.drawnAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}` : ''}</footer>`);
+    <footer class="poster-foot">${b.adFree ? '' : `Made free with Squares Pool · ${APP_URL}`}${b.drawnAt ? `${b.adFree ? '' : ' · '}Numbers drawn at random ${new Date(b.drawnAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}` : ''}</footer>`);
   document.body.appendChild(el);
   document.body.classList.add('printing-poster');
   const done = () => { document.body.classList.remove('printing-poster'); el.remove(); window.removeEventListener('afterprint', done); };
@@ -145,8 +145,10 @@ async function drawWinCard({ board, event, sport, result, unitLabel }) {
     g.textAlign = 'center';
     y += 80;
   }
-  g.fillStyle = 'rgba(255,255,255,.55)'; g.font = '400 30px "Barlow", sans-serif';
-  g.fillText(`Made free with Squares Pool · ${APP_URL}`, Wd / 2, Math.min(y, 1250));
+  if (!b.adFree) {
+    g.fillStyle = 'rgba(255,255,255,.55)'; g.font = '400 30px "Barlow", sans-serif';
+    g.fillText(`Made free with Squares Pool · ${APP_URL}`, Wd / 2, Math.min(y, 1250));
+  }
   return new Promise((res) => { try { c.toBlob((blob) => res(blob), 'image/png'); } catch { res(null); } });
 }
 

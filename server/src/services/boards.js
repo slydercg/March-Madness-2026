@@ -104,6 +104,8 @@ export function hydrate(row) {
     payHandles: row.pay_handles ? JSON.parse(row.pay_handles) : null,
     paid: parsePaid(row.paid_squares),
     reminders: row.pay_reminders ? JSON.parse(row.pay_reminders) : {},
+    adFree: Boolean(row.ad_free_at),
+    adFreeAt: row.ad_free_at || null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

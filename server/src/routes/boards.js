@@ -75,6 +75,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
         grid: board.grid, winDigits: board.winDigits, loseDigits: board.loseDigits,
         payouts: board.payouts, updatedAt: board.updatedAt,
         teamColor: board.teamColor, theme: board.theme, sponsor: board.sponsor, drawnAt,
+        adFree: board.adFree, // paid upgrade: no ad slot on this board, keepsakes without the credit line
         // Payment tracking: price, how to pay, and which squares are ticked off. Balances
         // per person are computed client-side for the name the viewer picked as theirs.
         squarePrice: board.squarePrice, payHandles: board.payHandles, paid: board.paid,

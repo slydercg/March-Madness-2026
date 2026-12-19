@@ -77,3 +77,30 @@ export function smsHref(text, url) {
 export async function copyText(s) {
   try { await navigator.clipboard.writeText(s); return true; } catch { return false; }
 }
+
+// ── In-app purchases (iOS) ─────────────────────────────────────────────────
+// A local StoreKit 2 plugin (ios/App/App/PurchasesPlugin.swift). The server grants the upgrade
+// only after confirming the transaction with Apple, so the plugin leaves the transaction
+// unfinished until finishPurchase() is called.
+const store = () => nativePlugin('Purchases');
+export const canBuyNative = () => isNative() && !!store();
+
+export async function nativePrice(productId) {
+  try {
+    const r = await store().products({ ids: [productId] });
+    return (r.products || []).find((p) => p.id === productId)?.displayPrice || null;
+  } catch { return null; }
+}
+
+// Resolves { state: 'purchased', transactionId } | { state: 'cancelled' } | { state: 'pending' }.
+export async function buyNative(productId, appAccountToken) {
+  return store().purchase({ id: productId, appAccountToken });
+}
+export async function finishPurchase(transactionId) {
+  try { await store().finish({ transactionId }); } catch { /* finished later from unfinished() */ }
+}
+// Transactions the app paid for but never finished (the confirm call failed, the app was
+// killed): [{ transactionId, productId, appAccountToken }], for the editor to retry.
+export async function unfinishedPurchases() {
+  try { return (await store().unfinished()).transactions || []; } catch { return []; }
+}
