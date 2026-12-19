@@ -20,6 +20,7 @@ const APP_PORT = 8787;
 const HOUSEKEEPING_MS = 3600e3;
 // While games are live, wins should reach phones within minutes, not at the next hour.
 const LIVE_PUSH_MS = 5 * 60e3;
+const NUDGE_MS = 30e3; // housekeeping delay after a device registers for push
 const DYNAMIC = /^\/(api(\/|$)|healthz$|ads\.txt$|\.well-known\/)/;
 
 // The Node-compat HTTP server binds a virtual port once per isolate. A Durable Object
@@ -87,7 +88,17 @@ class PoolDBBase extends DurableObject {
       const last = (await this.ctx.storage.get('backup:last')) || null;
       return Response.json({ enabled: Boolean(this.env.BACKUPS), last }, { headers: { 'Cache-Control': 'no-store' } });
     }
-    return handleAsNodeRequest(APP_PORT, request);
+    const res = await handleAsNodeRequest(APP_PORT, request);
+    // A device just turned notifications on: run housekeeping soon instead of at the next hourly
+    // alarm, so a game already in progress is picked up (and the 5-minute live cadence starts)
+    // within a minute rather than up to an hour later.
+    if (request.method === 'POST' && new URL(request.url).pathname === '/api/push/devices' && res.ok) {
+      try {
+        const at = await this.ctx.storage.getAlarm();
+        if (!at || at - Date.now() > NUDGE_MS) await this.ctx.storage.setAlarm(Date.now() + NUDGE_MS);
+      } catch (e) { console.error('[push] alarm nudge', e?.message || e); }
+    }
+    return res;
   }
 
   // Housekeeping (setInterval on Node): purge expired sessions, WebAuthn flows and reset
