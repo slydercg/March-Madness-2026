@@ -290,7 +290,12 @@ test('board look: team color and sponsor validate, survive the lock, and reach t
   assert.equal((await look({ theme: 'auto' })).status, 200);
   assert.equal((await call('GET', `/api/boards/${boardId}/view`, { token: adminA })).json.board.theme, 'auto');
   assert.equal((await look({ sponsor: { name: 'Pizza Co', url: 'javascript:alert(1)' } })).status, 400);
-  assert.equal((await look({ sponsor: { name: 'Pizza Co', url: 'http://pizza.example' } })).status, 400);
+  // Bare domains and http get https added; a non-address is still refused.
+  assert.equal((await look({ sponsor: { name: 'Pizza Co', url: 'pizza.example/deals' } })).status, 200);
+  assert.equal((await call('GET', `/api/boards/${boardId}/view`, { token: adminA })).json.board.sponsor.url, 'https://pizza.example/deals');
+  assert.equal((await look({ sponsor: { name: 'Pizza Co', url: 'http://pizza.example' } })).status, 200);
+  assert.equal((await call('GET', `/api/boards/${boardId}/view`, { token: adminA })).json.board.sponsor.url, 'https://pizza.example');
+  assert.equal((await look({ sponsor: { name: 'Pizza Co', url: 'not a site' } })).status, 400);
   assert.equal((await look({ teamColor: '#123456' }, viewer)).status, 404);
   const ok = await look({ teamColor: '#FFC72C', sponsor: { name: '  Tony’s <b>Pizza</b> ', url: 'https://pizza.example/' } });
   assert.equal(ok.status, 200, JSON.stringify(ok.json));

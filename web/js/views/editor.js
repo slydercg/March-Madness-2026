@@ -379,7 +379,8 @@ function lookCard() {
       <label class="field"><span>Presented by (optional)</span>
         <input name="sponsorName" maxlength="40" value="${sp.name || ''}" placeholder="e.g. Tony’s Pizza"></label>
       <label class="field"><span>Sponsor website (optional)</span>
-        <input name="sponsorUrl" type="url" maxlength="200" value="${sp.url || ''}" placeholder="https://" inputmode="url"></label>
+        <input name="sponsorUrl" type="text" maxlength="200" value="${sp.url || ''}" placeholder="tonyspizza.com" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="look-error"></label>
+      <p class="field-error" id="look-error" role="alert" hidden></p>
       <p class="hint">Shown as one “Presented by” line at the top of the board. You can change this after the board locks.</p>
       ${sp.name ? html`
         <div class="logo-row">
@@ -1112,13 +1113,24 @@ export async function onSubmit(form, el) {
   if (form === 'look') {
     const color = lookColor(el);
     const name = (f.sponsorName || '').trim();
-    const url = (f.sponsorUrl || '').trim();
-    if (url && !name) { toast('Add the sponsor’s name too, or clear the website.', 'error'); return; }
-    await api(`/admin/boards/${data.board.id}/look`, { method: 'PATCH', body: {
-      teamColor: color || null,
-      theme: f.theme || 'auto',
-      sponsor: name ? { name, url: url || null } : null,
-    } });
+    let url = (f.sponsorUrl || '').trim();
+    if (url && !/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) url = 'https://' + url;
+    const errBox = el.querySelector('#look-error');
+    const showErr = (msg) => { if (errBox) { errBox.textContent = msg; errBox.hidden = !msg; } };
+    showErr('');
+    if (url && !name) { showErr('Add the sponsor’s name too, or clear the website.'); return; }
+    try {
+      await api(`/admin/boards/${data.board.id}/look`, { method: 'PATCH', body: {
+        teamColor: color || null,
+        theme: f.theme || 'auto',
+        sponsor: name ? { name, url: url || null } : null,
+      } });
+    } catch (err) {
+      // Keep the reason next to the field: a toast is gone before anyone reads it.
+      const fieldMsg = err && err.fields && (err.fields['sponsor.url'] || err.fields['sponsor.name'] || Object.values(err.fields)[0]);
+      showErr(fieldMsg || errorText(err));
+      throw err;
+    }
     await reload();
     applyTeamColor(document.documentElement, data.board.teamColor);
     toast('Look saved.');
