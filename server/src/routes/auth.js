@@ -77,6 +77,8 @@ export function authRoutes({ db, boards, captcha, mail }) {
     if (!(await captcha.verify(body.captchaToken, req.ip))) {
       throw new HttpError(400, 'captcha', 'Please complete the human check and try again.');
     }
+    // The first board must follow an event that hasn't started, checked before the account exists.
+    if (body.firstBoard) await boards.assertOpen(body.firstBoard.event);
     const passwordHash = await hashPassword(body.password);
     const user = tx(db, () => {
       if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(body.email)) {

@@ -195,12 +195,15 @@ export function onAction(action, el) {
   }
 }
 
-// Picking a template points the event at the template's event (it can still be changed).
+// Picking a template points the event at the template's event (it can still be changed),
+// unless that event has already started: then the event stays as it was.
 export function onChange(el) {
   if (el.dataset.actionChange !== 'template') return;
   const opt = el.selectedOptions[0];
   const ev = document.getElementById('new-board-event');
-  if (ev && opt && opt.dataset.event) ev.value = opt.dataset.event;
+  if (!ev || !opt || !opt.dataset.event) return;
+  const target = ev.querySelector(`option[value="${opt.dataset.event}"]`);
+  if (target && !target.disabled) ev.value = opt.dataset.event;
 }
 
 export async function onSubmit(form, el, ctx) {

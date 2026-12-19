@@ -159,7 +159,7 @@ function feedCard() {
     <div class="card feed-card">
       <h2 class="card-title">Game &amp; score feed</h2>
       ${hasEvents ? html`
-        <label class="field"><span>Event</span>${eventSelect({ id: 'board-event', selected: e.id, disabled: locked(), action: 'event' })}</label>
+        <label class="field"><span>Event</span>${eventSelect({ id: 'board-event', selected: e.id, current: e.id, disabled: locked(), action: 'event' })}</label>
         ${e.singleGame ? gameField(e) : ''}
         ${locked() ? html`<p class="hint">The event can’t change after the board locks.</p>`
           : html`<p class="hint">Changing the event resets payouts to its defaults. Names and numbers stay.</p>`}`

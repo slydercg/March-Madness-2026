@@ -125,7 +125,7 @@ Games per round used for pool totals: `{0:4,1:32,2:16,3:8,4:4,5:2,6:1}`.
 | Method | Path | Body | Notes |
 |---|---|---|---|
 | GET | `/admin/boards` | – | `{boards:[BoardSummary & {admins:[{id,displayName,email}], shareLinks:n}]}` |
-| POST | `/admin/boards` | `{name, event?, gameId?, templateId?}` | creates board for current season; caller becomes admin. Name unique per admin (case-insensitive) → 409. `templateId` (a board you admin, else 404) copies its names, team color, sponsor, square price and pay handles, and its payouts when the event is the same; numbers and paid marks are never copied |
+| POST | `/admin/boards` | `{name, event?, gameId?, templateId?}` | creates board for current season; caller becomes admin. The event (or `gameId`) must not have started → `423 locked`. Name unique per admin (case-insensitive) → 409. `templateId` (a board you admin, else 404) copies its names, team color, sponsor, square price and pay handles, and its payouts when the event is the same; numbers and paid marks are never copied |
 | GET | `/admin/boards/:id` | – | full board + admins + shareLinks + audit (last 50) + `payments` + `sponsorStats` (`{impressions, taps}` for the board's "Presented by" line, `null` without a sponsor) + `requests: {pending:[SquareRequest], recent:[SquareRequest]}` (`SquareRequest` = `{id, name, count, contact, note, status: "pending"|"placed"|"declined", cells: [{r,c}]|null, createdAt, resolvedAt}`; recent = last 20 handled, pruned after 90 days) |
 | PATCH | `/admin/boards/:id` | any of `{name, grid, winDigits, loseDigits, payouts}` | 423 after tipoff |
 | POST | `/admin/boards/:id/randomize-digits` | – | server CSPRNG shuffle of both axes; 423 after tipoff |
@@ -187,11 +187,14 @@ Single-game events (`singleGame: true`, today only `cfpgame`) add to the EventDe
 - `game`: the option the board (or, in `GET /api/events`, the default) follows
 
 ### `GET /api/events` (public)
-`{ events: EventDef[] }`: every supported event with its current season.
+`{ events: EventDef[] }`: every supported event with its current season. Each entry also carries
+`tipoff` (ISO start of the event, or of its earliest unplayed game for single-game events; `null` when
+unknown) and `started` (true once that moment has passed). A started event can't be picked for a new
+board; clients list it greyed out.
 
 ### `GET /api/events/upcoming` (public, cached 15 min)
 `{ days: 180, events: [{ event, season, name, short, sport, startWord, seasonLabel, startsAt, projected, daysOut }] }`:
-every supported event whose start falls within the next 180 days (or began in the last day), soonest first.
+every supported event whose start falls within the next 180 days and hasn't passed, soonest first.
 `startsAt` comes from the score feed when it has the schedule, else from the event's projected start
 (`projected: true`). Only the current season is asked of the feed; next season's events are always projected.
 The My boards page lists these as "Coming up", each with a "Start a board" shortcut.
@@ -204,7 +207,7 @@ Same shape as before, plus `event` (id). Games now also carry:
 ### Board changes
 - `Board` / board summaries gain `event` (id) and `seasonLabel`.
 - `POST /api/admin/boards` body: `{ name, event? }` (default `ncaam`). The season is the event's current season. Payouts start at the event's `defaultPayouts`.
-- `POST /api/auth/signup` `firstBoard`: `{ name, event? }`.
+- `POST /api/auth/signup` `firstBoard`: `{ name, event? }`; a started event is refused with `423 locked` before the account is created.
 - `PATCH /api/admin/boards/:id` accepts `event`. Rules:
   - The board must be editable (not locked), and the new event must not have started yet, else `423 locked`.
   - Changing the event resets `payouts` to the new event's defaults unless `payouts` is sent in the same request, and moves `season` to the new event's current season. Grid and digits are kept.

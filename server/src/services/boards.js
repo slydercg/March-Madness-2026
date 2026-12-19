@@ -155,6 +155,17 @@ export function createBoardStore(db, tournament) {
       return b;
     },
     isLocked,
+    // A new board must follow an event (or, for single-game events, a game) that hasn't started:
+    // once it has, nothing on the board could ever change, so the board would be useless.
+    async assertOpen(eventId, gameId = null) {
+      const ev = getEvent(eventId);
+      const t = await tournament.tipoff(ev.id, ev.currentSeason(now()), gameId);
+      if (t && now().getTime() >= Date.parse(t)) {
+        throw locked(gameId
+          ? 'That game has already kicked off. Pick one that hasn\'t started.'
+          : `${ev.name} has already started (${new Date(t).toUTCString()}). Pick an event that hasn't begun.`);
+      }
+    },
     async assertEditable(board) {
       const l = await isLocked(board);
       if (l.locked) throw locked(`This board locked at tipoff (${new Date(l.tipoff).toUTCString()}). Names, numbers and payouts can no longer change.`);

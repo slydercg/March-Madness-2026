@@ -48,17 +48,30 @@ export function eventLine(eventId, seasonLabel) {
 
 export const startWord = (eventId) => (findEvent(eventId) || {}).startWord || 'start';
 
+// An event that has started can't be picked for a new board: nothing on it could ever change.
+export const eventStarted = (id) => !!(findEvent(id) || {}).started;
+export const openEvents = () => events.filter((e) => !e.started);
+
 const LAST_KEY = 'lastEvent';
 export function rememberEvent(id) { try { localStorage.setItem(LAST_KEY, id); } catch { /* private mode */ } }
+// The remembered/last-used event, unless it has started; then the first event still open.
 export function defaultEventId() {
   let id = null;
   try { id = localStorage.getItem(LAST_KEY); } catch { /* private mode */ }
-  return findEvent(id) ? id : 'ncaam';
+  if (findEvent(id) && !eventStarted(id)) return id;
+  const open = openEvents()[0];
+  return open ? open.id : findEvent(id) ? id : 'ncaam';
 }
 
-// <select> of every event. `selected` defaults to the remembered/last-used event.
-export function eventSelect({ name = 'event', id = 'event-picker', selected = defaultEventId(), disabled = false, action = '' } = {}) {
+// <select> of every event. `selected` defaults to the remembered/last-used event. Started events
+// are listed but can't be chosen; `current` (the event a board already follows) stays selectable
+// so an existing board's picker still shows what it follows.
+export function eventSelect({ name = 'event', id = 'event-picker', selected, current = null, disabled = false, action = '' } = {}) {
+  if (!selected || (eventStarted(selected) && selected !== current)) selected = defaultEventId();
   return html`<select class="select" id="${id}" name="${name}" ${action ? html`data-action-change="${action}"` : ''} ${disabled ? 'disabled' : ''}>
-    ${events.map((e) => html`<option value="${e.id}" ${e.id === selected ? 'selected' : ''}>${eventLine(e.id, e.seasonLabel)}</option>`)}
+    ${events.map((e) => {
+      const off = e.started && e.id !== current;
+      return html`<option value="${e.id}" ${e.id === selected ? 'selected' : ''} ${off ? 'disabled' : ''}>${eventLine(e.id, e.seasonLabel)}${off ? ' · started' : ''}</option>`;
+    })}
   </select>`;
 }
