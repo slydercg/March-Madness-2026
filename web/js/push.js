@@ -23,10 +23,19 @@ function listen(onOpen) {
   const p = plugin();
   p.addListener('registration', async ({ value }) => {
     lastToken = value;
-    try { await api('/push/devices', { method: 'POST', body: { token: value, platform: 'ios' } }); }
-    catch { /* not signed in yet, or offline: enable() runs again on the next sign-in */ }
+    console.info('[push] APNs token received', String(value).slice(0, 8) + '…');
+    try {
+      await api('/push/devices', { method: 'POST', body: { token: value, platform: 'ios' } });
+      console.info('[push] device registered with the server');
+    } catch (err) {
+      // Not signed in yet, or offline: enable() runs again on the next sign-in.
+      console.warn('[push] device registration failed', err?.status || err?.message || err);
+    }
   });
-  p.addListener('registrationError', () => { localStorage.removeItem(FLAG); });
+  p.addListener('registrationError', (err) => {
+    console.error('[push] APNs registration failed', err?.error || err);
+    localStorage.removeItem(FLAG);
+  });
   // Tapping a notification opens the board it is about.
   p.addListener('pushNotificationActionPerformed', ({ notification }) => {
     const url = notification?.data?.url;
