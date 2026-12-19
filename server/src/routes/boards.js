@@ -102,9 +102,28 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
     res.json(await tournament.get(event, season));
   });
 
+  // Each EventDef also says when it starts and whether it already has (`tipoff`, `started`):
+  // a started event can't be picked for a new board, so clients grey it out.
   r.get('/events', async (_req, res) => {
     res.set('Cache-Control', 'public, max-age=300');
-    res.json({ events: await Promise.all(EVENT_IDS.map(id => tournament.describe(id, getEvent(id).currentSeason(now())))) });
+    const t = now().getTime();
+    const events = await Promise.all(EVENT_IDS.map(async (id) => {
+      const season = getEvent(id).currentSeason(now());
+      const def = await tournament.describe(id, season);
+      if (def.singleGame && def.gameOptions?.length) {
+        // Open while any listed game is still to come; the earliest such game is the start.
+        const open = def.gameOptions.filter(g => g.status === 'pre' && g.date).map(g => g.date).sort();
+        def.tipoff = open[0] || def.game?.date || null;
+        def.started = !open.length;
+      } else {
+        let tip = null;
+        try { tip = await tournament.tipoff(id, season); } catch { /* feed down: assume open */ }
+        def.tipoff = tip || null;
+        def.started = !!tip && t >= Date.parse(tip);
+      }
+      return def;
+    }));
+    res.json({ events });
   });
 
   // Key events coming up within the next 180 days, one entry per event and season: the current
@@ -128,8 +147,9 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
         }
         if (!startsAt) continue;
         const ms = Date.parse(startsAt);
-        // Keep an event that started within the last day (it is still on), skip ones further back.
-        if (ms < t.getTime() - 86400e3 || ms > horizon) continue;
+        // An event that has started is no longer something to start a board for: skip it
+        // (the next season's projected date is tried next, and usually falls outside the window).
+        if (ms <= t.getTime() || ms > horizon) continue;
         out.push({ event: id, season: s, name: e.name, short: e.short, sport: e.sport, startWord: e.startWord,
           seasonLabel: e.seasonLabel(s), startsAt, projected, daysOut: Math.max(0, Math.round((ms - t.getTime()) / 86400e3)) });
         break; // the nearer season is enough
@@ -224,7 +244,9 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
       templateId: z.string().min(1).max(64).optional(), // copy names, look, payment setup (and payouts when the event matches)
     }), req.body);
     const from = templateId ? boards.requireAdmin(templateId, req.user.id) : null;
-    let b = boards.create(req.user.id, name, event || from?.event || DEFAULT_EVENT, null, from);
+    const eventId = event || from?.event || DEFAULT_EVENT;
+    await boards.assertOpen(eventId, gameId || null); // 423 once the event (or game) has started
+    let b = boards.create(req.user.id, name, eventId, null, from);
     if (gameId) b = await boards.update(b, req.user.id, { gameId });
     res.status(201).json({ board: await summary(b, 'admin') });
   });

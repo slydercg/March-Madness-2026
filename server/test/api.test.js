@@ -345,6 +345,41 @@ test('account deletion removes the account and solo-admin boards', async () => {
   assert.equal((await call('GET', '/api/auth/me', { token: t })).status, 401, 'sessions revoked');
 });
 
+test('started events: flagged in the catalog, hidden from Coming up, refused for new boards', async () => {
+  const t = await signup('started@example.com');
+  // Open: the catalog says so and a board can be made.
+  let ev = (await call('GET', '/api/events')).json.events.find(e => e.id === 'cfp');
+  assert.equal(ev.started, false);
+  assert.equal(ev.tipoff, tip('cfp'));
+  const ok = await call('POST', '/api/admin/boards', { token: t, body: { name: 'Before kickoff', event: 'cfp' } });
+  assert.equal(ok.status, 201, JSON.stringify(ok.json));
+
+  tipoffs.cfp = new Date(Date.now() - 60e3).toISOString();
+  try {
+    ev = (await call('GET', '/api/events')).json.events.find(e => e.id === 'cfp');
+    assert.equal(ev.started, true);
+    assert.equal(ev.tipoff, tipoffs.cfp);
+    // Single-game events stay open while a listed game hasn't kicked off (the mock's are in 2099).
+    assert.equal((await call('GET', '/api/events')).json.events.find(e => e.id === 'cfpgame').started, false);
+
+    const late = await call('POST', '/api/admin/boards', { token: t, body: { name: 'After kickoff', event: 'cfp' } });
+    assert.equal(late.status, 423, JSON.stringify(late.json));
+    assert.match(late.json.message, /already started/);
+    // Via a template of a started event too.
+    const viaTpl = await call('POST', '/api/admin/boards', { token: t, body: { name: 'Copy', templateId: ok.json.board.id } });
+    assert.equal(viaTpl.status, 423);
+    // And as a first board at sign-up: no account is created.
+    const su = await call('POST', '/api/auth/signup', { body: { email: 'late@example.com', password: 'correct horse battery', displayName: 'Late', firstBoard: { name: 'Late', event: 'cfp' }, client: 'native' } });
+    assert.equal(su.status, 423, JSON.stringify(su.json));
+    const retry = await call('POST', '/api/auth/signup', { body: { email: 'late@example.com', password: 'correct horse battery', displayName: 'Late', firstBoard: { name: 'Late', event: 'ncaam' }, client: 'native' } });
+    assert.equal(retry.status, 201, 'the address was not taken by the refused attempt');
+    // Coming up never lists an event that has begun.
+    const up = await call('GET', '/api/events/upcoming');
+    assert.ok(!up.json.events.some(e => e.event === 'cfp' && e.season === ev.season), 'started cfp not in Coming up');
+  } finally { delete tipoffs.cfp; }
+  await call('DELETE', `/api/admin/boards/${ok.json.board.id}`, { token: t });
+});
+
 test('upcoming events: 180-day window, soonest first, projected when the feed has no schedule', async () => {
   const saved = tournament.tipoff;
   tournament.tipoff = async () => { throw new Error('feed down'); };
@@ -360,7 +395,7 @@ test('upcoming events: 180-day window, soonest first, projected when the feed ha
       assert.ok(typeof e.name === 'string' && e.name);
       assert.ok(typeof e.seasonLabel === 'string' && e.seasonLabel);
       const ms = Date.parse(e.startsAt);
-      assert.ok(ms >= now - 86400e3 && ms <= now + 180 * 86400e3, `${e.event} ${e.startsAt}`);
+      assert.ok(ms > now && ms <= now + 180 * 86400e3, `${e.event} ${e.startsAt}`);
       assert.equal(e.daysOut, Math.max(0, Math.round((ms - now) / 86400e3)));
       assert.equal(e.projected, true);
     }
