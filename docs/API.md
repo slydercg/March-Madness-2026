@@ -218,7 +218,7 @@ Same shape as before, plus `event` (id). Games now also carry:
   - `feed`: `{ source: "espn"|"projected", provider: "espn"|"espn-mirror"|"snapshot"|"ncaa"|null, updatedAt, freshAt, partial, stale, delayed }`. `freshAt` is when scores last came from a live source; `stale` means the last good copy is being served; `delayed` means stale for more than 90 s during a game day with no backup able to help (the board shows a "Scores delayed" banner); `provider: "ncaa"` means NCAA.com scores are overlaid while ESPN is down (quarter line scores pause). See docs/MONITORING.md → Score feed failover.
   - each `results[]` item gains `payoutKey` (key into `payouts.rounds` and `event.payoutUnits`) and `unitLabel` (for example "Halftime" or "Wild Card"). Quarter-scored events produce up to 4 results for the one game.
   - `leaderboard[].byRound` is keyed by `payoutKey`.
-  - `board.theme`: `"auto"` (default; the board's sport picks the look: basketball → court, football → gridiron), `"classic"`, `"court"` or `"gridiron"`. Set with `PATCH /api/admin/boards/:id/look` `{ theme }`, allowed after the lock like the rest of the look.
+  - `board.theme`: `"auto"` (default; the board's sport picks the look: basketball → court, football → gridiron), `"classic"`, `"court"`, `"gridiron"`, `"diamond"` (baseball) or `"pitch"` (soccer). Set with `PATCH /api/admin/boards/:id/look` `{ theme }`, allowed after the lock like the rest of the look.
   - `board.teamColor` (`"#rrggbb"` or null), `board.sponsor` (`{name, url}` or null), and `board.drawnAt`: when the numbers now on the board were drawn by the server, or null if there are none or they were typed in by hand.
 
 ### `GET /api/admin/feeds/:event?refresh=1` (signed-in admins of any board)

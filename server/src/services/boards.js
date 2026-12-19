@@ -36,7 +36,7 @@ export function payoutsFor(eventId) {
 }
 // Shape check only; the keys are checked against the board's event in update().
 // The board's look is cosmetic, so it can change after the board locks.
-export const THEMES = ['auto', 'classic', 'court', 'gridiron'];
+export const THEMES = ['auto', 'classic', 'court', 'gridiron', 'diamond', 'pitch'];
 export const Theme = z.enum(THEMES);
 export const TeamColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a color like #ffc72c.').transform(s => s.toLowerCase()).nullable();
 // Organizers type "tonyspizza.com" as often as a full address: add the scheme for them, and

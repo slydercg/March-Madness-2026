@@ -22,9 +22,10 @@ export const title = () => (view ? view.board.name : '');
 const TABS = [['board', 'Board'], ['games', 'Games'], ['money', 'Money']];
 const TAB_ICON = { board: tabIcons.grid, games: tabIcons.scores, money: tabIcons.payouts };
 // Which look a board gets: its own setting, or the one that fits its sport (css/themes.css).
-const SPORT_THEME = { basketball: 'court', football: 'gridiron' };
+const SPORT_THEME = { basketball: 'court', football: 'gridiron', baseball: 'diamond', soccer: 'pitch' };
+const THEME_NAMES = new Set(Object.values(SPORT_THEME));
 export function resolveTheme(theme, sport) {
-  if (theme === 'court' || theme === 'gridiron') return theme;
+  if (THEME_NAMES.has(theme)) return theme;
   if (theme === 'classic') return null;
   return SPORT_THEME[sport] || null;
 }

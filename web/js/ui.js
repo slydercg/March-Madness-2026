@@ -170,10 +170,22 @@ export const sportIcons = {
     games: () => svg(raw('<path d="M4 4v16M20 4v16M4 10h16M12 10v10"/>')),
     money: () => svg(raw('<path d="M8 4h8v3a4 4 0 0 1-8 0zM6 4H4v2a3 3 0 0 0 3 3M18 4h2v2a3 3 0 0 1-3 3M12 11v4M9 20h6M12 15v5"/>')),
   },
+  diamond: {
+    board: () => svg(raw('<circle cx="12" cy="12" r="9"/><path d="M6.5 5.5c2 2.5 2 10.5 0 13M17.5 5.5c-2 2.5-2 10.5 0 13M7.8 8.5l1.4.3M7.6 11l1.6 0M7.8 13.5l1.4-.3M16.2 8.5l-1.4.3M16.4 11l-1.6 0M16.2 13.5l-1.4-.3"/>')),
+    games: () => svg(raw('<path d="M12 4l8 8-8 8-8-8z"/><path d="M12 20V12M12 12L4 12M12 12l8 0"/><circle cx="12" cy="12" r="1.2"/>')),
+    money: () => svg(raw('<path d="M8 4h8v3a4 4 0 0 1-8 0zM6 4H4v2a3 3 0 0 0 3 3M18 4h2v2a3 3 0 0 1-3 3M12 11v4M9 20h6M12 15v5"/>')),
+  },
+  pitch: {
+    board: () => svg(raw('<circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 4.5h-5L8 10z"/><path d="M12 7V3.5M16 10l3.4-1M14.5 14.5l2 3M9.5 14.5l-2 3M8 10L4.6 9"/>')),
+    games: () => svg(raw('<path d="M3 20V7h18v13"/><path d="M3 20h18M3 7l18 13M21 7L3 20M12 7v13"/><circle cx="8" cy="20" r="1.6" fill="currentColor"/>')),
+    money: () => svg(raw('<path d="M8 4h8v3a4 4 0 0 1-8 0zM6 4H4v2a3 3 0 0 0 3 3M18 4h2v2a3 3 0 0 1-3 3M12 11v4M9 20h6M12 15v5"/>')),
+  },
 };
 // Small filled badge next to a themed board's title.
 export function emblem(sport) {
   if (sport === 'court') return html`<svg class="emblem" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#e8742a"/><path d="M2.5 9c3 1 6 1 9.5-1.5S18.5 5 21.5 6M2.5 15c3-1 6-1 9.5 1.5s6.5 2.5 9.5 1.5M12 2v20" stroke="#4a2410" stroke-width="1.4" fill="none"/></svg>`;
+  if (sport === 'diamond') return html`<svg class="emblem" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#f4f1ea" stroke="#c9c2b4" stroke-width="1"/><path d="M6 4.5c2.6 2.8 2.6 12.2 0 15M18 4.5c-2.6 2.8-2.6 12.2 0 15" stroke="#d7263d" stroke-width="1.6" fill="none"/><path d="M7.4 7.5l1.6.4M7 10l1.7.1M7 12.5l1.7-.1M7.4 15l1.6-.4M16.6 7.5l-1.6.4M17 10l-1.7.1M17 12.5l-1.7-.1M16.6 15l-1.6-.4" stroke="#d7263d" stroke-width="1.2"/></svg>`;
+  if (sport === 'pitch') return html`<svg class="emblem" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#f4f4f4" stroke="#333" stroke-width="1"/><path d="M12 6.5l4.3 3.1-1.6 5h-5.4l-1.6-5z" fill="#222"/><path d="M12 6.5V2.5M16.3 9.6l3.8-1.2M14.7 14.6l2.4 3.2M9.3 14.6l-2.4 3.2M7.7 9.6L3.9 8.4" stroke="#222" stroke-width="1.4"/></svg>`;
   if (sport === 'gridiron') return html`<svg class="emblem" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 15.5C3 9 9 3 15.5 3 19 3 21 5 21 8.5 21 15 15 21 8.5 21 5 21 3 19 3 15.5z" fill="#8a4b1f" stroke="#5a2e10" stroke-width="1"/><path d="M8 16l8-8M9.5 12.5l2 2M13 9l2 2" stroke="#fff" stroke-width="1.5"/></svg>`;
   return '';
 }
