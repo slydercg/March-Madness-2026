@@ -3,7 +3,7 @@ import { WEB_BUILD } from '../version.js';
 import { html } from '../html.js';
 import { fmtDateTime, relTime, toast, confirmDialog, openSheet, closeSheet } from '../ui.js';
 import { createPasskey, passkeysSupported } from '../passkeys.js';
-import { biometricAvailable, hasStoredSession, storeSession, clearStoredSession } from '../native.js';
+import { biometricAvailable, hasStoredSession, storeSession, clearStoredSession, sessionLocked } from '../native.js';
 import { pushSupported, pushWanted, pushPermission, enablePush, disablePush } from '../push.js';
 import { themeControl } from '../theme.js';
 
@@ -13,7 +13,7 @@ export const back = () => '/boards';
 
 export async function render({ state }) {
   const [{ passkeys }, { sessions }, bioOk, bioOn, pushPerm] = await Promise.all([
-    api('/auth/passkeys'), api('/auth/sessions'), biometricAvailable(), hasStoredSession(), pushPermission(),
+    api('/auth/passkeys'), api('/auth/sessions'), biometricAvailable(), sessionLocked(), pushPermission(),
   ]);
   const pushOn = pushWanted() && pushPerm === 'granted';
   sendDiagnostics();
@@ -57,8 +57,8 @@ export async function render({ state }) {
 
       ${isNative() && bioOk ? html`
         <div class="card">
-          <label class="switch switch-row"><span class="list-main"><span class="list-title">Use Face ID to sign in</span>
-            <span class="list-meta">Keeps you signed in on this iPhone, unlocked only by Face ID.</span></span>
+          <label class="switch switch-row"><span class="list-main"><span class="list-title">Require Face ID to open</span>
+            <span class="list-meta">You stay signed in on this iPhone either way. With this on, the app asks for Face ID each time it opens.</span></span>
             <input type="checkbox" data-bio-toggle ${bioOn ? 'checked' : ''}><span class="switch-ui" aria-hidden="true"></span></label>
         </div>` : ''}
 
@@ -177,7 +177,7 @@ export async function onSubmit(form, el, ctx) {
     // This session was rotated: adopt the new token and refresh the Face ID copy of it.
     if (res.token) {
       setBearer(res.token);
-      if (await hasStoredSession()) await storeSession(ctx.state.user.email, res.token);
+      if (await hasStoredSession()) await storeSession(ctx.state.user.email, res.token, { lock: sessionLocked() });
     }
     closeSheet();
     toast('Your password was changed. Other devices were signed out.', 'success');
@@ -207,10 +207,12 @@ export async function onChange(t, ctx) {
   if (!t.hasAttribute('data-bio-toggle')) return;
   if (t.checked) {
     const token = getBearer();
-    if (!token || !(await storeSession(ctx.state.user.email, token))) { t.checked = false; toast('Sign in again to turn on Face ID.'); return; }
-    toast('Face ID is on.');
+    if (!token || !(await storeSession(ctx.state.user.email, token, { lock: true }))) { t.checked = false; toast('Sign in again to turn on Face ID.'); return; }
+    toast('Face ID is required to open the app.');
   } else {
-    await clearStoredSession();
-    toast('Face ID is off for this device.');
+    // Back to the plain Keychain item: still signed in next launch, no prompt.
+    const token = getBearer();
+    if (token) await storeSession(ctx.state.user.email, token); else await clearStoredSession();
+    toast('Face ID is no longer required to open the app.');
   }
 }

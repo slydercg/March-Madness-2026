@@ -1,14 +1,33 @@
-// Native (iOS/Capacitor) integrations: Face ID-protected session storage and
-// the system share sheet. Every function degrades gracefully on the web.
+// Native (iOS/Capacitor) integrations: Keychain session storage (with an optional
+// Face ID lock) and the system share sheet. Every function degrades gracefully on the web.
 
 import { isNative, nativePlugin, apiBase } from './api.js';
 
-// Keychain items are keyed by the API host. The flag in localStorage only says
-// "something is stored" (not secret) so we don't prompt Face ID needlessly.
-const FLAG = 'faceid:on';
+// Session persistence on the iPhone. The server session (a bearer token) lives in the
+// iOS Keychain, keyed by the API host, so the app stays signed in across launches for
+// as long as the server keeps the session alive (30 days sliding, 90 days absolute;
+// see server/src/security/sessions.js). Two modes, recorded in localStorage (the mode
+// is not a secret, the token never leaves the Keychain):
+//   'plain'  — default after any sign-in: read silently at launch, no prompt.
+//   'faceid' — opt-in: the Keychain item is gated by the Secure Enclave, so reading it
+//              at launch raises Face ID. Invalidated if Face ID enrollment changes.
+// If the Keychain plugin is missing from a build, the token falls back to localStorage
+// (WKWebView keeps it on disk for capacitor://localhost), which still survives relaunch.
+const MODE = 'session:mode';
+const LEGACY_FLAG = 'faceid:on'; // builds before 1.1 stored '1' here for the Face ID mode
+const LS_TOKEN = 'session:token';
 const bio = () => nativePlugin('NativeBiometric');
 function apiHost() {
   try { return new URL(apiBase() || location.origin).host; } catch { return 'squares'; }
+}
+function mode() {
+  const m = localStorage.getItem(MODE);
+  if (m) return m;
+  return localStorage.getItem(LEGACY_FLAG) === '1' ? 'faceid' : null;
+}
+function setMode(m) {
+  localStorage.removeItem(LEGACY_FLAG);
+  if (m) localStorage.setItem(MODE, m); else localStorage.removeItem(MODE);
 }
 
 export async function biometricAvailable() {
@@ -16,29 +35,64 @@ export async function biometricAvailable() {
   try { return !!(await bio().isAvailable()).isAvailable; } catch { return false; }
 }
 
+// True when the Face ID lock is on (the session itself is kept either way).
+export const sessionLocked = () => mode() === 'faceid';
+
 export async function hasStoredSession() {
-  return localStorage.getItem(FLAG) === '1' && (await biometricAvailable());
+  if (!isNative()) return false;
+  const m = mode();
+  if (!m) return false;
+  return m === 'faceid' ? biometricAvailable() : true;
 }
 
-// Face ID prompt is raised by the Secure Enclave-gated Keychain read itself
-// (getSecureCredentials), not a JS-level verifyIdentity check. Returns token or null.
+// Returns the stored token or null. In Face ID mode the prompt is raised by the Secure
+// Enclave-gated Keychain read itself (getSecureCredentials), not a JS-level check;
+// cancelled, failed, or enrollment changed → null → normal sign-in.
 export async function unlockStoredSession() {
-  try {
-    const c = await bio().getSecureCredentials({ server: apiHost(), reason: 'Sign in to your pools' });
-    return c && c.password ? c.password : null;
-  } catch { return null; } // cancelled, failed, or enrollment changed → normal sign-in
+  if (mode() === 'faceid') {
+    try {
+      const c = await bio().getSecureCredentials({ server: apiHost(), reason: 'Sign in to your pools' });
+      return c && c.password ? c.password : null;
+    } catch { return null; }
+  }
+  if (bio()) {
+    try {
+      const c = await bio().getCredentials({ server: apiHost() });
+      if (c && c.password) return c.password;
+    } catch { /* nothing in the Keychain; try the fallback */ }
+  }
+  return localStorage.getItem(LS_TOKEN) || null;
 }
 
-export async function storeSession(email, token) {
-  if (!(await biometricAvailable())) return false;
-  // accessControl 1 = BIOMETRY_CURRENT_SET: item is invalidated if Face ID enrollment changes.
-  await bio().setCredentials({ username: email, password: token, server: apiHost(), accessControl: 1 });
-  localStorage.setItem(FLAG, '1');
+// Keep the session on this device. { lock: true } gates it behind Face ID (needs
+// biometrics enrolled); otherwise it is stored plainly and restored silently at launch.
+export async function storeSession(email, token, { lock = false } = {}) {
+  if (!isNative() || !token) return false;
+  if (lock) {
+    if (!(await biometricAvailable())) return false;
+    try { await bio().deleteCredentials({ server: apiHost() }); } catch { /* none stored */ }
+    // accessControl 1 = BIOMETRY_CURRENT_SET: item is invalidated if Face ID enrollment changes.
+    await bio().setCredentials({ username: email, password: token, server: apiHost(), accessControl: 1 });
+    localStorage.removeItem(LS_TOKEN);
+    setMode('faceid');
+    return true;
+  }
+  let inKeychain = false;
+  if (bio()) {
+    try {
+      try { await bio().deleteCredentials({ server: apiHost() }); } catch { /* none stored */ }
+      await bio().setCredentials({ username: email, password: token, server: apiHost() });
+      inKeychain = true;
+    } catch { /* plugin present but the write failed: fall back below */ }
+  }
+  if (inKeychain) localStorage.removeItem(LS_TOKEN); else localStorage.setItem(LS_TOKEN, token);
+  setMode('plain');
   return true;
 }
 
 export async function clearStoredSession() {
-  localStorage.removeItem(FLAG);
+  setMode(null);
+  localStorage.removeItem(LS_TOKEN);
   if (!isNative() || !bio()) return;
   try { await bio().deleteCredentials({ server: apiHost() }); } catch { /* none stored */ }
 }

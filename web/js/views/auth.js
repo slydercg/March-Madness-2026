@@ -3,7 +3,7 @@ import { html } from '../html.js';
 import { openSheet, closeSheet, toast } from '../ui.js';
 import { eventList, eventSelect, rememberEvent } from '../events.js';
 import { getPasskey, passkeysSupported } from '../passkeys.js';
-import { biometricAvailable, storeSession } from '../native.js';
+import { biometricAvailable, storeSession, sessionLocked } from '../native.js';
 import { mountCaptcha, unmountCaptcha, resetCaptcha, captchaToken } from '../captcha.js';
 import { shareRouteFrom } from '../status.js';
 
@@ -231,7 +231,7 @@ export async function onAction(action, el, ctx) {
   if (action === 'faceid-yes') {
     const { email, token } = pendingBio || {};
     closeSheet();
-    if (email && token && (await storeSession(email, token))) toast('Face ID is on for this device.');
+    if (email && token && (await storeSession(email, token, { lock: true }))) toast('Face ID is required to open the app on this iPhone.');
     pendingBio = null;
     afterLogin(ctx);
     return;
@@ -282,15 +282,21 @@ let pendingBio = null;
 async function finishLogin(res, ctx, email) {
   if (res.token) setBearer(res.token);
   ctx.setUser(res.user);
-  if (isNative() && res.token && (await biometricAvailable())) {
-    pendingBio = { email: email || res.user.email, token: res.token };
-    openSheet('Use Face ID next time?', html`
-      <p class="sheet-text">Your session is stored in this iPhone’s Keychain and only unlocks with Face ID. You can turn this off in Account.</p>
-      <div class="btn-row">
-        <button class="btn btn-secondary" data-action="faceid-no">Not now</button>
-        <button class="btn btn-primary" data-action="faceid-yes">Use Face ID</button>
-      </div>`);
-    return;
+  // In the app the session is kept in the Keychain so the next launch is already signed in.
+  // Face ID is an optional lock on top of that, offered once here and switchable in Account.
+  if (isNative() && res.token) {
+    const who = email || res.user.email;
+    const kept = await storeSession(who, res.token);
+    if (kept && !sessionLocked() && (await biometricAvailable())) {
+      pendingBio = { email: who, token: res.token };
+      openSheet('Require Face ID to open?', html`
+        <p class="sheet-text">You’ll stay signed in on this iPhone either way. Turn this on and the app asks for Face ID each time it opens. You can change it in Account.</p>
+        <div class="btn-row">
+          <button class="btn btn-secondary" data-action="faceid-no">Not now</button>
+          <button class="btn btn-primary" data-action="faceid-yes">Require Face ID</button>
+        </div>`);
+      return;
+    }
   }
   afterLogin(ctx);
 }
