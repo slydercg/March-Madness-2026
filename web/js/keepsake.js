@@ -147,7 +147,7 @@ async function drawWinCard({ board, event, sport, result, unitLabel }) {
     g.textAlign = 'center';
     y += 80;
   }
-  if (!b.adFree) {
+  if (!board.adFree) {
     g.fillStyle = 'rgba(255,255,255,.55)'; g.font = '400 30px "Barlow", sans-serif';
     g.fillText(`Made free with Squares Pool · ${APP_URL}`, Wd / 2, Math.min(y, 1250));
   }
