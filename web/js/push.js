@@ -2,6 +2,7 @@
 // APNs device token; we register it with the API against the signed-in account. The server
 // decides what to send (numbers drawn, a square won). Everything here no-ops on the web.
 import { api, isNative, nativePlugin } from './api.js';
+import { toast } from './ui.js';
 
 const FLAG = 'push:on';
 const plugin = () => nativePlugin('PushNotifications');
@@ -44,6 +45,14 @@ function listen(onOpen) {
     console.error('[push] APNs registration failed', err?.error || err);
     localStorage.removeItem(FLAG);
     document.dispatchEvent(new CustomEvent('push:state', { detail: regState }));
+  });
+  // A push that lands while the app is open: iOS shows the banner (presentationOptions in
+  // capacitor.config.json), and we echo it in-app too so a delivery is never invisible, for
+  // instance the "You won" that follows turning notifications on while a game is already over.
+  p.addListener('pushNotificationReceived', (n) => {
+    console.info('[push] received in foreground', n?.title || '');
+    const title = n?.title || 'Squares Pool', body = n?.body || '';
+    toast(body ? `${title}: ${body}` : title, 'success');
   });
   // Tapping a notification opens the board it is about.
   p.addListener('pushNotificationActionPerformed', ({ notification }) => {

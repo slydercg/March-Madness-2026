@@ -14,7 +14,7 @@ export const back = () => '/boards';
 export async function render({ state }) {
   const [{ passkeys }, { sessions }, bioOk, bioOn, pushPerm, pushDev] = await Promise.all([
     api('/auth/passkeys'), api('/auth/sessions'), biometricAvailable(), sessionLocked(), pushPermission(),
-    pushSupported() ? api('/push/devices').catch(() => null) : null,
+    api('/push/devices').catch(() => null), // on the web too: says whether an iPhone is registered
   ]);
   const pushOn = pushWanted() && pushPerm === 'granted';
   const pushDevices = pushDev ? pushDev.devices : null;
@@ -62,6 +62,13 @@ export async function render({ state }) {
           <label class="switch switch-row"><span class="list-main"><span class="list-title">Require Face ID to open</span>
             <span class="list-meta">You stay signed in on this iPhone either way. With this on, the app asks for Face ID each time it opens.</span></span>
             <input type="checkbox" data-bio-toggle ${bioOn ? 'checked' : ''}><span class="switch-ui" aria-hidden="true"></span></label>
+        </div>` : ''}
+
+      ${!pushSupported() && pushDevices > 0 ? html`
+        <div class="card">
+          <div class="card-head"><h2 class="card-title">Notifications</h2>
+            <button class="btn btn-secondary btn-sm" data-action="test-push">Send a test notification</button></div>
+          <p class="hint">${pushDevices === 1 ? 'Your iPhone is' : `${pushDevices} devices are`} set up for notifications from the Squares Pool app. Send a test from here while the phone is locked to check they come through.</p>
         </div>` : ''}
 
       ${pushSupported() ? html`
@@ -148,7 +155,7 @@ export async function onAction(action, el, ctx) {
     el.disabled = true;
     try {
       const r = await testPush();
-      if (r.sent) toast('Sent. It should show up on your iPhone in a moment.', 'success');
+      if (r.sent) toast(`Apple accepted it for ${r.devices === 1 ? 'your iPhone' : `${r.devices} devices`}. It should show up in a moment.`, 'success');
       else if (r.error === 'no_devices') toast('No device is registered on this account yet. Turn notifications off and on again, then retry.');
       else toast(`Apple didn’t accept it: ${r.error}. The status page has the details.`);
     } finally { el.disabled = false; }
