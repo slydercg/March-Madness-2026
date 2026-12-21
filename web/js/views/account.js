@@ -64,11 +64,15 @@ export async function render({ state }) {
             <input type="checkbox" data-bio-toggle ${bioOn ? 'checked' : ''}><span class="switch-ui" aria-hidden="true"></span></label>
         </div>` : ''}
 
-      ${!pushSupported() && pushDevices > 0 ? html`
+      ${!pushSupported() ? html`
         <div class="card">
           <div class="card-head"><h2 class="card-title">Notifications</h2>
-            <button class="btn btn-secondary btn-sm" data-action="test-push">Send a test notification</button></div>
-          <p class="hint">${pushDevices === 1 ? 'Your iPhone is' : `${pushDevices} devices are`} set up for notifications from the Squares Pool app. Send a test from here while the phone is locked to check they come through.</p>
+            ${pushDevices > 0 ? html`<button class="btn btn-secondary btn-sm" data-action="test-push">Send a test notification</button>` : ''}</div>
+          <p class="hint">${pushDevices > 0
+            ? `${pushDevices === 1 ? 'Your iPhone is' : `${pushDevices} devices are`} set up for notifications from the Squares Pool app. Send a test from here while the phone is locked to check they come through.`
+            : pushDevices === 0
+              ? html`No iPhone is registered on this account (<strong>${u.email}</strong>). In the Squares Pool app, check that Account shows this same email, then turn on Notifications there. The test button appears here once a device is registered.`
+              : 'Couldn’t check this account’s devices right now.'}</p>
         </div>` : ''}
 
       ${pushSupported() ? html`
