@@ -60,7 +60,7 @@ export async function render({ state }) {
       ${isNative() && bioOk ? html`
         <div class="card">
           <label class="switch switch-row"><span class="list-main"><span class="list-title">Require Face ID to open</span>
-            <span class="list-meta">You stay signed in on this iPhone either way. With this on, the app asks for Face ID each time it opens.</span></span>
+            <span class="list-meta">You stay signed in on this iPhone either way. With this on, the app asks for Face ID (or your passcode) when it opens after 15 minutes away.</span></span>
             <input type="checkbox" data-bio-toggle ${bioOn ? 'checked' : ''}><span class="switch-ui" aria-hidden="true"></span></label>
         </div>` : ''}
 

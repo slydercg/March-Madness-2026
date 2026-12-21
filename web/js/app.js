@@ -6,7 +6,8 @@ import { html, mount } from './html.js';
 import { closeSheet, openSheet, toast, errorText, backIcon } from './ui.js';
 import { themeButton, themeSheetContent, setTheme } from './theme.js';
 import { loadEvents } from './events.js';
-import { hasStoredSession, unlockStoredSession, clearStoredSession } from './native.js';
+import { hasStoredSession, unlockStoredSession, clearStoredSession, sessionLocked } from './native.js';
+import { WEB_BUILD } from './version.js';
 import { resumePush } from './push.js';
 import { installErrorReporting, reportError } from './errors.js';
 
@@ -259,15 +260,52 @@ window.addEventListener('hashchange', route);
 
 // ── Boot ──────────────────────────────────────────────────────────────────
 async function boot() {
-  let usedStored = false;
+  let usedStored = false, restore = 'none';
   if (isNative() && (await hasStoredSession())) {
     const token = await unlockStoredSession();
-    if (token) { setBearer(token); usedStored = true; }
+    if (token) { setBearer(token); usedStored = true; restore = sessionLocked() ? 'locked-ok' : 'plain-ok'; }
+    else restore = sessionLocked() ? 'locked-miss' : 'plain-miss';
   }
   // Events (names, rounds, payout units) come from the server so a new season never needs a client release.
   await Promise.all([refreshUser(), loadEvents()]);
-  if (usedStored && state.authStatus === 401) { await clearStoredSession(); setBearer(null); } // stored token expired/revoked
+  if (usedStored && state.authStatus === 401) { await clearStoredSession(); setBearer(null); restore = 'rejected'; } // stored token expired/revoked
   state.booted = true;
   route();
+  if (isNative()) bootDiagnostics(restore);
 }
+
+// One line per app launch so a sign-in that did not survive a relaunch is visible in
+// Sentry: which web build the app bundles, which native plugins resolved, how the stored
+// session was restored. A clean restore reports once a day; anything else, every time.
+function bootDiagnostics(restore) {
+  const cap = window.Capacitor || {};
+  const plugins = Array.isArray(cap.PluginHeaders) ? cap.PluginHeaders.map((h) => h && h.name).filter(Boolean) : [];
+  const day = new Date().toISOString().slice(0, 10);
+  const clean = restore === 'plain-ok' || restore === 'locked-ok';
+  if (clean && localStorage.getItem('diag:boot') === day) return;
+  localStorage.setItem('diag:boot', day);
+  const stack = `web ${WEB_BUILD}; platform ${typeof cap.getPlatform === 'function' ? cap.getPlatform() : 'native'}; plugins ${plugins.join(',') || 'none'}; restore ${restore}; auth ${state.authStatus || 'n/a'}; locked ${sessionLocked()}`;
+  api('/client-errors', { method: 'POST', body: { message: `iOS app boot: ${restore}`, stack, version: WEB_BUILD } }).catch(() => {});
+}
+
+// Retry the stored session without a password: used by the sign-in page's Unlock button
+// when Face ID or the passcode prompt was dismissed at launch.
+export async function retryStoredSession() {
+  const token = await unlockStoredSession();
+  if (!token) return false;
+  setBearer(token);
+  const user = await refreshUser();
+  if (!user) { setBearer(null); return false; }
+  setUser(user);
+  return true;
+}
+
+// Coming back from another app: if the WebView was reloaded meanwhile the boot above already
+// ran; if not, nothing to do. Only when the session is somehow gone while one is stored
+// (a request that lost the bearer) is it restored here, silently.
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !isNative() || state.user || !state.booted) return;
+  if (sessionLocked() || !(await hasStoredSession())) return;
+  if (await retryStoredSession()) route();
+});
 boot();
