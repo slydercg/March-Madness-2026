@@ -32,6 +32,7 @@ need new native code. None of them block the release; all of them want a 1.1 wit
 | Face ID / Notifications cards in the app | Hidden for the same reason. | Same fix. |
 | Ad-free board purchase (docs/PURCHASES.md) | Not in the build. | `ios/App/App/PurchasesPlugin.swift` is in the project but has never been compiled. Build, fix, test with a Sandbox tester. |
 | Staying signed in | Build 1 asks for a password on every launch: the token was only kept when Face ID was turned on, and that path was broken by the plugin bug above. | On main the app now keeps the session in the Keychain after any sign-in (30 days sliding, 90 absolute) and Face ID is an optional lock. New archive. |
+| Sign-out on app switch | Reported on 1.1 (3). | Next archive: one WebView controller for the app's lifetime (CapacitorView.swift), Face ID lock with a 15-minute grace and passcode fallback, an Unlock button on sign-in, and a boot diagnostics line in Sentry (`iOS app boot: …`) that says how the session was restored. |
 | Started-event guard, branded boards, keepsakes, themes | Web bundle features; the app loads them live from playsquarespool.com only on the web, not in the bundled copy. | New archive. |
 
 The Xcode project is already at **1.1 (3)**. Build on the Mac: open Xcode, Run (the "Sync web bundle" phase pulls main), fix

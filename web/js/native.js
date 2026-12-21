@@ -9,13 +9,18 @@ import { isNative, nativePlugin, apiBase } from './api.js';
 // see server/src/security/sessions.js). Two modes, recorded in localStorage (the mode
 // is not a secret, the token never leaves the Keychain):
 //   'plain'  — default after any sign-in: read silently at launch, no prompt.
-//   'faceid' — opt-in: the Keychain item is gated by the Secure Enclave, so reading it
-//              at launch raises Face ID. Invalidated if Face ID enrollment changes.
+//   'faceid' — opt-in lock: the app asks for Face ID (or the device passcode when Face ID
+//              is unavailable or fails) before restoring the session, but only when the
+//              last unlock is older than UNLOCK_GRACE_MS, so hopping between apps or
+//              reopening a few minutes later never prompts. iOS already protects the
+//              device with its own lock; this is a second check for shared phones.
 // If the Keychain plugin is missing from a build, the token falls back to localStorage
 // (WKWebView keeps it on disk for capacitor://localhost), which still survives relaunch.
 const MODE = 'session:mode';
-const LEGACY_FLAG = 'faceid:on'; // builds before 1.1 stored '1' here for the Face ID mode
+const LEGACY_FLAG = 'faceid:on'; // builds before 1.1 (3) stored '1' here for the Face ID mode
 const LS_TOKEN = 'session:token';
+const UNLOCKED_AT = 'session:unlockedAt';
+const UNLOCK_GRACE_MS = 15 * 60e3;
 const bio = () => nativePlugin('NativeBiometric');
 function apiHost() {
   try { return new URL(apiBase() || location.origin).host; } catch { return 'squares'; }
@@ -29,70 +34,95 @@ function setMode(m) {
   localStorage.removeItem(LEGACY_FLAG);
   if (m) localStorage.setItem(MODE, m); else localStorage.removeItem(MODE);
 }
+const recentlyUnlocked = () => Date.now() - Number(localStorage.getItem(UNLOCKED_AT) || 0) < UNLOCK_GRACE_MS;
+const markUnlocked = () => localStorage.setItem(UNLOCKED_AT, String(Date.now()));
 
 export async function biometricAvailable() {
   if (!isNative() || !bio()) return false;
-  try { return !!(await bio().isAvailable()).isAvailable; } catch { return false; }
+  try { return !!(await bio().isAvailable({ useFallback: true })).isAvailable; } catch { return false; }
 }
 
 // True when the Face ID lock is on (the session itself is kept either way).
 export const sessionLocked = () => mode() === 'faceid';
 
+// A session is stored on this device (whatever the lock state).
 export async function hasStoredSession() {
-  if (!isNative()) return false;
-  const m = mode();
-  if (!m) return false;
-  return m === 'faceid' ? biometricAvailable() : true;
+  return isNative() && mode() !== null;
 }
 
-// Returns the stored token or null. In Face ID mode the prompt is raised by the Secure
-// Enclave-gated Keychain read itself (getSecureCredentials), not a JS-level check;
-// cancelled, failed, or enrollment changed → null → normal sign-in.
-export async function unlockStoredSession() {
-  if (mode() === 'faceid') {
-    try {
-      const c = await bio().getSecureCredentials({ server: apiHost(), reason: 'Sign in to your pools' });
-      return c && c.password ? c.password : null;
-    } catch { return null; }
-  }
+// Why the last unlock did not produce a token: 'cancelled' (Face ID / passcode dismissed
+// or failed), 'missing' (nothing in the Keychain), or null. Lets the sign-in page offer
+// "Unlock" instead of a password when the person simply cancelled.
+let lastMiss = null;
+export const lockedSessionPending = () => isNative() && sessionLocked() && lastMiss === 'cancelled';
+
+// Read the token the Keychain holds, with no prompt. Items written by builds before
+// 1.1 (3) in Face ID mode are Secure Enclave-gated: those are read with the biometric
+// call (one Face ID prompt) and rewritten plainly, so the grace period applies from then on.
+async function readKeychain() {
   if (bio()) {
     try {
       const c = await bio().getCredentials({ server: apiHost() });
-      if (c && c.password) return c.password;
-    } catch { /* nothing in the Keychain; try the fallback */ }
+      if (c && c.password) return c;
+    } catch { /* nothing plain in the Keychain */ }
+    if (sessionLocked()) {
+      try {
+        const c = await bio().getSecureCredentials({ server: apiHost(), reason: 'Unlock your pools' });
+        if (c && c.password) { await writeKeychain(c.username, c.password); markUnlocked(); return c; }
+      } catch { /* no legacy item, or cancelled */ }
+    }
   }
-  return localStorage.getItem(LS_TOKEN) || null;
+  const t = localStorage.getItem(LS_TOKEN);
+  return t ? { username: '', password: t } : null;
 }
-
-// Keep the session on this device. { lock: true } gates it behind Face ID (needs
-// biometrics enrolled); otherwise it is stored plainly and restored silently at launch.
-export async function storeSession(email, token, { lock = false } = {}) {
-  if (!isNative() || !token) return false;
-  if (lock) {
-    if (!(await biometricAvailable())) return false;
-    try { await bio().deleteCredentials({ server: apiHost() }); } catch { /* none stored */ }
-    // accessControl 1 = BIOMETRY_CURRENT_SET: item is invalidated if Face ID enrollment changes.
-    await bio().setCredentials({ username: email, password: token, server: apiHost(), accessControl: 1 });
-    localStorage.removeItem(LS_TOKEN);
-    setMode('faceid');
-    return true;
-  }
-  let inKeychain = false;
+async function writeKeychain(email, token) {
   if (bio()) {
     try {
       try { await bio().deleteCredentials({ server: apiHost() }); } catch { /* none stored */ }
       await bio().setCredentials({ username: email, password: token, server: apiHost() });
-      inKeychain = true;
+      localStorage.removeItem(LS_TOKEN);
+      return true;
     } catch { /* plugin present but the write failed: fall back below */ }
   }
-  if (inKeychain) localStorage.removeItem(LS_TOKEN); else localStorage.setItem(LS_TOKEN, token);
-  setMode('plain');
+  localStorage.setItem(LS_TOKEN, token);
+  return false;
+}
+
+// Returns the stored token or null. In Face ID mode, asks for Face ID or the passcode
+// first unless the last unlock was within the grace period.
+export async function unlockStoredSession() {
+  lastMiss = null;
+  if (!isNative() || mode() === null) return null;
+  if (sessionLocked() && !recentlyUnlocked()) {
+    let ok = false;
+    try {
+      await bio().verifyIdentity({ reason: 'Unlock your pools', title: 'Squares Pool', useFallback: true, maxAttempts: 3 });
+      ok = true;
+    } catch { ok = false; }
+    if (!ok) { lastMiss = 'cancelled'; return null; }
+    markUnlocked();
+  }
+  const c = await readKeychain();
+  if (!c) { lastMiss = 'missing'; return null; }
+  return c.password;
+}
+
+// Keep the session on this device. { lock: true } adds the Face ID / passcode check at
+// launch (needs a device lock set up); otherwise it is restored silently.
+export async function storeSession(email, token, { lock = false } = {}) {
+  if (!isNative() || !token) return false;
+  if (lock && !(await biometricAvailable())) return false;
+  await writeKeychain(email, token);
+  setMode(lock ? 'faceid' : 'plain');
+  if (lock) markUnlocked(); // the person just signed in: no second prompt for a while
   return true;
 }
 
 export async function clearStoredSession() {
   setMode(null);
   localStorage.removeItem(LS_TOKEN);
+  localStorage.removeItem(UNLOCKED_AT);
+  lastMiss = null;
   if (!isNative() || !bio()) return;
   try { await bio().deleteCredentials({ server: apiHost() }); } catch { /* none stored */ }
 }

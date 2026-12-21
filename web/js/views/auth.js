@@ -3,7 +3,8 @@ import { html } from '../html.js';
 import { openSheet, closeSheet, toast } from '../ui.js';
 import { eventList, eventSelect, rememberEvent } from '../events.js';
 import { getPasskey, passkeysSupported } from '../passkeys.js';
-import { biometricAvailable, storeSession, sessionLocked } from '../native.js';
+import { biometricAvailable, storeSession, sessionLocked, lockedSessionPending } from '../native.js';
+import { retryStoredSession } from '../app.js';
 import { mountCaptcha, unmountCaptcha, resetCaptcha, captchaToken } from '../captcha.js';
 import { shareRouteFrom } from '../status.js';
 
@@ -84,6 +85,9 @@ function signinTpl() {
   return html`
     <section class="auth">
       <h1 class="page-title">Sign in</h1>
+      ${lockedSessionPending() ? html`
+        <button class="btn btn-primary btn-block" data-action="unlock-session">Unlock with Face ID or passcode</button>
+        <div class="divider"><span>or sign in again</span></div>` : ''}
       ${passkeysSupported() ? html`
         <button class="btn btn-primary btn-block" data-action="passkey-signin">Sign in with a passkey</button>
         <div class="divider"><span>or use your password</span></div>` : ''}
@@ -228,6 +232,11 @@ export async function onAction(action, el, ctx) {
     await finishLogin(res, ctx, email);
     return;
   }
+  if (action === 'unlock-session') {
+    if (await retryStoredSession()) afterLogin(ctx);
+    else toast('Couldn’t unlock. Sign in with your password instead.');
+    return;
+  }
   if (action === 'faceid-yes') {
     const { email, token } = pendingBio || {};
     closeSheet();
@@ -290,7 +299,7 @@ async function finishLogin(res, ctx, email) {
     if (kept && !sessionLocked() && (await biometricAvailable())) {
       pendingBio = { email: who, token: res.token };
       openSheet('Require Face ID to open?', html`
-        <p class="sheet-text">You’ll stay signed in on this iPhone either way. Turn this on and the app asks for Face ID each time it opens. You can change it in Account.</p>
+        <p class="sheet-text">You’ll stay signed in on this iPhone either way. Turn this on and the app asks for Face ID (or your passcode) when it opens after 15 minutes away. You can change it in Account.</p>
         <div class="btn-row">
           <button class="btn btn-secondary" data-action="faceid-no">Not now</button>
           <button class="btn btn-primary" data-action="faceid-yes">Require Face ID</button>
