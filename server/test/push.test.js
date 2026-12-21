@@ -115,6 +115,25 @@ test('a finished game queues "You won" for the square holder, exactly once', asy
   assert.equal(await push.anyLive(hydrate), true);
 });
 
+test('a test send reports the APNs verdict, and the status page counts devices', async () => {
+  // The admin has a live device: the test alert goes out and says so.
+  const ok = (await call('POST', '/api/push/test', { token: admin.token, body: {} })).json;
+  assert.deepEqual(ok, { devices: 1, sent: true, error: null });
+  assert.ok(delivered.some(d => d.token === TOKEN_A && d.title === 'Test notification'));
+  // Nobody signed in: refused.
+  assert.equal((await call('POST', '/api/push/test', { body: {} })).status, 401);
+  // A user whose only device is dead gets told nothing is registered.
+  const loner = (await call('POST', '/api/auth/signup', { body: { email: 'solo@example.test', password: 'correct-horse-battery-9', displayName: 'Solo', client: 'native' } })).json;
+  assert.deepEqual((await call('POST', '/api/push/test', { token: loner.token, body: {} })).json, { devices: 0, sent: false, error: 'no_devices' });
+  // Aggregate health on the public status page: counts and last error, never a token.
+  const st = push.stats();
+  assert.ok(st.devices >= 2 && st.failedDevices >= 1 && st.lastSentAt);
+  const comp = (await call('GET', '/api/status')).json.components.find(c => c.id === 'push');
+  assert.equal(comp.status, 'ok');
+  assert.match(comp.detail, /devices registered/);
+  assert.doesNotMatch(comp.detail, /aaaa|dead/);
+});
+
 test('unregister removes the device; APNs sender is off without keys', async () => {
   assert.equal((await call('DELETE', '/api/push/devices', { token: admin.token, body: { token: TOKEN_A } })).status, 200);
   assert.equal((await call('GET', '/api/push/devices', { token: admin.token })).json.devices, 0);

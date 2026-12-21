@@ -36,6 +36,14 @@ export function createPushService({ db, senders = [createApnsSender()], tourname
       JOIN push_devices d ON d.user_id = m.user_id AND d.failed_at IS NULL
       WHERE b.win_digits IS NOT NULL`),
     purgeSent: db.prepare("DELETE FROM push_outbox WHERE sent_at IS NOT NULL AND sent_at < ?"),
+    stats: db.prepare(`SELECT
+      (SELECT COUNT(*) FROM push_devices WHERE failed_at IS NULL) AS devices,
+      (SELECT COUNT(*) FROM push_devices WHERE failed_at IS NOT NULL) AS failedDevices,
+      (SELECT COUNT(*) FROM push_outbox WHERE sent_at IS NULL AND attempts < ?) AS pending,
+      (SELECT COUNT(*) FROM push_outbox WHERE sent_at IS NULL AND attempts >= ?) AS givenUp,
+      (SELECT MAX(sent_at) FROM push_outbox) AS lastSentAt,
+      (SELECT last_error FROM push_outbox WHERE last_error IS NOT NULL ORDER BY id DESC LIMIT 1) AS lastError`),
+    row: db.prepare('SELECT sent_at, attempts, last_error FROM push_outbox WHERE id = ?'),
   };
 
   const boardUrl = (boardId) => `/#/b/${boardId}`;
@@ -139,6 +147,31 @@ export function createPushService({ db, senders = [createApnsSender()], tourname
       }
       q.purgeSent.run(new Date(now().getTime() - 30 * 86400e3).toISOString());
       return out;
+    },
+
+    /** Aggregate health for the status page: no tokens, no users, just counts and the last error. */
+    stats() {
+      const r = q.stats.get(MAX_ATTEMPTS, MAX_ATTEMPTS);
+      return { devices: r.devices, failedDevices: r.failedDevices, pending: r.pending, givenUp: r.givenUp,
+        lastSentAt: r.lastSentAt || null, lastError: r.lastError || null };
+    },
+
+    /**
+     * Send one test alert to the caller's own devices and report what happened, so a person can
+     * check the whole path (app → token → server → APNs) from the Account page.
+     * Resolves { devices, sent, error }: error is null when it went out, else the APNs answer
+     * (e.g. '403:InvalidProviderToken', 'network:…') or 'no_devices' when nothing is registered.
+     */
+    async sendTest(userId) {
+      const devices = q.devicesOf.all(userId).length;
+      if (!devices) return { devices: 0, sent: false, error: 'no_devices' };
+      const t = now();
+      const info = q.enqueue.run(userId, null, 'test', `test:${userId}:${t.getTime()}`, 'Test notification',
+        'Notifications are working. You’ll hear from Squares Pool when the numbers are drawn and when a square of yours wins.',
+        '/#/account', t.toISOString());
+      await this.flush();
+      const row = q.row.get(info.lastInsertRowid);
+      return { devices, sent: Boolean(row && row.sent_at), error: row && row.sent_at ? null : (row?.last_error || 'unknown') };
     },
 
     /** True when a push-registered board has a game in progress: housekeeping then runs more often. */

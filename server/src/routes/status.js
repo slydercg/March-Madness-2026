@@ -7,6 +7,22 @@ import { EVENT_IDS, getEvent } from '../services/events.js';
 const STALE_FEED_MS = 30 * 60e3;   // a feed last refreshed longer ago than this is "stale"
 const SEVERITY = { ok: 0, off: 0, degraded: 1, down: 2 };
 
+// Push health in one line: how many devices are registered and whether the last delivery
+// failed. Counts only; never a token or a person. 'degraded' while messages are stuck.
+function pushComponent(push) {
+  if (!push?.enabled) return { id: 'push', name: 'Push notifications', status: 'off', detail: 'Not configured on this server' };
+  let st;
+  try { st = push.stats?.(); } catch { st = null; }
+  if (!st) return { id: 'push', name: 'Push notifications', status: 'ok', detail: null };
+  const parts = [`${st.devices} device${st.devices === 1 ? '' : 's'} registered`];
+  if (st.failedDevices) parts.push(`${st.failedDevices} dropped`);
+  if (st.pending) parts.push(`${st.pending} waiting`);
+  if (st.lastSentAt) parts.push(`last sent ${st.lastSentAt.slice(0, 16).replace('T', ' ')} UTC`);
+  const stuck = (st.pending > 0 || st.givenUp > 0) && st.lastError;
+  if (stuck) parts.push(`last error ${st.lastError}`);
+  return { id: 'push', name: 'Push notifications', status: stuck ? 'degraded' : 'ok', detail: parts.join(' · ') };
+}
+
 export function statusRoutes({ db, tournament, mail, push, extras = null }) {
   const r = express.Router();
 
@@ -45,8 +61,7 @@ export function statusRoutes({ db, tournament, mail, push, extras = null }) {
 
     components.push({ id: 'email', name: 'Email (password reset, confirmations)', status: mail?.enabled ? 'ok' : 'off',
       detail: mail?.enabled ? null : 'Not configured on this server' });
-    components.push({ id: 'push', name: 'Push notifications', status: push?.enabled ? 'ok' : 'off',
-      detail: push?.enabled ? null : 'Not configured on this server' });
+    components.push(pushComponent(push));
 
     if (extras) {
       try { components.push(...(await extras(t))); }
