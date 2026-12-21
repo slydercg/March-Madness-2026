@@ -6,14 +6,16 @@ never released: it bundles the Dec 17 web code (no persistent sign-in, no push, 
 section 2). **Build 1.1 (4)**, archived from main at the PR 50 merge on Dec 21, carries the current
 web code (`App web 2026.12.21-1` in the Account footer) and passed its TestFlight checks on a
 device: stays signed in across app switches and relaunch, Notifications toggle registers the
-device, a test push arrives with the phone locked. 1.1 (4) is the launch build. Repo-side items
+device, a test push arrives with the phone locked. **Build 1.1 (5)**, archived from main at the PR 56 merge
+on Dec 21 (`App web 2026.12.21-4`), adds single-game NFL and bowl boards, the winner card fix and
+the SCG credit; it is the launch build once it clears TestFlight processing. Repo-side items
 are done; App Store Connect items need the account owner.
 
 ## 1. Submit and release 1.1 (App Store Connect)
 
 | # | Step | Where | Status |
 |---|---|---|---|
-| 1 | Add version **1.1** to the app and attach the newest TestFlight build: **1.1 (5)** once archived (adds single-game NFL and bowl boards, the winner card fix and the SCG credit), else **1.1 (4)**. Leave 1.0 (1) unreleased. | My Apps → Squares Pool → + Version | **Owner** |
+| 1 | Add version **1.1** to the app and attach the newest TestFlight build: **1.1 (5)** (uploaded Dec 21; open it once on a device and check the Account footer reads `App web 2026.12.21-4`). Fall back to **1.1 (4)** only if processing fails. Leave 1.0 (1) unreleased. | My Apps → Squares Pool → + Version | **Owner** |
 | 2 | Store listing: promotional text, description, keywords and URLs are in docs/app-store/LISTING.md (they carry over from 1.0; check). "What's New": stay signed in, Face ID lock, score notifications, board themes. | App → 1.1 → App Information | Owner |
 | 3 | Support email: create `support@playsquarespool.com` in Cloudflare Email Routing (forward like privacy@) and set it as the App Review contact. | Cloudflare → Email Routing; ASC → App Information | Owner |
 | 4 | Pricing: Free, all territories (or US/Canada only if you'd rather keep support simple for the first month). | App → Pricing and Availability | Owner |
