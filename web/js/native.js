@@ -55,6 +55,7 @@ export async function hasStoredSession() {
 // "Unlock" instead of a password when the person simply cancelled.
 let lastMiss = null;
 export const lockedSessionPending = () => isNative() && sessionLocked() && lastMiss === 'cancelled';
+export const lastUnlockMiss = () => lastMiss;
 
 // Read the token the Keychain holds, with no prompt. Items written by builds before
 // 1.1 (3) in Face ID mode are Secure Enclave-gated: those are read with the biometric

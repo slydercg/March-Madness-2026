@@ -129,8 +129,8 @@ function sendDiagnostics() {
   const n = nativeInfo();
   if (!n || diagSent) return;
   diagSent = true;
-  const stack = `web ${WEB_BUILD}; platform ${n.platform}; registerPlugin ${n.registerPlugin}; plugins ${n.plugins.join(',') || 'none'}; push ${pushSupported()}`;
-  api('/client-errors', { method: 'POST', body: { message: 'iOS app diagnostics', stack, version: WEB_BUILD } }).catch(() => {});
+  const detail = `web ${WEB_BUILD}; platform ${n.platform}; registerPlugin ${n.registerPlugin}; plugins ${n.plugins.join(',') || 'none'}; push ${pushSupported()}`;
+  api('/client-errors', { method: 'POST', body: { message: 'iOS app diagnostics', detail, level: 'info', platform: 'native', version: WEB_BUILD } }).catch(() => {});
 }
 
 // One honest line about where this device stands with notifications. The app side
