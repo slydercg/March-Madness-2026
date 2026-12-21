@@ -78,6 +78,30 @@ Cloud Messaging HTTP v1 relay (plain HTTPS, same outbox, same device table with
    HTTP/2 negotiation failure shows up there as `network:…`; that is the signal to switch
    to the FCM relay.
 
+## When a push doesn't arrive (1.1 and later)
+
+Two readouts, neither needs the database:
+
+1. **Account → Notifications → "Send a test notification"** (in the app). It sends one alert to the
+   account's devices through the real APNs path and reports the verdict in a toast. The line above
+   the button says where this iPhone stands: waiting for Apple's token, token refused by Apple
+   (`apns:…`, usually a build without the Push Notifications capability), token not saved by the
+   server (`server:…`), or how many devices the account has registered.
+2. **https://playsquarespool.com/api/status** → the `push` component. Its `detail` is counts only:
+   devices registered, devices dropped by Apple, messages waiting, the last send time and, while
+   anything is stuck, the last APNs error (`POST /api/push/test` is the quickest way to produce one).
+
+What the errors mean:
+
+| Readout | Cause | Fix |
+|---|---|---|
+| `0 devices registered` after turning the switch on | The app never reached `POST /api/push/devices`: no token from Apple, or the request failed. The Account line says which. | Capability missing from the build → add *Push Notifications* in Signing & Capabilities and re-archive. `server:401` → sign in again, then toggle. |
+| `403:InvalidProviderToken` | The `.p8` key, Key ID or Team ID don't match. | Re-check `APNS_KEY_ID` / `APNS_TEAM_ID`; re-put `APNS_PRIVATE_KEY` from the file. |
+| `400:BadDeviceToken` | Gateway mismatch: a TestFlight/App Store build registered a production token but `APNS_SANDBOX=1` is set (or the reverse for a debug build). | Unset `APNS_SANDBOX` for TestFlight and the store. |
+| `400:DeviceTokenNotForTopic` / `400:TopicDisallowed` | The token belongs to another bundle id. | `APNS_BUNDLE_ID` must be `com.playsquarespool.app`. |
+| `network:…` | The Worker could not complete the HTTP/2 request to APNs. | This is the FCM-relay signal described under *Sender transport*. |
+| `403:MissingProviderToken` / `403:ExpiredProviderToken` | JWT problem; the sender re-signs on the next pass. | If it persists, the key import failed: check the PEM has its header and footer lines. |
+
 ## Email (password reset) setup, for the same release
 
 Password-reset mail goes out through the Worker's `EMAIL` binding (Cloudflare Email Service).

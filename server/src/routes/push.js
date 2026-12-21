@@ -22,6 +22,12 @@ export function pushRoutes({ push }) {
     res.status(201).json({ ok: true });
   });
 
+  // "Send a test notification" on the Account page: one alert to the caller's own devices,
+  // answering with the APNs result so a broken setup is visible without reading the database.
+  r.post('/push/test', limiters.push, requireUser, async (req, res) => {
+    res.json(await push.sendTest(req.user.id));
+  });
+
   r.delete('/push/devices', limiters.push, requireUser, (req, res) => {
     const { token } = validate(Device.pick({ token: true }), req.body);
     push.unregisterDevice(req.user.id, token);

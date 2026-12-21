@@ -4,7 +4,7 @@ import { html } from '../html.js';
 import { fmtDateTime, relTime, toast, confirmDialog, openSheet, closeSheet } from '../ui.js';
 import { createPasskey, passkeysSupported } from '../passkeys.js';
 import { biometricAvailable, hasStoredSession, storeSession, clearStoredSession, sessionLocked } from '../native.js';
-import { pushSupported, pushWanted, pushPermission, enablePush, disablePush } from '../push.js';
+import { pushSupported, pushWanted, pushPermission, enablePush, disablePush, testPush, pushState } from '../push.js';
 import { themeControl } from '../theme.js';
 
 export const name = 'account';
@@ -12,10 +12,12 @@ export const title = 'Account';
 export const back = () => '/boards';
 
 export async function render({ state }) {
-  const [{ passkeys }, { sessions }, bioOk, bioOn, pushPerm] = await Promise.all([
+  const [{ passkeys }, { sessions }, bioOk, bioOn, pushPerm, pushDev] = await Promise.all([
     api('/auth/passkeys'), api('/auth/sessions'), biometricAvailable(), sessionLocked(), pushPermission(),
+    pushSupported() ? api('/push/devices').catch(() => null) : null,
   ]);
   const pushOn = pushWanted() && pushPerm === 'granted';
+  const pushDevices = pushDev ? pushDev.devices : null;
   sendDiagnostics();
   const u = state.user;
   return html`
@@ -69,6 +71,9 @@ export async function render({ state }) {
               ? 'Turned off in iPhone Settings. Allow notifications for Squares Pool there to get them.'
               : 'A heads-up when the numbers are drawn and when one of your squares wins.'}</span></span>
             <input type="checkbox" data-push-toggle ${pushOn ? 'checked' : ''} ${pushPerm === 'denied' ? 'disabled' : ''}><span class="switch-ui" aria-hidden="true"></span></label>
+          ${pushOn ? html`
+            <p class="hint">${pushStatusLine(pushDevices)}</p>
+            <div class="btn-row"><button class="btn btn-secondary btn-sm" data-action="test-push">Send a test notification</button></div>` : ''}
         </div>` : ''}
 
       <div class="card">
@@ -117,6 +122,20 @@ function sendDiagnostics() {
   api('/client-errors', { method: 'POST', body: { message: 'iOS app diagnostics', stack, version: WEB_BUILD } }).catch(() => {});
 }
 
+// One honest line about where this device stands with notifications. The app side
+// (pushState) says whether Apple gave us a token and whether the server took it; the
+// server side (devices) says how many devices this account can be reached on.
+function pushStatusLine(devices) {
+  const st = pushState();
+  if (st.startsWith('apns:')) return `Apple didn’t issue a token for this iPhone (${st.slice(5)}). Check that the build has the Push Notifications capability.`;
+  if (st.startsWith('server:')) return `This iPhone got its token but the server didn’t save it (${st.slice(7)}). Try the toggle again.`;
+  if (st === 'waiting') return 'Waiting for Apple to issue this iPhone a token…';
+  if (devices === 0) return 'No device is registered on this account yet. Turn the switch off and on again.';
+  if (devices === 1) return 'One device is registered on this account.';
+  if (devices > 1) return `${devices} devices are registered on this account.`;
+  return 'Registered on this account.';
+}
+
 async function signedOut(ctx) {
   await clearStoredSession();
   setBearer(null);
@@ -125,6 +144,16 @@ async function signedOut(ctx) {
 }
 
 export async function onAction(action, el, ctx) {
+  if (action === 'test-push') {
+    el.disabled = true;
+    try {
+      const r = await testPush();
+      if (r.sent) toast('Sent. It should show up on your iPhone in a moment.', 'success');
+      else if (r.error === 'no_devices') toast('No device is registered on this account yet. Turn notifications off and on again, then retry.');
+      else toast(`Apple didn’t accept it: ${r.error}. The status page has the details.`);
+    } finally { el.disabled = false; }
+    return;
+  }
   if (action === 'add-passkey') {
     const { flowId, ...options } = await api('/auth/passkey/register/options', { method: 'POST', body: {} });
     let response;
@@ -198,6 +227,8 @@ export async function onChange(t, ctx) {
       const on = await enablePush((path) => ctx.go(path));
       if (!on) { t.checked = false; toast('Notifications weren’t allowed. You can turn them on in iPhone Settings.'); return; }
       toast('Notifications are on.');
+      document.addEventListener('push:state', () => ctx.rerender(), { once: true });
+      ctx.rerender();
     } else {
       await disablePush();
       toast('Notifications are off for this device.');
