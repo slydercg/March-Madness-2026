@@ -14,6 +14,8 @@ const Report = z.object({
   platform: z.enum(['web', 'native']).default('web'),
   userAgent: z.string().max(300).optional(),
   version: z.string().max(40).optional(),      // client build, when the app knows it
+  level: z.enum(['error', 'info']).default('error'), // info: a diagnostic line, not a failure
+  detail: z.string().max(1000).optional(),     // free text for diagnostics (kept as context, not parsed as a stack)
 });
 
 export class ClientError extends Error {
@@ -21,6 +23,7 @@ export class ClientError extends Error {
     super(report.message);
     this.name = 'ClientError';
     this.report = report;
+    this.level = report.level || 'error';
     if (report.stack) this.stack = `${this.name}: ${report.message}\n${report.stack}`;
   }
 }
@@ -31,7 +34,7 @@ export function reportRoutes({ report }) {
     const body = validate(Report, req.body);
     const err = new ClientError(body);
     try { report?.(err, { client: true, ...body, userId: req.user?.id || null, ip: undefined }); } catch { /* never fail the client */ }
-    if (!report) console.error(`[client-error] ${body.platform} ${body.route || ''}: ${body.message}`);
+    if (!report) console[body.level === 'info' ? 'log' : 'error'](`[client-${body.level}] ${body.platform} ${body.route || ''}: ${body.message}${body.detail ? ` (${body.detail})` : ''}`);
     res.status(202).json({ ok: true });
   });
   return r;

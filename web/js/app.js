@@ -6,7 +6,7 @@ import { html, mount } from './html.js';
 import { closeSheet, openSheet, toast, errorText, backIcon } from './ui.js';
 import { themeButton, themeSheetContent, setTheme } from './theme.js';
 import { loadEvents } from './events.js';
-import { hasStoredSession, unlockStoredSession, clearStoredSession, sessionLocked } from './native.js';
+import { hasStoredSession, unlockStoredSession, clearStoredSession, sessionLocked, lastUnlockMiss } from './native.js';
 import { WEB_BUILD } from './version.js';
 import { resumePush } from './push.js';
 import { installErrorReporting, reportError } from './errors.js';
@@ -264,7 +264,7 @@ async function boot() {
   if (isNative() && (await hasStoredSession())) {
     const token = await unlockStoredSession();
     if (token) { setBearer(token); usedStored = true; restore = sessionLocked() ? 'locked-ok' : 'plain-ok'; }
-    else restore = sessionLocked() ? 'locked-miss' : 'plain-miss';
+    else restore = sessionLocked() ? `locked-${lastUnlockMiss() || 'miss'}` : 'plain-miss'; // locked-cancelled: Face ID/passcode dismissed; locked-missing: Keychain empty
   }
   // Events (names, rounds, payout units) come from the server so a new season never needs a client release.
   await Promise.all([refreshUser(), loadEvents()]);
@@ -284,8 +284,8 @@ function bootDiagnostics(restore) {
   const clean = restore === 'plain-ok' || restore === 'locked-ok';
   if (clean && localStorage.getItem('diag:boot') === day) return;
   localStorage.setItem('diag:boot', day);
-  const stack = `web ${WEB_BUILD}; platform ${typeof cap.getPlatform === 'function' ? cap.getPlatform() : 'native'}; plugins ${plugins.join(',') || 'none'}; restore ${restore}; auth ${state.authStatus || 'n/a'}; locked ${sessionLocked()}`;
-  api('/client-errors', { method: 'POST', body: { message: `iOS app boot: ${restore}`, stack, version: WEB_BUILD } }).catch(() => {});
+  const detail = `web ${WEB_BUILD}; platform ${typeof cap.getPlatform === 'function' ? cap.getPlatform() : 'native'}; plugins ${plugins.join(',') || 'none'}; restore ${restore}; auth ${state.authStatus || 'n/a'}; locked ${sessionLocked()}`;
+  api('/client-errors', { method: 'POST', body: { message: `iOS app boot: ${restore}`, detail, level: 'info', platform: 'native', version: WEB_BUILD } }).catch(() => {});
 }
 
 // Retry the stored session without a password: used by the sign-in page's Unlock button
