@@ -59,7 +59,9 @@ function reportToSentry(err, context = {}) {
     if (diagnostic) {
       scope.setContext('diagnostic', { detail: detail || stack || null });
       scope.setFingerprint(['client-diagnostic', err.message]);
-      Sentry.captureMessage(detail ? `${err.message} — ${detail}` : err.message, 'info');
+      // captureEvent, not captureMessage: the SDK attaches a synthetic stack trace to messages
+      // and Sentry then titles the issue after the top frame ("Object.withScope") instead of the line.
+      Sentry.captureEvent({ message: detail ? `${err.message} — ${detail}` : err.message, level: 'info' });
       return;
     }
     Sentry.captureException(err);
