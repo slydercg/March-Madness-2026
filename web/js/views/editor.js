@@ -308,14 +308,21 @@ function gameField(e) {
   const opts = e.gameOptions || [];
   const cur = chosenGame(e);
   if (!opts.length) {
-    return html`<p class="hint">ESPN hasn’t listed the playoff games yet. This board follows the National Championship until you pick another game.</p>`;
+    return html`<p class="hint">ESPN hasn’t listed games for this event yet. Check back closer to the date; the board follows the event’s default game until you pick one.</p>`;
   }
-  const label = (g) => `${g.roundLabel || 'Game'} · ${g.teams} · ${fmtWhen(g.date, { dateOnly: g.timeValid === false })}`;
+  const option = (g) => html`<option value="${g.id}" ${cur && g.id === cur.id ? 'selected' : ''} ${g.status !== 'pre' && !(cur && g.id === cur.id) ? 'disabled' : ''}>${gameLabel(g)}${g.status !== 'pre' ? ' (started)' : ''}</option>`;
+  // A long slate (an NFL week, bowl season) reads better grouped by round or week.
+  const groups = [...new Set(opts.map((g) => g.roundLabel || ''))];
+  const body = opts.length > 12 && groups.length > 1
+    ? groups.map((r) => html`<optgroup label="${r || 'Games'}">${opts.filter((g) => (g.roundLabel || '') === r).map(option)}</optgroup>`)
+    : opts.map(option);
   return html`<label class="field"><span>Game</span>
-    <select class="select" id="board-game" data-action-change="game" ${locked() ? 'disabled' : ''}>
-      ${opts.map((g) => html`<option value="${g.id}" ${cur && g.id === cur.id ? 'selected' : ''} ${g.status !== 'pre' && !(cur && g.id === cur.id) ? 'disabled' : ''}>${label(g)}${g.status !== 'pre' ? ' (started)' : ''}</option>`)}
-    </select></label>`;
+    <select class="select" id="board-game" data-action-change="game" ${locked() ? 'disabled' : ''}>${body}</select></label>`;
 }
+
+// "Week 16 · Texans at Eagles · Thu Dec 25, 1:00 PM" / "Pop-Tarts Bowl · Oklahoma State at Clemson · …".
+const gameTitle = (g) => g.title || g.roundLabel || 'Game';
+const gameLabel = (g) => `${gameTitle(g)} · ${g.teams} · ${fmtWhen(g.date, { dateOnly: g.timeValid === false })}`;
 
 async function changeGame(sel) {
   const e = ev();
@@ -333,7 +340,7 @@ async function changeGame(sel) {
   }
   await load(data.board.id);
   repaint();
-  toast(`Board now follows ${next.roundLabel}: ${next.teams}.`);
+  toast(`Board now follows ${gameTitle(next)}: ${next.teams}.`);
 }
 
 function feedPanel() {
@@ -358,7 +365,7 @@ function feedPanel() {
     <div class="feed-status"><span class="pill ${cls}">${label}</span>${d.message ? html`<span class="feed-msg">${d.message}</span>` : ''}</div>
     <dl class="facts">
       <div><dt>Games found</dt><dd class="num">${d.gamesFound ?? 0}</dd></div>
-      ${ev().singleGame ? (() => { const g = chosenGame(ev()); return g ? html`<div><dt>Your game</dt><dd>${g.roundLabel ? g.roundLabel + ' · ' : ''}${g.teams} · ${fmtWhen(g.date, { dateOnly: g.timeValid === false })}</dd></div>` : ''; })()
+      ${ev().singleGame ? (() => { const g = chosenGame(ev()); return g ? html`<div><dt>Your game</dt><dd>${gameLabel(g)}</dd></div>` : ''; })()
         : d.nextGame ? html`<div><dt>Next game</dt><dd>${teams(d.nextGame)} · ${fmtWhen(d.nextGame.date, { dateOnly: d.nextGame.timeValid === false })}</dd></div>`
         : d.lastFinal ? html`<div><dt>Last final</dt><dd>${score(d.lastFinal)}</dd></div>` : ''}
       ${lockAt ? html`<div><dt>${ev().singleGame ? 'This game' : 'First game'}</dt><dd>${(ev().singleGame ? locked() : d.locked ?? locked()) ? `Locked at ${sw()}` : `Locks at ${sw()}`} ${fmtWhen(lockAt)}</dd></div>` : ''}
@@ -421,7 +428,7 @@ function steps() {
   const game = e.singleGame && chosenGame(e);
   return [
     { id: 'event', label: 'Event and game', done: true,
-      detail: game ? `${game.roundLabel || 'Game'} · ${game.teams}` : (b.seasonLabel || e.name) },
+      detail: game ? `${gameTitle(game)} · ${game.teams}` : (b.seasonLabel || e.name) },
     { id: 'payouts', label: branded() ? 'Prizes' : 'Payouts', done: pool > 0, detail: pool > 0 ? (branded() ? `${money(pool)} in prizes` : `${money(pool)} pool`) : (branded() ? 'No prizes set' : 'No payouts set') },
     { id: 'names', label: 'Names', done: filled === 100, detail: `${filled}/100 sold` },
     { id: 'draw', label: 'Draw numbers', done: !!b.winDigits, detail: b.winDigits ? (drawnAt() ? `Drawn ${fmtDateTime(drawnAt())}` : 'Entered by hand') : 'Not drawn yet' },

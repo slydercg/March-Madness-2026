@@ -158,8 +158,10 @@ the rounds, how squares are read (axis), how payouts are counted, and when the b
 | `ncaam` | NCAA Men's Basketball Tournament | `win-lose` | `final` | `0` First Four ×4, `1` Round of 64 ×32, `2` Round of 32 ×16, `3` Sweet 16 ×8, `4` Elite Eight ×4, `5` Final Four ×2, `6` Championship ×1 |
 | `cfp` | College Football Playoff | `win-lose` | `final` | `1` First Round ×4, `2` Quarterfinals ×4, `3` Semifinals ×2, `4` National Championship ×1 |
 | `cfpgame` | CFP · single game | `home-away` | `quarters` | Same quarter units as `superbowl`. The board follows **one** CFP game (`board.gameId`); default is the National Championship |
+| `bowlgame` | College bowls · single game | `home-away` | `quarters` | Same quarter units. One FBS postseason game: any of the ~36 bowls (round `0`, "Bowl game") or a CFP game (rounds `1`–`4`). Default: the next bowl to kick off. Shares the CFP feed request |
 | `nfl` | NFL Playoffs | `win-lose` | `final` | `1` Wild Card ×6, `2` Divisional ×4, `3` Conference Championships ×2, `4` Super Bowl ×1 |
 | `superbowl` | Super Bowl | `home-away` | `quarters` | `q1` End of 1st quarter ×1, `q2` Halftime ×1, `q3` End of 3rd quarter ×1, `final` Final score ×1 |
+| `nflgame` | NFL · single game | `home-away` | `quarters` | Same quarter units. One NFL game, regular season or playoffs. Rounds are weeks: `1`–`18` "Week N", `19` Wild Card, `20` Divisional, `21` Conference Championships, `23` Super Bowl. The feed requests this week's slate and the next two, so `gameOptions` is a rolling three-week window. Default: the next game to kick off |
 
 - **Axis `win-lose`**: columns (`winDigits`) = winning team's last digit, rows (`loseDigits`) = losing team's.
 - **Axis `home-away`**: columns (`winDigits` field, kept for storage) = **home** team's last digit, rows (`loseDigits`) = **away** team's. When the matchup is known the client labels the axes with team names (`event.matchup`).
@@ -182,9 +184,10 @@ the rounds, how squares are read (axis), how payouts are counted, and when the b
 }
 ```
 
-Single-game events (`singleGame: true`, today only `cfpgame`) add to the EventDef:
-- `gameOptions`: `[{ id, round, roundLabel, teams, date, timeValid, status, home, away }]`, every playoff game ESPN lists
+Single-game events (`singleGame: true`: `cfpgame`, `bowlgame`, `nflgame`) add to the EventDef:
+- `gameOptions`: `[{ id, round, roundLabel, title, name, teams, date, timeValid, status, home, away }]`, every game ESPN lists for the event. `title` is what to call the game in a picker: the round or week ("Semifinals", "Week 16"), or for a bowl outside the playoff the bowl's name ("Pop-Tarts Bowl"); `name` is ESPN's headline when there is one
 - `game`: the option the board (or, in `GET /api/events`, the default) follows
+- `POST /admin/boards` accepts `gameId` alongside `event`, so a board can be created on its game in one step; `PATCH /admin/boards/:id` with `gameId` moves it (`423` once that game has kicked off)
 
 ### Paid upgrades (docs/PURCHASES.md), admins of the board only
 | Method | Path | Body | Notes |

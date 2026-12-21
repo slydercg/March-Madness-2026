@@ -184,7 +184,7 @@ test('share links: read-only access to exactly one board, revocable', async () =
 
 test('events: boards pick an event; switching resets payouts; started events and wrong payout keys are refused', async () => {
   const ev = await call('GET', '/api/events');
-  assert.deepEqual(ev.json.events.map(e => e.id), ['ncaam', 'cfp', 'cfpgame', 'nfl', 'superbowl']);
+  assert.deepEqual(ev.json.events.map(e => e.id), ['ncaam', 'cfp', 'cfpgame', 'bowlgame', 'nfl', 'superbowl', 'nflgame']);
 
   const created = await call('POST', '/api/admin/boards', { token: adminA, body: { name: 'Bowl Board', event: 'cfp' } });
   assert.equal(created.status, 201, JSON.stringify(created.json));

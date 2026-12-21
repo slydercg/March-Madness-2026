@@ -22,7 +22,8 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
   const importQuotaFor = () => (importQuota ??= createImportQuota(db));
   const requestsFor = () => (requests ??= createRequestStore(db));
 
-  // Single-game boards are labelled by their game: "2026–27 CFP · First Round · Indiana at BYU".
+  // Single-game boards are labelled by their game: "2026–27 CFP · First Round · Indiana at BYU",
+  // "2026 NFL season · Week 16 · Texans at Eagles", "2026–27 college bowls · Pop-Tarts Bowl · …".
   async function labelOf(b) {
     const ev = getEvent(b.event);
     if (!ev.singleGame) return b.seasonLabel;
@@ -30,7 +31,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
       const t = await tournament.forBoard(b.event, b.season, b.gameId);
       if (t.game) {
         const o = gameOption(ev, t.game);
-        return `${b.season}–${String(b.season + 1).slice(2)} CFP · ${o.roundLabel} · ${o.teams}`;
+        return `${ev.seasonLabel(b.season).replace(/ · single game$/, '')} · ${o.title || o.roundLabel} · ${o.teams}`;
       }
     } catch { /* feed down: generic label */ }
     return b.seasonLabel;

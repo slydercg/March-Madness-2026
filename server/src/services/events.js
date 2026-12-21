@@ -64,27 +64,44 @@ export function projectedCfpFinal(season) {
 }
 
 /**
- * The game a single-game board covers: the chosen one if ESPN still lists it, otherwise
- * the event's last round (the National Championship), otherwise the latest game.
+ * The game a single-game board covers: the chosen one if ESPN still lists it, otherwise the
+ * event's default. For a playoff that is the last round (the National Championship); for
+ * events that list a whole slate (`pickDefault: 'next'`) it is the next game yet to kick off,
+ * otherwise the latest game.
  */
-export function pickGame(games, gameId) {
+export function pickGame(games, gameId, event = null) {
   if (gameId) {
     const g = games.find(x => x.id === gameId);
     if (g) return g;
+  }
+  if (event?.pickDefault === 'next') {
+    const next = games.filter(g => g.status === 'pre' && g.date).sort((a, b) => a.date.localeCompare(b.date))[0];
+    if (next) return next;
   }
   const maxRound = Math.max(...games.map(g => g.round ?? -1));
   return games.filter(g => g.round === maxRound).at(-1) || games.at(-1) || null;
 }
 
-/** Short description of a game for pickers: "Semifinal · Ohio State vs Texas · Jan 9". */
+/**
+ * Short description of a game for pickers: "Semifinal · Ohio State vs Texas · Jan 9".
+ * `title` is what to call the game: its round ("Week 16", "Semifinals"), or for a bowl game
+ * outside the playoff the bowl's name ("Pop-Tarts Bowl").
+ */
 export function gameOption(event, g) {
   const teams = g.home.name === 'TBD' && g.away.name === 'TBD' ? 'Teams TBD' : `${g.away.short} at ${g.home.short}`;
   const side = (t) => ({ name: t.name, short: t.short, abbr: t.abbr });
+  const roundLabel = event.rounds[g.round] || '';
+  const title = event.id === 'bowlgame' && g.round === 0 && g.name ? g.name : roundLabel;
   return {
-    id: g.id, round: g.round, roundLabel: event.rounds[g.round] || '', teams, date: g.date, timeValid: g.timeValid,
+    id: g.id, round: g.round, roundLabel, title, name: g.name || null, teams, date: g.date, timeValid: g.timeValid,
     status: g.status, home: side(g.home), away: side(g.away),
   };
 }
+
+// ── Any FBS bowl game ───────────────────────────────────────────────────────
+// Every postseason game ESPN lists for FBS (groups=80): the 35-odd bowls plus the CFP games.
+// Round 0 is "a bowl"; CFP games keep their playoff round so the picker can say which.
+const BOWL_ROUNDS = { 0: 'Bowl game', ...CFP_ROUNDS };
 
 // ── NFL playoffs / Super Bowl ───────────────────────────────────────────────
 const NFL_ROUNDS = { 1: 'Wild Card', 2: 'Divisional', 3: 'Conference Championships', 4: 'Super Bowl' };
@@ -99,6 +116,48 @@ const SB_UNITS = [
   { key: 'q3', label: 'End of 3rd quarter', count: 1, period: 3 },
   { key: 'final', label: 'Final score', count: 1, period: null },
 ];
+
+// ── Any NFL game ────────────────────────────────────────────────────────────
+// ESPN numbers NFL weeks 1–18 (seasontype=2) and postseason weeks 1, 2, 3, 5 (seasontype=3).
+// Here a "slot" is one calendar week of the season: slots 1–18 are the regular season and
+// 19–23 the postseason (22 is the Pro Bowl week, which has no game to pool). ESPN's weeks
+// run Wednesday 00:00 Pacific to the next Tuesday; week 1 holds the Thursday after Labor Day.
+const NFL_SLOT_LABELS = Object.fromEntries(Array.from({ length: 18 }, (_, i) => [i + 1, `Week ${i + 1}`]));
+Object.assign(NFL_SLOT_LABELS, { 19: 'Wild Card', 20: 'Divisional', 21: 'Conference Championships', 23: 'Super Bowl' });
+const NFL_SLOT_TO_POST_WEEK = { 19: 1, 20: 2, 21: 3, 23: 5 };
+
+/** Thursday of NFL week 1 of `season`: the Thursday after Labor Day (first Monday of September). */
+function nflWeekOneThursday(season) {
+  const sep1 = new Date(Date.UTC(season, 8, 1));
+  const laborDay = 1 + ((8 - sep1.getUTCDay()) % 7);
+  return Date.UTC(season, 8, laborDay + 3, 7); // 07:00Z = midnight Pacific, ESPN's day boundary
+}
+export function nflKickoff(season) {
+  return new Date(nflWeekOneThursday(season) + 17 * 3600e3 + 20 * 60e3); // 8:20 PM ET = 00:20Z next day
+}
+
+/** Start (UTC) of the ESPN week in `slot`: week 1 opens the Sunday before kickoff, later weeks on Wednesday. */
+export function nflSlotStart(season, slot) {
+  const thu = nflWeekOneThursday(season);
+  return slot <= 1 ? thu - 4 * 864e5 : thu + (6 + 7 * (slot - 2)) * 864e5;
+}
+
+/** Which week of `season` the date falls in: 0 before the season, 1–23 during it, 24 after. */
+export function nflSlot(season, at) {
+  const t = at.getTime();
+  if (t < nflSlotStart(season, 1)) return 0;
+  for (let slot = 1; slot <= 23; slot++) if (t < nflSlotStart(season, slot + 1)) return slot;
+  return 24;
+}
+
+/** The scoreboard requests for this week and the next two (three slates of games to pick from). */
+export function nflGameRequests(season, at) {
+  const cur = Math.max(1, nflSlot(season, at));
+  const slots = [cur, cur + 1, cur + 2].filter(s => s <= 23 && s !== 22);
+  return slots.map(slot => (slot <= 18
+    ? { url: `${ESPN}/football/nfl/scoreboard?seasontype=2&week=${slot}&dates=${season}`, slot }
+    : { url: `${ESPN}/football/nfl/scoreboard?seasontype=3&week=${NFL_SLOT_TO_POST_WEEK[slot]}&dates=${season}`, slot }));
+}
 
 export const EVENTS = {
   ncaam: {
@@ -150,6 +209,21 @@ export const EVENTS = {
     requests: (s) => [{ url: `${ESPN}/football/college-football/scoreboard?seasontype=3&dates=${s}&groups=80&limit=300` }],
     parse: (data, s) => parseFootball(data, s, ev => cfpRound(headlineOf(ev))),
   },
+  // Any FBS bowl game, paid by quarter. Shares the CFP scoreboard request (every bowl is in it).
+  bowlgame: {
+    id: 'bowlgame', name: 'College bowls · single game', short: 'Bowl game', sport: 'football',
+    axis: 'home-away', scoring: 'quarters', startWord: 'kickoff', singleGame: true, pickDefault: 'next',
+    rounds: BOWL_ROUNDS, payoutUnits: SB_UNITS.map(({ period, ...u }) => u),
+    defaultPayouts: payoutDefaults(SB_UNITS, [200, 200, 200, 400]), // $1,000
+    placeholderUtc: '17:00:00.000Z',
+    currentSeason: (d) => footballSeason(d, 1, 10),
+    seasonLabel: (s) => `${s}–${String(s + 1).slice(2)} college bowls · single game`,
+    projectedTipoff: (s) => `${s}-12-14T17:00:00.000Z`, // bowl season opens mid-December
+    endpoint: 'college-football scoreboard (postseason)',
+    backup: 'football',
+    requests: (s) => [{ url: `${ESPN}/football/college-football/scoreboard?seasontype=3&dates=${s}&groups=80&limit=300` }],
+    parse: (data, s) => parseFootball(data, s, ev => cfpRound(headlineOf(ev)) ?? 0),
+  },
   nfl: {
     id: 'nfl', name: 'NFL Playoffs', short: 'NFL playoffs', sport: 'football',
     axis: 'win-lose', scoring: 'final', startWord: 'kickoff',
@@ -179,6 +253,22 @@ export const EVENTS = {
     requests: (s) => [{ url: `${ESPN}/football/nfl/scoreboard?seasontype=3&week=5&dates=${s}`, week: 5 }],
     parse: (data, s) => parseFootball(data, s, () => 1),
   },
+};
+
+// Any NFL game, regular season or playoffs, paid by quarter. The picker offers this week's
+// slate and the next two; the board follows the one game it is set to.
+EVENTS.nflgame = {
+  id: 'nflgame', name: 'NFL · single game', short: 'NFL game', sport: 'football',
+  axis: 'home-away', scoring: 'quarters', startWord: 'kickoff', singleGame: true, pickDefault: 'next',
+  rounds: NFL_SLOT_LABELS, payoutUnits: SB_UNITS.map(({ period, ...u }) => u),
+  defaultPayouts: payoutDefaults(SB_UNITS, [200, 200, 200, 400]), // $1,000
+  placeholderUtc: '17:00:00.000Z',
+  currentSeason: (d) => footballSeason(d, 1, 25),
+  seasonLabel: (s) => `${s} NFL season · single game`,
+  projectedTipoff: (s) => nflKickoff(s).toISOString(),
+  endpoint: 'nfl scoreboard (this week and the next two)',
+  requests: (s, at = new Date()) => nflGameRequests(s, at),
+  parse: (data, s, req) => parseFootball(data, s, () => req.slot),
 };
 
 export const EVENT_IDS = Object.keys(EVENTS);

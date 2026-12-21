@@ -42,7 +42,9 @@ function genericEvent(board) {
 export function eventLine(eventId, seasonLabel) {
   const name = eventName(eventId);
   if (!seasonLabel) return name;
-  if (!name || seasonLabel.toLowerCase().includes(name.toLowerCase())) return seasonLabel;
+  // "NFL · single game" is already said by "2026 NFL season · Week 16 · Texans at Eagles".
+  const stem = name.split(' · ')[0];
+  if (!name || seasonLabel.toLowerCase().includes(stem.toLowerCase())) return seasonLabel;
   return `${name} · ${seasonLabel}`;
 }
 
