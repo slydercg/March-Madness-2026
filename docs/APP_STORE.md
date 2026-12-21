@@ -95,7 +95,7 @@ to manual, so the next step is *Release this version* in App Store Connect. The 
 in-app purchase setup and what the next build must carry are in **docs/LAUNCH.md**. The web is already
 wired for the store page: `/app` sends iPhones to the App Store (everyone else to sign-in), the site
 carries the Smart App Banner (`apple-itunes-app`, app id 6848790424) and Open Graph preview tags, and
-the landing and Account pages link to the app. The Xcode project is at 1.1 (4) for the next archive; 1.1 (3) went to TestFlight with a stale web bundle (its Account page has no build stamp).
+the landing and Account pages link to the app. The Xcode project is at 1.1 (5) for the next archive (single-game NFL and bowl boards, winner card fix, SCG credit); 1.1 (4) is on TestFlight and verified; 1.1 (3) went to TestFlight with a stale web bundle (its Account page has no build stamp).
 
 ## Status 2026-12-17
 

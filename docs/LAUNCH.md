@@ -13,7 +13,7 @@ are done; App Store Connect items need the account owner.
 
 | # | Step | Where | Status |
 |---|---|---|---|
-| 1 | Add version **1.1** to the app and attach build **1.1 (4)** from TestFlight. Leave 1.0 (1) unreleased. | My Apps → Squares Pool → + Version | **Owner** |
+| 1 | Add version **1.1** to the app and attach the newest TestFlight build: **1.1 (5)** once archived (adds single-game NFL and bowl boards, the winner card fix and the SCG credit), else **1.1 (4)**. Leave 1.0 (1) unreleased. | My Apps → Squares Pool → + Version | **Owner** |
 | 2 | Store listing: promotional text, description, keywords and URLs are in docs/app-store/LISTING.md (they carry over from 1.0; check). "What's New": stay signed in, Face ID lock, score notifications, board themes. | App → 1.1 → App Information | Owner |
 | 3 | Support email: create `support@playsquarespool.com` in Cloudflare Email Routing (forward like privacy@) and set it as the App Review contact. | Cloudflare → Email Routing; ASC → App Information | Owner |
 | 4 | Pricing: Free, all territories (or US/Canada only if you'd rather keep support simple for the first month). | App → Pricing and Availability | Owner |
