@@ -106,7 +106,7 @@ export async function render({ state }) {
         <p class="hint">Permanently deletes your account and passkeys. Boards where you are the only admin are deleted too.</p>
         <button class="btn btn-danger btn-sm" data-action="delete-account">Delete my account</button>
       </div>
-      <p class="fine"><a href="${privacyUrl()}" target="_blank" rel="noopener">Privacy Policy</a> · <a href="#/status">Service status</a>${isNative() ? '' : html` · <a href="${appStoreUrl()}" target="_blank" rel="noopener">Get the iPhone app</a>`} · ${appStamp()}</p>
+      <p class="fine"><a href="${privacyUrl()}" target="_blank" rel="noopener">Privacy Policy</a> · <a href="#/status">Service status</a>${isNative() ? '' : html` · <a href="${appStoreUrl()}" target="_blank" rel="noopener">Get the iPhone app</a>`} · <a class="credit" href="https://www.slyderconsultinggroup.com" target="_blank" rel="noopener"><img class="credit-logo" src="/assets/scg.svg" alt="" width="14" height="14">Built and powered by SCG</a> · ${appStamp()}</p>
     </section>`;
 }
 
