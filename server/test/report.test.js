@@ -48,6 +48,19 @@ test('client error reports are accepted, bounded and forwarded with context', as
   assert.equal(reports.length, 1, 'rejected reports are not forwarded');
 });
 
+test('info-level diagnostics are accepted and forwarded with their level and detail', async () => {
+  const n = reports.length;
+  const r = await call('POST', '/api/client-errors', { body: { message: 'iOS app boot: locked-cancelled', detail: 'web 2026.12.21-2; restore locked-cancelled', level: 'info', platform: 'native' } });
+  assert.equal(r.status, 202);
+  const { err, ctx } = reports[n];
+  assert.equal(err.name, 'ClientError');
+  assert.equal(err.level, 'info');
+  assert.equal(ctx.level, 'info');
+  assert.equal(ctx.platform, 'native');
+  assert.match(ctx.detail, /locked-cancelled/);
+  assert.equal((await call('POST', '/api/client-errors', { body: { message: 'x', level: 'debug' } })).status, 400);
+});
+
 test('client error reports are rate limited per IP', async () => {
   let last;
   for (let i = 0; i < 12; i++) last = await call('POST', '/api/client-errors', { body: { message: `flood ${i}` } });

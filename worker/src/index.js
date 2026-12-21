@@ -45,13 +45,23 @@ const sentryOptions = (env) => ({
 });
 
 function reportToSentry(err, context = {}) {
-  const { client, stack, message, ...rest } = context;
+  const { client, stack, message, detail, level, ...rest } = context;
+  // App diagnostics ("iOS app boot: …", "iOS app diagnostics") are information, not failures:
+  // info-level messages, grouped by their text, so they never raise a high-priority alert.
+  // The message prefix covers builds that predate the `level` field.
+  const diagnostic = client && (level === 'info' || /^iOS app /.test(err?.message || ''));
   Sentry.withScope((scope) => {
     scope.setTag('source', client ? 'client' : 'server');
     if (client) scope.setTag('platform', rest.platform || 'web');
     if (rest.userId) scope.setTag('signed_in', 'yes');
     scope.setContext('request', Object.fromEntries(Object.entries(rest).filter(([k, v]) => v != null && k !== 'userId' && k !== 'userAgent')));
     if (rest.userAgent) scope.setContext('browser', { userAgent: rest.userAgent });
+    if (diagnostic) {
+      scope.setContext('diagnostic', { detail: detail || stack || null });
+      scope.setFingerprint(['client-diagnostic', err.message]);
+      Sentry.captureMessage(detail ? `${err.message} — ${detail}` : err.message, 'info');
+      return;
+    }
     Sentry.captureException(err);
   });
 }

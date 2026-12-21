@@ -82,8 +82,11 @@ since Cloudflare Email Sending on the Free plan only delivers to verified destin
 Sentry receives exceptions only: tracing is off and `dataCollection` turns off user info, request
 bodies and query values, so passwords, tokens and board contents never leave the Worker. The
 browser has no Sentry SDK (the CSP allows no third-party scripts); uncaught errors go to
-`POST /api/client-errors`, bounded and rate-limited, and the server forwards them. Expected
-errors (4xx) are not reported. See `docs/MONITORING.md`.
+`POST /api/client-errors`, bounded and rate-limited, and the server forwards them. The iOS app
+also posts two diagnostic lines there (`iOS app boot: <how the session was restored>` and
+`iOS app diagnostics`) with `level: info`; the Worker records those as info-level messages, so
+they show in Sentry without raising an alert. Expected errors (4xx) are not reported. See
+`docs/MONITORING.md`.
 
 ## Push notifications
 
