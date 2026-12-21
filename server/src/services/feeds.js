@@ -102,7 +102,7 @@ export function createFeedService({ fetchImpl = globalThis.fetch, clock = now, s
 
   async function load(eventId, season, force) {
     const event = getEvent(eventId);
-    const reqs = event.requests(season);
+    const reqs = event.requests(season, clock());
     const results = await Promise.allSettled(reqs.map(r => fetchOne(event, season, r, force)));
     const seen = new Map();
     let failures = 0;
@@ -182,7 +182,7 @@ export function createFeedService({ fetchImpl = globalThis.fetch, clock = now, s
     const t = await get(eventId, season);
     const event = getEvent(eventId);
     if (!event.singleGame) return t;
-    const g = pickGame(t.games, gameId);
+    const g = pickGame(t.games, gameId, event);
     if (!g) return { ...t, game: null };
     const tipoff = resolveTipoff(event, [g], t.season);
     return {
@@ -243,7 +243,7 @@ export function createFeedService({ fetchImpl = globalThis.fetch, clock = now, s
       let g = games[0];
       if (event.singleGame) {
         def.gameOptions = games.filter(x => x.round != null).map(x => gameOption(event, x));
-        g = pickGame(games, gameId);
+        g = pickGame(games, gameId, event);
         def.game = g ? gameOption(event, g) : null;
       }
       if (def.axis === 'home-away' && g && g.home.name !== 'TBD' && g.away.name !== 'TBD') {

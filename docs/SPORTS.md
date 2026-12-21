@@ -12,7 +12,12 @@ are keyed by sport, so a new event in a known sport gets its look for free.
 |---|---|---|---|---|
 | NCAA Men's Basketball Tournament | basketball | Court | ESPN scoreboard (mirrors, snapshot, NCAA.com) | rounds |
 | College Football Playoff, CFP single game | football | Gridiron | ESPN | quarters / rounds |
+| Any FBS bowl game (single game) | football | Gridiron | ESPN (the CFP postseason request lists every bowl) | quarters |
 | NFL Playoffs, Super Bowl | football | Gridiron | ESPN | rounds / quarters |
+| Any NFL game, regular season or playoffs (single game) | football | Gridiron | ESPN weekly scoreboard, a rolling three-week window | quarters |
+
+Single-game boards are the bar and restaurant product: a board per Sunday game or per bowl,
+paid by quarter, set up in one step from the New board sheet (event, then the game).
 
 ## Themes ready, events not yet wired
 

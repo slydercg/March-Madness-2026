@@ -4,7 +4,7 @@
 import { api } from '../api.js';
 import { html, mount } from '../html.js';
 import { chevronIcon, money, fmtWhen, fmtDayLong, openSheet, closeSheet, toast } from '../ui.js';
-import { eventLine, startWord, loadEvents, eventList, eventSelect, rememberEvent } from '../events.js';
+import { eventLine, startWord, loadEvents, eventList, eventSelect, rememberEvent, findEvent, defaultEventId } from '../events.js';
 import { boardStatus, winningsFor, shareRouteFrom } from '../status.js';
 
 export const name = 'boards';
@@ -192,7 +192,8 @@ export function onAction(action, el) {
             <option value="">A blank board</option>
             ${mine.map((b) => html`<option value="${b.id}" data-event="${b.event}">${b.name} · ${eventLine(b.event, b.seasonLabel) || b.season}</option>`)}
           </select></label>` : ''}
-        ${eventList().length ? html`<label class="field"><span>Event</span>${eventSelect({ id: 'new-board-event', selected: preset || undefined })}</label>` : ''}
+        ${eventList().length ? html`<label class="field"><span>Event</span>${eventSelect({ id: 'new-board-event', selected: preset || undefined, action: 'new-event' })}</label>` : ''}
+        <div id="new-board-game">${gamePicker(preset)}</div>
         <p class="hint" id="new-board-hint">${mine.length
           ? 'Starting from a board copies its names, team color, sponsor and payment setup, and its payouts when the event is the same. Numbers are drawn fresh and nobody is marked paid.'
           : 'You’ll be the admin. Names, numbers and payouts can change until the first game starts.'}</p>
@@ -201,9 +202,31 @@ export function onAction(action, el) {
   }
 }
 
+// For single-game events (an NFL game, a bowl, a CFP game) the new board picks its game here,
+// so a bar can set up "Texans at Eagles" in one step. Games already kicked off can't be picked.
+function gamePicker(eventId) {
+  const sel = document.getElementById('new-board-event');
+  const e = findEvent(eventId || (sel && sel.value) || defaultEventId());
+  if (!e || !e.singleGame) return '';
+  const opts = (e.gameOptions || []).filter((g) => g.status === 'pre');
+  if (!opts.length) return html`<p class="hint">ESPN hasn’t listed upcoming games for this event yet. You can pick the game on the board’s Setup page once it does.</p>`;
+  const label = (g) => `${g.title || g.roundLabel || 'Game'} · ${g.teams} · ${fmtWhen(g.date, { dateOnly: g.timeValid === false })}`;
+  const groups = [...new Set(opts.map((g) => g.roundLabel || ''))];
+  const option = (g) => html`<option value="${g.id}">${label(g)}</option>`;
+  const body = opts.length > 12 && groups.length > 1
+    ? groups.map((r) => html`<optgroup label="${r || 'Games'}">${opts.filter((g) => (g.roundLabel || '') === r).map(option)}</optgroup>`)
+    : opts.map(option);
+  return html`<label class="field"><span>Game</span><select class="select" name="gameId">${body}</select></label>`;
+}
+
 // Picking a template points the event at the template's event (it can still be changed),
 // unless that event has already started: then the event stays as it was.
 export function onChange(el) {
+  if (el.dataset.actionChange === 'new-event') {
+    const slot = document.getElementById('new-board-game');
+    if (slot) mount(slot, gamePicker(el.value));
+    return;
+  }
   if (el.dataset.actionChange === 'kind') {
     const biz = document.getElementById('new-board-business');
     const branded = el.value === 'branded' && el.checked;
@@ -217,7 +240,7 @@ export function onChange(el) {
   const ev = document.getElementById('new-board-event');
   if (!ev || !opt || !opt.dataset.event) return;
   const target = ev.querySelector(`option[value="${opt.dataset.event}"]`);
-  if (target && !target.disabled) ev.value = opt.dataset.event;
+  if (target && !target.disabled) { ev.value = opt.dataset.event; const slot = document.getElementById('new-board-game'); if (slot) mount(slot, gamePicker(ev.value)); }
 }
 
 export async function onSubmit(form, el, ctx) {
@@ -230,6 +253,7 @@ export async function onSubmit(form, el, ctx) {
   if (form === 'new-board') {
     const body = { name: String(f.name || '').trim() };
     if (f.event) body.event = String(f.event);
+    if (f.gameId) body.gameId = String(f.gameId);
     if (f.template) body.templateId = String(f.template);
     if (f.kind === 'branded') {
       body.kind = 'branded';

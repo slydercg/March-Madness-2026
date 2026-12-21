@@ -1,0 +1,3793 @@
+{
+ "season": {
+  "type": 3,
+  "year": 2026
+ },
+ "week": {
+  "number": 1
+ },
+ "events": [
+  {
+   "id": "401874407",
+   "date": "2026-12-21T16:00Z",
+   "name": "App State Mountaineers at Middle Tennessee Blue Raiders",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Mon, December 21st at 11:00 AM EST",
+     "shortDetail": "12/21 - 11:00 AM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874407",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "Myrtle Beach Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Mon, December 21st at 11:00 AM EST",
+       "shortDetail": "12/21 - 11:00 AM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Middle Tennessee Blue Raiders",
+        "shortDisplayName": "MTSU",
+        "location": "Middle Tennessee",
+        "abbreviation": "MTSU",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2393.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "App State Mountaineers",
+        "shortDisplayName": "App State",
+        "location": "App State",
+        "abbreviation": "APP",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2026.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874408",
+   "date": "2026-12-21T19:30Z",
+   "name": "Western Michigan Broncos at Texas State Bobcats",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Mon, December 21st at 2:30 PM EST",
+     "shortDetail": "12/21 - 2:30 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874408",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "Famous Idaho Potato Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Mon, December 21st at 2:30 PM EST",
+       "shortDetail": "12/21 - 2:30 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Texas State Bobcats",
+        "shortDisplayName": "Texas St",
+        "location": "Texas State",
+        "abbreviation": "TXST",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/326.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Western Michigan Broncos",
+        "shortDisplayName": "W Michigan",
+        "location": "Western Michigan",
+        "abbreviation": "WMU",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2711.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874403",
+   "date": "2026-12-15T22:30Z",
+   "name": "Kennesaw State Owls at Tulsa Golden Hurricane",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_FINAL",
+     "state": "post",
+     "completed": true,
+     "detail": "Final",
+     "shortDetail": "Final"
+    },
+    "period": 4
+   },
+   "competitions": [
+    {
+     "id": "401874403",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "IS4S Salute to Veterans Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": true,
+       "score": "29",
+       "linescores": [
+        {
+         "value": 7.0,
+         "displayValue": "7",
+         "period": 1
+        },
+        {
+         "value": 7.0,
+         "displayValue": "7",
+         "period": 2
+        },
+        {
+         "value": 7.0,
+         "displayValue": "7",
+         "period": 3
+        },
+        {
+         "value": 8.0,
+         "displayValue": "8",
+         "period": 4
+        }
+       ],
+       "team": {
+        "displayName": "Tulsa Golden Hurricane",
+        "shortDisplayName": "Tulsa",
+        "location": "Tulsa",
+        "abbreviation": "TLSA",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/202.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": false,
+       "score": "23",
+       "linescores": [
+        {
+         "value": 10.0,
+         "displayValue": "10",
+         "period": 1
+        },
+        {
+         "value": 7.0,
+         "displayValue": "7",
+         "period": 2
+        },
+        {
+         "value": 3.0,
+         "displayValue": "3",
+         "period": 3
+        },
+        {
+         "value": 3.0,
+         "displayValue": "3",
+         "period": 4
+        }
+       ],
+       "team": {
+        "displayName": "Kennesaw State Owls",
+        "shortDisplayName": "Kennesaw St",
+        "location": "Kennesaw State",
+        "abbreviation": "KENN",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/338.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874404",
+   "date": "2026-12-16T02:00Z",
+   "name": "Buffalo Bulls at North Texas Mean Green",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_FINAL",
+     "state": "post",
+     "completed": true,
+     "detail": "Final",
+     "shortDetail": "Final"
+    },
+    "period": 4
+   },
+   "competitions": [
+    {
+     "id": "401874404",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "Frisco Football Classic"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": true,
+       "score": "44",
+       "linescores": [
+        {
+         "value": 14.0,
+         "displayValue": "14",
+         "period": 1
+        },
+        {
+         "value": 14.0,
+         "displayValue": "14",
+         "period": 2
+        },
+        {
+         "value": 0.0,
+         "displayValue": "0",
+         "period": 3
+        },
+        {
+         "value": 16.0,
+         "displayValue": "16",
+         "period": 4
+        }
+       ],
+       "team": {
+        "displayName": "North Texas Mean Green",
+        "shortDisplayName": "North Texas",
+        "location": "North Texas",
+        "abbreviation": "UNT",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/249.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": false,
+       "score": "35",
+       "linescores": [
+        {
+         "value": 3.0,
+         "displayValue": "3",
+         "period": 1
+        },
+        {
+         "value": 17.0,
+         "displayValue": "17",
+         "period": 2
+        },
+        {
+         "value": 9.0,
+         "displayValue": "9",
+         "period": 3
+        },
+        {
+         "value": 6.0,
+         "displayValue": "6",
+         "period": 4
+        }
+       ],
+       "team": {
+        "displayName": "Buffalo Bulls",
+        "shortDisplayName": "Buffalo",
+        "location": "Buffalo",
+        "abbreviation": "BUFF",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2084.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401932016",
+   "date": "2026-12-17T00:30Z",
+   "name": "South Alabama Jaguars at Fresno State Bulldogs",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_FINAL",
+     "state": "post",
+     "completed": true,
+     "detail": "Final",
+     "shortDetail": "Final"
+    },
+    "period": 4
+   },
+   "competitions": [
+    {
+     "id": "401932016",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "TransPerfect San Juan Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": true,
+       "score": "38",
+       "linescores": [
+        {
+         "value": 7.0,
+         "displayValue": "7",
+         "period": 1
+        },
+        {
+         "value": 10.0,
+         "displayValue": "10",
+         "period": 2
+        },
+        {
+         "value": 14.0,
+         "displayValue": "14",
+         "period": 3
+        },
+        {
+         "value": 7.0,
+         "displayValue": "7",
+         "period": 4
+        }
+       ],
+       "team": {
+        "displayName": "Fresno State Bulldogs",
+        "shortDisplayName": "Fresno St",
+        "location": "Fresno State",
+        "abbreviation": "FRES",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/278.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": false,
+       "score": "7",
+       "linescores": [
+        {
+         "value": 0.0,
+         "displayValue": "0",
+         "period": 1
+        },
+        {
+         "value": 0.0,
+         "displayValue": "0",
+         "period": 2
+        },
+        {
+         "value": 7.0,
+         "displayValue": "7",
+         "period": 3
+        },
+        {
+         "value": 0.0,
+         "displayValue": "0",
+         "period": 4
+        }
+       ],
+       "team": {
+        "displayName": "South Alabama Jaguars",
+        "shortDisplayName": "South Alabama",
+        "location": "South Alabama",
+        "abbreviation": "USA",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/6.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874295",
+   "date": "2026-12-19T01:00Z",
+   "name": "Indiana Hoosiers at BYU Cougars",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_FINAL",
+     "state": "post",
+     "completed": true,
+     "detail": "Final",
+     "shortDetail": "Final"
+    },
+    "period": 4
+   },
+   "competitions": [
+    {
+     "id": "401874295",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "College Football Playoff First Round Game"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": true,
+       "score": "31",
+       "linescores": [
+        {
+         "value": 14.0,
+         "displayValue": "14",
+         "period": 1
+        },
+        {
+         "value": 14.0,
+         "displayValue": "14",
+         "period": 2
+        },
+        {
+         "value": 0.0,
+         "displayValue": "0",
+         "period": 3
+        },
+        {
+         "value": 3.0,
+         "displayValue": "3",
+         "period": 4
+        }
+       ],
+       "team": {
+        "displayName": "BYU Cougars",
+        "shortDisplayName": "BYU",
+        "location": "BYU",
+        "abbreviation": "BYU",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/252.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": false,
+       "score": "21",
+       "linescores": [
+        {
+         "value": 0.0,
+         "displayValue": "0",
+         "period": 1
+        },
+        {
+         "value": 14.0,
+         "displayValue": "14",
+         "period": 2
+        },
+        {
+         "value": 7.0,
+         "displayValue": "7",
+         "period": 3
+        },
+        {
+         "value": 0.0,
+         "displayValue": "0",
+         "period": 4
+        }
+       ],
+       "team": {
+        "displayName": "Indiana Hoosiers",
+        "shortDisplayName": "Indiana",
+        "location": "Indiana",
+        "abbreviation": "IU",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/84.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874406",
+   "date": "2026-12-18T19:30Z",
+   "name": "Cincinnati Bearcats at Alabama Crimson Tide",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_FINAL",
+     "state": "post",
+     "completed": true,
+     "detail": "Final",
+     "shortDetail": "Final"
+    },
+    "period": 4
+   },
+   "competitions": [
+    {
+     "id": "401874406",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "Union Home Mortgage Gasparilla Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": true,
+       "score": "37",
+       "linescores": [
+        {
+         "value": 6.0,
+         "displayValue": "6",
+         "period": 1
+        },
+        {
+         "value": 7.0,
+         "displayValue": "7",
+         "period": 2
+        },
+        {
+         "value": 14.0,
+         "displayValue": "14",
+         "period": 3
+        },
+        {
+         "value": 10.0,
+         "displayValue": "10",
+         "period": 4
+        }
+       ],
+       "team": {
+        "displayName": "Alabama Crimson Tide",
+        "shortDisplayName": "Alabama",
+        "location": "Alabama",
+        "abbreviation": "ALA",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/333.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": false,
+       "score": "27",
+       "linescores": [
+        {
+         "value": 0.0,
+         "displayValue": "0",
+         "period": 1
+        },
+        {
+         "value": 3.0,
+         "displayValue": "3",
+         "period": 2
+        },
+        {
+         "value": 14.0,
+         "displayValue": "14",
+         "period": 3
+        },
+        {
+         "value": 10.0,
+         "displayValue": "10",
+         "period": 4
+        }
+       ],
+       "team": {
+        "displayName": "Cincinnati Bearcats",
+        "shortDisplayName": "Cincinnati",
+        "location": "Cincinnati",
+        "abbreviation": "CIN",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2132.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874405",
+   "date": "2026-12-18T16:00Z",
+   "name": "UConn Huskies at Florida Atlantic Owls",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_FINAL",
+     "state": "post",
+     "completed": true,
+     "detail": "Final",
+     "shortDetail": "Final"
+    },
+    "period": 4
+   },
+   "competitions": [
+    {
+     "id": "401874405",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "CURE Auto Insurance Boca Raton Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": false,
+       "score": "17",
+       "linescores": [
+        {
+         "value": 0.0,
+         "displayValue": "0",
+         "period": 1
+        },
+        {
+         "value": 0.0,
+         "displayValue": "0",
+         "period": 2
+        },
+        {
+         "value": 7.0,
+         "displayValue": "7",
+         "period": 3
+        },
+        {
+         "value": 10.0,
+         "displayValue": "10",
+         "period": 4
+        }
+       ],
+       "team": {
+        "displayName": "Florida Atlantic Owls",
+        "shortDisplayName": "FAU",
+        "location": "Florida Atlantic",
+        "abbreviation": "FAU",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2226.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": true,
+       "score": "42",
+       "linescores": [
+        {
+         "value": 14.0,
+         "displayValue": "14",
+         "period": 1
+        },
+        {
+         "value": 14.0,
+         "displayValue": "14",
+         "period": 2
+        },
+        {
+         "value": 7.0,
+         "displayValue": "7",
+         "period": 3
+        },
+        {
+         "value": 7.0,
+         "displayValue": "7",
+         "period": 4
+        }
+       ],
+       "team": {
+        "displayName": "UConn Huskies",
+        "shortDisplayName": "UConn",
+        "location": "UConn",
+        "abbreviation": "CONN",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/41.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874297",
+   "date": "2026-12-19T20:30Z",
+   "name": "Boise State Broncos at Texas Longhorns",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_FINAL",
+     "state": "post",
+     "completed": true,
+     "detail": "Final",
+     "shortDetail": "Final"
+    },
+    "period": 4
+   },
+   "competitions": [
+    {
+     "id": "401874297",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "College Football Playoff First Round Game"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": true,
+       "score": "44",
+       "linescores": [
+        {
+         "value": 7.0,
+         "displayValue": "7",
+         "period": 1
+        },
+        {
+         "value": 17.0,
+         "displayValue": "17",
+         "period": 2
+        },
+        {
+         "value": 10.0,
+         "displayValue": "10",
+         "period": 3
+        },
+        {
+         "value": 10.0,
+         "displayValue": "10",
+         "period": 4
+        }
+       ],
+       "team": {
+        "displayName": "Texas Longhorns",
+        "shortDisplayName": "Texas",
+        "location": "Texas",
+        "abbreviation": "TEX",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/251.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": false,
+       "score": "18",
+       "linescores": [
+        {
+         "value": 0.0,
+         "displayValue": "0",
+         "period": 1
+        },
+        {
+         "value": 0.0,
+         "displayValue": "0",
+         "period": 2
+        },
+        {
+         "value": 12.0,
+         "displayValue": "12",
+         "period": 3
+        },
+        {
+         "value": 6.0,
+         "displayValue": "6",
+         "period": 4
+        }
+       ],
+       "team": {
+        "displayName": "Boise State Broncos",
+        "shortDisplayName": "Boise St",
+        "location": "Boise State",
+        "abbreviation": "BOIS",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/68.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874296",
+   "date": "2026-12-19T17:00Z",
+   "name": "Iowa Hawkeyes at Tennessee Volunteers",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_FINAL",
+     "state": "post",
+     "completed": true,
+     "detail": "Final",
+     "shortDetail": "Final"
+    },
+    "period": 4
+   },
+   "competitions": [
+    {
+     "id": "401874296",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "College Football Playoff First Round Game"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": false,
+       "score": "24",
+       "linescores": [
+        {
+         "value": 0.0,
+         "displayValue": "0",
+         "period": 1
+        },
+        {
+         "value": 7.0,
+         "displayValue": "7",
+         "period": 2
+        },
+        {
+         "value": 10.0,
+         "displayValue": "10",
+         "period": 3
+        },
+        {
+         "value": 7.0,
+         "displayValue": "7",
+         "period": 4
+        }
+       ],
+       "team": {
+        "displayName": "Tennessee Volunteers",
+        "shortDisplayName": "Tennessee",
+        "location": "Tennessee",
+        "abbreviation": "TENN",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2633.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": true,
+       "score": "25",
+       "linescores": [
+        {
+         "value": 9.0,
+         "displayValue": "9",
+         "period": 1
+        },
+        {
+         "value": 7.0,
+         "displayValue": "7",
+         "period": 2
+        },
+        {
+         "value": 0.0,
+         "displayValue": "0",
+         "period": 3
+        },
+        {
+         "value": 9.0,
+         "displayValue": "9",
+         "period": 4
+        }
+       ],
+       "team": {
+        "displayName": "Iowa Hawkeyes",
+        "shortDisplayName": "Iowa",
+        "location": "Iowa",
+        "abbreviation": "IOWA",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2294.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874298",
+   "date": "2026-12-20T00:30Z",
+   "name": "Texas Tech Red Raiders at Miami Hurricanes",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_FINAL",
+     "state": "post",
+     "completed": true,
+     "detail": "Final/2OT",
+     "shortDetail": "Final/2OT"
+    },
+    "period": 6
+   },
+   "competitions": [
+    {
+     "id": "401874298",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "College Football Playoff First Round Game"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "detail": "Final/2OT",
+       "shortDetail": "Final/2OT"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": true,
+       "score": "35",
+       "linescores": [
+        {
+         "value": 0.0,
+         "displayValue": "0",
+         "period": 1
+        },
+        {
+         "value": 14.0,
+         "displayValue": "14",
+         "period": 2
+        },
+        {
+         "value": 0.0,
+         "displayValue": "0",
+         "period": 3
+        },
+        {
+         "value": 6.0,
+         "displayValue": "6",
+         "period": 4
+        },
+        {
+         "value": 7.0,
+         "displayValue": "7",
+         "period": 5
+        },
+        {
+         "value": 8.0,
+         "displayValue": "8",
+         "period": 6
+        }
+       ],
+       "team": {
+        "displayName": "Miami Hurricanes",
+        "shortDisplayName": "Miami",
+        "location": "Miami",
+        "abbreviation": "MIA",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2390.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": false,
+       "score": "33",
+       "linescores": [
+        {
+         "value": 0.0,
+         "displayValue": "0",
+         "period": 1
+        },
+        {
+         "value": 3.0,
+         "displayValue": "3",
+         "period": 2
+        },
+        {
+         "value": 14.0,
+         "displayValue": "14",
+         "period": 3
+        },
+        {
+         "value": 3.0,
+         "displayValue": "3",
+         "period": 4
+        },
+        {
+         "value": 7.0,
+         "displayValue": "7",
+         "period": 5
+        },
+        {
+         "value": 6.0,
+         "displayValue": "6",
+         "period": 6
+        }
+       ],
+       "team": {
+        "displayName": "Texas Tech Red Raiders",
+        "shortDisplayName": "Texas Tech",
+        "location": "Texas Tech",
+        "abbreviation": "TTU",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2641.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874409",
+   "date": "2026-12-22T18:30Z",
+   "name": "Delaware Blue Hens at Miami (OH) RedHawks",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Tue, December 22nd at 1:30 PM EST",
+     "shortDetail": "12/22 - 1:30 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874409",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "Sanders Grossman Law Puerto Rico Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Tue, December 22nd at 1:30 PM EST",
+       "shortDetail": "12/22 - 1:30 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Miami (OH) RedHawks",
+        "shortDisplayName": "Miami OH",
+        "location": "Miami (OH)",
+        "abbreviation": "M-OH",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/193.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Delaware Blue Hens",
+        "shortDisplayName": "Delaware",
+        "location": "Delaware",
+        "abbreviation": "DEL",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/48.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874410",
+   "date": "2026-12-22T22:00Z",
+   "name": "Toledo Rockets at Georgia Southern Eagles",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Tue, December 22nd at 5:00 PM EST",
+     "shortDetail": "12/22 - 5:00 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874410",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "StaffDNA Cure Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Tue, December 22nd at 5:00 PM EST",
+       "shortDetail": "12/22 - 5:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Georgia Southern Eagles",
+        "shortDisplayName": "GA Southern",
+        "location": "Georgia Southern",
+        "abbreviation": "GASO",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/290.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Toledo Rockets",
+        "shortDisplayName": "Toledo",
+        "location": "Toledo",
+        "abbreviation": "TOL",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2649.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874411",
+   "date": "2026-12-23T01:30Z",
+   "name": "Arizona State Sun Devils at Washington Huskies",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Tue, December 22nd at 8:30 PM EST",
+     "shortDetail": "12/22 - 8:30 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874411",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "Radiance Technologies Independence Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Tue, December 22nd at 8:30 PM EST",
+       "shortDetail": "12/22 - 8:30 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Washington Huskies",
+        "shortDisplayName": "Washington",
+        "location": "Washington",
+        "abbreviation": "WASH",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/264.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Arizona State Sun Devils",
+        "shortDisplayName": "Arizona St",
+        "location": "Arizona State",
+        "abbreviation": "ASU",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/9.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874412",
+   "date": "2026-12-23T19:00Z",
+   "name": "Louisiana Ragin' Cajuns at Jacksonville State Gamecocks",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Wed, December 23rd at 2:00 PM EST",
+     "shortDetail": "12/23 - 2:00 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874412",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "AWM New Orleans Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Wed, December 23rd at 2:00 PM EST",
+       "shortDetail": "12/23 - 2:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Jacksonville State Gamecocks",
+        "shortDisplayName": "Jax State",
+        "location": "Jacksonville State",
+        "abbreviation": "JXST",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/55.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Louisiana Ragin' Cajuns",
+        "shortDisplayName": "Louisiana",
+        "location": "Louisiana",
+        "abbreviation": "UL",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/309.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874413",
+   "date": "2026-12-23T22:30Z",
+   "name": "UTSA Roadrunners at Air Force Falcons",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Wed, December 23rd at 5:30 PM EST",
+     "shortDetail": "12/23 - 5:30 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874413",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "Lockheed Martin Armed Forces Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Wed, December 23rd at 5:30 PM EST",
+       "shortDetail": "12/23 - 5:30 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Air Force Falcons",
+        "shortDisplayName": "Air Force",
+        "location": "Air Force",
+        "abbreviation": "AFA",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2005.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "UTSA Roadrunners",
+        "shortDisplayName": "UTSA",
+        "location": "UTSA",
+        "abbreviation": "UTSA",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2636.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401915245",
+   "date": "2026-12-24T00:30Z",
+   "name": "Stanford Cardinal at Oregon State Beavers",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Wed, December 23rd at 7:30 PM EST",
+     "shortDetail": "12/23 - 7:30 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401915245",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "San Diego County Credit Union Poinsettia Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Wed, December 23rd at 7:30 PM EST",
+       "shortDetail": "12/23 - 7:30 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Oregon State Beavers",
+        "shortDisplayName": "Oregon St",
+        "location": "Oregon State",
+        "abbreviation": "ORST",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/204.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Stanford Cardinal",
+        "shortDisplayName": "Stanford",
+        "location": "Stanford",
+        "abbreviation": "STAN",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/24.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874414",
+   "date": "2026-12-24T02:00Z",
+   "name": "Liberty Flames at New Mexico Lobos",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Wed, December 23rd at 9:00 PM EST",
+     "shortDetail": "12/23 - 9:00 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874414",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "Frisco Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Wed, December 23rd at 9:00 PM EST",
+       "shortDetail": "12/23 - 9:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "New Mexico Lobos",
+        "shortDisplayName": "New Mexico",
+        "location": "New Mexico",
+        "abbreviation": "UNM",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/167.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Liberty Flames",
+        "shortDisplayName": "Liberty",
+        "location": "Liberty",
+        "abbreviation": "LIB",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2335.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874415",
+   "date": "2026-12-24T19:30Z",
+   "name": "Wyoming Cowboys at Tulane Green Wave",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Thu, December 24th at 2:30 PM EST",
+     "shortDetail": "12/24 - 2:30 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874415",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "Isleta New Mexico Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Thu, December 24th at 2:30 PM EST",
+       "shortDetail": "12/24 - 2:30 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Tulane Green Wave",
+        "shortDisplayName": "Tulane",
+        "location": "Tulane",
+        "abbreviation": "TULN",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2655.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Wyoming Cowboys",
+        "shortDisplayName": "Wyoming",
+        "location": "Wyoming",
+        "abbreviation": "WYO",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2751.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874416",
+   "date": "2026-12-25T00:00Z",
+   "name": "San Diego State Aztecs at UNLV Rebels",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Thu, December 24th at 7:00 PM EST",
+     "shortDetail": "12/24 - 7:00 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874416",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "Sheraton Hawai\u02bbi Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Thu, December 24th at 7:00 PM EST",
+       "shortDetail": "12/24 - 7:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "UNLV Rebels",
+        "shortDisplayName": "UNLV",
+        "location": "UNLV",
+        "abbreviation": "UNLV",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2439.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "San Diego State Aztecs",
+        "shortDisplayName": "San Diego St",
+        "location": "San Diego State",
+        "abbreviation": "SDSU",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/21.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874417",
+   "date": "2026-12-26T17:00Z",
+   "name": "Virginia Cavaliers at Northwestern Wildcats",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Sat, December 26th at 12:00 PM EST",
+     "shortDetail": "12/26 - 12:00 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874417",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "Bad Boy Mowers Pinstripe Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Sat, December 26th at 12:00 PM EST",
+       "shortDetail": "12/26 - 12:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Northwestern Wildcats",
+        "shortDisplayName": "Northwestern",
+        "location": "Northwestern",
+        "abbreviation": "NU",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/77.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Virginia Cavaliers",
+        "shortDisplayName": "Virginia",
+        "location": "Virginia",
+        "abbreviation": "UVA",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/258.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874418",
+   "date": "2026-12-26T19:00Z",
+   "name": "James Madison Dukes at Pittsburgh Panthers",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Sat, December 26th at 2:00 PM EST",
+     "shortDetail": "12/26 - 2:00 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874418",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "Wasabi Fenway Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Sat, December 26th at 2:00 PM EST",
+       "shortDetail": "12/26 - 2:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Pittsburgh Panthers",
+        "shortDisplayName": "Pitt",
+        "location": "Pittsburgh",
+        "abbreviation": "PITT",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/221.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "James Madison Dukes",
+        "shortDisplayName": "James Madison",
+        "location": "James Madison",
+        "abbreviation": "JMU",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/256.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874419",
+   "date": "2026-12-26T20:30Z",
+   "name": "Illinois Fighting Illini at North Carolina Tar Heels",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Sat, December 26th at 3:30 PM EST",
+     "shortDetail": "12/26 - 3:30 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874419",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "Duke's Mayo Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Sat, December 26th at 3:30 PM EST",
+       "shortDetail": "12/26 - 3:30 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "North Carolina Tar Heels",
+        "shortDisplayName": "North Carolina",
+        "location": "North Carolina",
+        "abbreviation": "UNC",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/153.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Illinois Fighting Illini",
+        "shortDisplayName": "Illinois",
+        "location": "Illinois",
+        "abbreviation": "ILL",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/356.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874420",
+   "date": "2026-12-26T22:30Z",
+   "name": "Marshall Thundering Herd at Central Michigan Chippewas",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Sat, December 26th at 5:30 PM EST",
+     "shortDetail": "12/26 - 5:30 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874420",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "68 Ventures Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Sat, December 26th at 5:30 PM EST",
+       "shortDetail": "12/26 - 5:30 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Central Michigan Chippewas",
+        "shortDisplayName": "C Michigan",
+        "location": "Central Michigan",
+        "abbreviation": "CMU",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2117.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Marshall Thundering Herd",
+        "shortDisplayName": "Marshall",
+        "location": "Marshall",
+        "abbreviation": "MRSH",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/276.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874422",
+   "date": "2026-12-27T00:30Z",
+   "name": "Minnesota Golden Gophers at UCF Knights",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Sat, December 26th at 7:30 PM EST",
+     "shortDetail": "12/26 - 7:30 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874422",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "Cactus Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Sat, December 26th at 7:30 PM EST",
+       "shortDetail": "12/26 - 7:30 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "UCF Knights",
+        "shortDisplayName": "UCF",
+        "location": "UCF",
+        "abbreviation": "UCF",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2116.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Minnesota Golden Gophers",
+        "shortDisplayName": "Minnesota",
+        "location": "Minnesota",
+        "abbreviation": "MINN",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/135.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874423",
+   "date": "2026-12-28T19:00Z",
+   "name": "Army Black Knights at Virginia Tech Hokies",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Mon, December 28th at 2:00 PM EST",
+     "shortDetail": "12/28 - 2:00 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874423",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "Freedom Mortgage Military Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Mon, December 28th at 2:00 PM EST",
+       "shortDetail": "12/28 - 2:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Virginia Tech Hokies",
+        "shortDisplayName": "Virginia Tech",
+        "location": "Virginia Tech",
+        "abbreviation": "VT",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/259.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Army Black Knights",
+        "shortDisplayName": "Army",
+        "location": "Army",
+        "abbreviation": "ARMY",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/349.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401915453",
+   "date": "2026-12-28T22:00Z",
+   "name": "Duke Blue Devils at Arizona Wildcats",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Mon, December 28th at 5:00 PM EST",
+     "shortDetail": "12/28 - 5:00 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401915453",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "The Onion Holiday Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Mon, December 28th at 5:00 PM EST",
+       "shortDetail": "12/28 - 5:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Arizona Wildcats",
+        "shortDisplayName": "Arizona",
+        "location": "Arizona",
+        "abbreviation": "ARIZ",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/12.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Duke Blue Devils",
+        "shortDisplayName": "Duke",
+        "location": "Duke",
+        "abbreviation": "DUKE",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/150.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874424",
+   "date": "2026-12-29T19:00Z",
+   "name": "East Carolina Pirates at South Carolina Gamecocks",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Tue, December 29th at 2:00 PM EST",
+     "shortDetail": "12/29 - 2:00 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874424",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "JLab Birmingham Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Tue, December 29th at 2:00 PM EST",
+       "shortDetail": "12/29 - 2:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "South Carolina Gamecocks",
+        "shortDisplayName": "South Carolina",
+        "location": "South Carolina",
+        "abbreviation": "SC",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2579.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "East Carolina Pirates",
+        "shortDisplayName": "East Carolina",
+        "location": "East Carolina",
+        "abbreviation": "ECU",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/151.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874425",
+   "date": "2026-12-29T22:30Z",
+   "name": "Oklahoma State Cowboys at Clemson Tigers",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Tue, December 29th at 5:30 PM EST",
+     "shortDetail": "12/29 - 5:30 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874425",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "Pop-Tarts Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Tue, December 29th at 5:30 PM EST",
+       "shortDetail": "12/29 - 5:30 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Clemson Tigers",
+        "shortDisplayName": "Clemson",
+        "location": "Clemson",
+        "abbreviation": "CLEM",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/228.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Oklahoma State Cowboys",
+        "shortDisplayName": "Oklahoma St",
+        "location": "Oklahoma State",
+        "abbreviation": "OKST",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/197.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874426",
+   "date": "2026-12-30T02:00Z",
+   "name": "Houston Cougars at Oregon Ducks",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Tue, December 29th at 9:00 PM EST",
+     "shortDetail": "12/29 - 9:00 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874426",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "Valero Alamo Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Tue, December 29th at 9:00 PM EST",
+       "shortDetail": "12/29 - 9:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Oregon Ducks",
+        "shortDisplayName": "Oregon",
+        "location": "Oregon",
+        "abbreviation": "ORE",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2483.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Houston Cougars",
+        "shortDisplayName": "Houston",
+        "location": "Houston",
+        "abbreviation": "HOU",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/248.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874427",
+   "date": "2026-12-30T16:30Z",
+   "name": "Louisville Cardinals at Auburn Tigers",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Wed, December 30th at 11:30 AM EST",
+     "shortDetail": "12/30 - 11:30 AM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874427",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "TaxSlayer Gator Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Wed, December 30th at 11:30 AM EST",
+       "shortDetail": "12/30 - 11:30 AM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Auburn Tigers",
+        "shortDisplayName": "Auburn",
+        "location": "Auburn",
+        "abbreviation": "AUB",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Louisville Cardinals",
+        "shortDisplayName": "Louisville",
+        "location": "Louisville",
+        "abbreviation": "LOU",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/97.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874428",
+   "date": "2026-12-30T20:00Z",
+   "name": "Penn State Nittany Lions at Kentucky Wildcats",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Wed, December 30th at 3:00 PM EST",
+     "shortDetail": "12/30 - 3:00 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874428",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "Liberty Mutual Music City Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Wed, December 30th at 3:00 PM EST",
+       "shortDetail": "12/30 - 3:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Kentucky Wildcats",
+        "shortDisplayName": "Kentucky",
+        "location": "Kentucky",
+        "abbreviation": "UK",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/96.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Penn State Nittany Lions",
+        "shortDisplayName": "Penn State",
+        "location": "Penn State",
+        "abbreviation": "PSU",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/213.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874299",
+   "date": "2026-12-31T00:30Z",
+   "name": "Miami Hurricanes at Utah Utes",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Wed, December 30th at 7:30 PM EST",
+     "shortDetail": "12/30 - 7:30 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874299",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "College Football Playoff Quarterfinal at the Vrbo Fiesta Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Wed, December 30th at 7:30 PM EST",
+       "shortDetail": "12/30 - 7:30 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Utah Utes",
+        "shortDisplayName": "Utah",
+        "location": "Utah",
+        "abbreviation": "UTAH",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/254.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Miami Hurricanes",
+        "shortDisplayName": "Miami",
+        "location": "Miami",
+        "abbreviation": "MIA",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2390.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874429",
+   "date": "2026-12-31T17:00Z",
+   "name": "Florida Gators at Nebraska Cornhuskers",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Thu, December 31st at 12:00 PM EST",
+     "shortDetail": "12/31 - 12:00 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874429",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "ReliaQuest Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Thu, December 31st at 12:00 PM EST",
+       "shortDetail": "12/31 - 12:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Nebraska Cornhuskers",
+        "shortDisplayName": "Nebraska",
+        "location": "Nebraska",
+        "abbreviation": "NEB",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/158.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Florida Gators",
+        "shortDisplayName": "Florida",
+        "location": "Florida",
+        "abbreviation": "FLA",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/57.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874396",
+   "date": "2026-12-31T19:00Z",
+   "name": "SMU Mustangs at UCLA Bruins",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Thu, December 31st at 2:00 PM EST",
+     "shortDetail": "12/31 - 2:00 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874396",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "Old El Paso Sun Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Thu, December 31st at 2:00 PM EST",
+       "shortDetail": "12/31 - 2:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "UCLA Bruins",
+        "shortDisplayName": "UCLA",
+        "location": "UCLA",
+        "abbreviation": "UCLA",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/26.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "SMU Mustangs",
+        "shortDisplayName": "SMU",
+        "location": "SMU",
+        "abbreviation": "SMU",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2567.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874430",
+   "date": "2026-12-31T20:45Z",
+   "name": "USC Trojans at Ole Miss Rebels",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Thu, December 31st at 3:45 PM EST",
+     "shortDetail": "12/31 - 3:45 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874430",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "Las Vegas Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Thu, December 31st at 3:45 PM EST",
+       "shortDetail": "12/31 - 3:45 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Ole Miss Rebels",
+        "shortDisplayName": "Ole Miss",
+        "location": "Ole Miss",
+        "abbreviation": "MISS",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/145.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "USC Trojans",
+        "shortDisplayName": "USC",
+        "location": "USC",
+        "abbreviation": "USC",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/30.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874431",
+   "date": "2027-01-01T00:30Z",
+   "name": "Baylor Bears at Missouri Tigers",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Thu, December 31st at 7:30 PM EST",
+     "shortDetail": "12/31 - 7:30 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874431",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "Kinder's Texas Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Thu, December 31st at 7:30 PM EST",
+       "shortDetail": "12/31 - 7:30 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Missouri Tigers",
+        "shortDisplayName": "Missouri",
+        "location": "Missouri",
+        "abbreviation": "MIZ",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/142.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Baylor Bears",
+        "shortDisplayName": "Baylor",
+        "location": "Baylor",
+        "abbreviation": "BAY",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/239.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874320",
+   "date": "2027-01-01T17:00Z",
+   "name": "Iowa Hawkeyes at Notre Dame Fighting Irish",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Fri, January 1st at 12:00 PM EST",
+     "shortDetail": "1/1 - 12:00 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874320",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "College Football Playoff Quarterfinal at the Goodyear Cotton Bowl Classic"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Fri, January 1st at 12:00 PM EST",
+       "shortDetail": "1/1 - 12:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Notre Dame Fighting Irish",
+        "shortDisplayName": "Notre Dame",
+        "location": "Notre Dame",
+        "abbreviation": "ND",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/87.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Iowa Hawkeyes",
+        "shortDisplayName": "Iowa",
+        "location": "Iowa",
+        "abbreviation": "IOWA",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2294.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874342",
+   "date": "2027-01-01T21:00Z",
+   "name": "BYU Cougars at Georgia Bulldogs",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Fri, January 1st at 4:00 PM EST",
+     "shortDetail": "1/1 - 4:00 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874342",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "College Football Playoff Quarterfinal at the Chick-fil-A Peach Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Fri, January 1st at 4:00 PM EST",
+       "shortDetail": "1/1 - 4:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Georgia Bulldogs",
+        "shortDisplayName": "Georgia",
+        "location": "Georgia",
+        "abbreviation": "UGA",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/61.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "BYU Cougars",
+        "shortDisplayName": "BYU",
+        "location": "BYU",
+        "abbreviation": "BYU",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/252.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874321",
+   "date": "2027-01-02T01:00Z",
+   "name": "Texas Longhorns at Wake Forest Demon Deacons",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Fri, January 1st at 8:00 PM EST",
+     "shortDetail": "1/1 - 8:00 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874321",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "College Football Playoff Quarterfinal at the Rose Bowl Presented by Prudential"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Fri, January 1st at 8:00 PM EST",
+       "shortDetail": "1/1 - 8:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Wake Forest Demon Deacons",
+        "shortDisplayName": "Wake Forest",
+        "location": "Wake Forest",
+        "abbreviation": "WAKE",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/154.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Texas Longhorns",
+        "shortDisplayName": "Texas",
+        "location": "Texas",
+        "abbreviation": "TEX",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/251.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874432",
+   "date": "2027-01-02T17:00Z",
+   "name": "Oklahoma Sooners at Wisconsin Badgers",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Sat, January 2nd at 12:00 PM EST",
+     "shortDetail": "1/2 - 12:00 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874432",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "Ethos Citrus Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Sat, January 2nd at 12:00 PM EST",
+       "shortDetail": "1/2 - 12:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Wisconsin Badgers",
+        "shortDisplayName": "Wisconsin",
+        "location": "Wisconsin",
+        "abbreviation": "WIS",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/275.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Oklahoma Sooners",
+        "shortDisplayName": "Oklahoma",
+        "location": "Oklahoma",
+        "abbreviation": "OU",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/201.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874433",
+   "date": "2027-01-02T20:30Z",
+   "name": "Memphis Tigers at Louisiana Tech Bulldogs",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Sat, January 2nd at 3:30 PM EST",
+     "shortDetail": "1/2 - 3:30 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874433",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "SERVPRO First Responder Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Sat, January 2nd at 3:30 PM EST",
+       "shortDetail": "1/2 - 3:30 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Louisiana Tech Bulldogs",
+        "shortDisplayName": "Louisiana Tech",
+        "location": "Louisiana Tech",
+        "abbreviation": "LT",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2348.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Memphis Tigers",
+        "shortDisplayName": "Memphis",
+        "location": "Memphis",
+        "abbreviation": "MEM",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/235.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401923399",
+   "date": "2027-01-02T21:30Z",
+   "name": "Ohio Bobcats at North Dakota State Bison",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Sat, January 2nd at 4:30 PM EST",
+     "shortDetail": "1/2 - 4:30 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401923399",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "Snoop Dogg Arizona Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Sat, January 2nd at 4:30 PM EST",
+       "shortDetail": "1/2 - 4:30 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "North Dakota State Bison",
+        "shortDisplayName": "N Dakota St",
+        "location": "North Dakota State",
+        "abbreviation": "NDSU",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2449.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Ohio Bobcats",
+        "shortDisplayName": "Ohio",
+        "location": "Ohio",
+        "abbreviation": "OHIO",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/195.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874395",
+   "date": "2027-01-03T00:30Z",
+   "name": "Iowa State Cyclones at LSU Tigers",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Sat, January 2nd at 7:30 PM EST",
+     "shortDetail": "1/2 - 7:30 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874395",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "AutoZone Liberty Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Sat, January 2nd at 7:30 PM EST",
+       "shortDetail": "1/2 - 7:30 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "LSU Tigers",
+        "shortDisplayName": "LSU",
+        "location": "LSU",
+        "abbreviation": "LSU",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/99.png"
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "Iowa State Cyclones",
+        "shortDisplayName": "Iowa State",
+        "location": "Iowa State",
+        "abbreviation": "ISU",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/66.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874300",
+   "date": "2027-01-15T00:30Z",
+   "name": "TBD at TBD",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Thu, January 14th at 7:30 PM EST",
+     "shortDetail": "1/14 - 7:30 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874300",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "College Football Playoff Semifinal at the Capital One Orange Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Thu, January 14th at 7:30 PM EST",
+       "shortDetail": "1/14 - 7:30 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "TBD",
+        "shortDisplayName": "TBD",
+        "location": "TBD",
+        "abbreviation": "TBD",
+        "logo": null
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "TBD",
+        "shortDisplayName": "TBD",
+        "location": "TBD",
+        "abbreviation": "TBD",
+        "logo": null
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874301",
+   "date": "2027-01-16T00:30Z",
+   "name": "TBD at TBD",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Fri, January 15th at 7:30 PM EST",
+     "shortDetail": "1/15 - 7:30 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874301",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "College Football Playoff Semifinal at the Allstate Sugar Bowl"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Fri, January 15th at 7:30 PM EST",
+       "shortDetail": "1/15 - 7:30 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "TBD",
+        "shortDisplayName": "TBD",
+        "location": "TBD",
+        "abbreviation": "TBD",
+        "logo": null
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "TBD",
+        "shortDisplayName": "TBD",
+        "location": "TBD",
+        "abbreviation": "TBD",
+        "logo": null
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401874322",
+   "date": "2027-01-26T00:30Z",
+   "name": "TBD at TBD",
+   "season": {
+    "year": 2026,
+    "type": 3,
+    "slug": "post-season"
+   },
+   "week": {
+    "number": 1
+   },
+   "status": {
+    "type": {
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "detail": "Mon, January 25th at 7:30 PM EST",
+     "shortDetail": "1/25 - 7:30 PM EST"
+    },
+    "period": 0
+   },
+   "competitions": [
+    {
+     "id": "401874322",
+     "timeValid": true,
+     "notes": [
+      {
+       "type": "event",
+       "headline": "College Football Playoff National Championship Presented by AT&T"
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Mon, January 25th at 7:30 PM EST",
+       "shortDetail": "1/25 - 7:30 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "TBD",
+        "shortDisplayName": "TBD",
+        "location": "TBD",
+        "abbreviation": "TBD",
+        "logo": null
+       }
+      },
+      {
+       "homeAway": "away",
+       "winner": null,
+       "score": "0",
+       "linescores": [],
+       "team": {
+        "displayName": "TBD",
+        "shortDisplayName": "TBD",
+        "location": "TBD",
+        "abbreviation": "TBD",
+        "logo": null
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

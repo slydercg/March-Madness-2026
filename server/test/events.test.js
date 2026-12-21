@@ -123,3 +123,65 @@ test('single CFP game: default pick is the National Championship; options list e
   assert.equal(pickGame(games, 'gone').round, 4, 'a game ESPN dropped falls back to the final');
   assert.equal(projectedCfpFinal(2026), '2027-01-12T00:30:00.000Z');
 });
+
+test('bowl game: every FBS bowl is pickable, CFP games keep their round, default is the next kickoff', async () => {
+  const { EVENTS, pickGame, gameOption } = await import('../src/services/events.js');
+  const { readFileSync } = await import('node:fs');
+  const data = JSON.parse(readFileSync(new URL('./fixtures/espn-bowls-2026.json', import.meta.url)));
+  const ev = EVENTS.bowlgame;
+  const games = ev.parse(data, 2026);
+  assert.equal(games.length, 47, 'every postseason game, not only the playoff');
+  assert.equal(games.filter(g => g.round === 0).length, 36, 'the bowls outside the playoff');
+  assert.equal(games.filter(g => g.round === 4).length, 1);
+  const popTarts = games.find(g => /Pop-Tarts/.test(g.name));
+  const o = gameOption(ev, popTarts);
+  assert.equal(o.title, 'Pop-Tarts Bowl');
+  assert.equal(o.roundLabel, 'Bowl game');
+  assert.equal(o.teams, 'Oklahoma St at Clemson');
+  assert.equal(gameOption(ev, games.find(g => g.round === 2)).title, 'Quarterfinals');
+  // Default: the earliest game still to kick off (fixture pulled Dec 21: the Myrtle Beach Bowl).
+  const next = pickGame(games, null, ev);
+  assert.equal(next.status, 'pre');
+  assert.equal(next.date, games.filter(g => g.status === 'pre').map(g => g.date).sort()[0]);
+  assert.match(next.name, /Myrtle Beach/);
+  assert.equal(pickGame(games, popTarts.id, ev).id, popTarts.id);
+  // The same ESPN payload for the CFP event still yields only playoff games.
+  assert.equal(EVENTS.cfpgame.parse(data, 2026).length, 11);
+  assert.equal(EVENTS.bowlgame.requests(2026)[0].url, EVENTS.cfp.requests(2026)[0].url, 'shares the CFP request');
+});
+
+test('NFL game: weeks follow ESPN\'s calendar, requests cover this week and the next two', async () => {
+  const { EVENTS, nflSlot, nflSlotStart, nflGameRequests, nflKickoff, gameOption, pickGame } = await import('../src/services/events.js');
+  const { readFileSync } = await import('node:fs');
+  // ESPN's 2026 calendar: Week 1 opens 2026-09-06T07Z, Week 2 2026-09-16T07Z, Week 15 2026-12-16T07Z,
+  // Wild Card 2027-01-13T07Z, Super Bowl week 2027-02-10T07Z, off season from Feb 17.
+  const at = (s) => new Date(s).getTime();
+  assert.equal(nflKickoff(2026).toISOString(), '2026-09-11T00:20:00.000Z', 'Thursday Sep 10, 8:20 PM ET');
+  assert.equal(nflSlotStart(2026, 1), at('2026-09-06T07:00:00Z'));
+  assert.equal(nflSlotStart(2026, 2), at('2026-09-16T07:00:00Z'));
+  assert.equal(nflSlotStart(2026, 15), at('2026-12-16T07:00:00Z'));
+  assert.equal(nflSlotStart(2026, 19), at('2027-01-13T07:00:00Z'));
+  assert.equal(nflSlotStart(2026, 23), at('2027-02-10T07:00:00Z'));
+  assert.equal(nflSlot(2026, new Date('2026-12-22T01:15:00Z')), 15, 'the Week 15 Monday night game');
+  assert.equal(nflSlot(2026, new Date('2026-08-01T00:00:00Z')), 0);
+  assert.equal(nflSlot(2026, new Date('2027-03-01T00:00:00Z')), 24);
+  const q = (d) => nflGameRequests(2026, new Date(d)).map(r => r.url.split('?')[1]);
+  assert.deepEqual(q('2026-12-21T15:00:00Z'), ['seasontype=2&week=15&dates=2026', 'seasontype=2&week=16&dates=2026', 'seasontype=2&week=17&dates=2026']);
+  assert.deepEqual(q('2026-08-01T00:00:00Z'), ['seasontype=2&week=1&dates=2026', 'seasontype=2&week=2&dates=2026', 'seasontype=2&week=3&dates=2026'], 'before the season: the opening weeks');
+  assert.deepEqual(q('2027-01-10T00:00:00Z'), ['seasontype=2&week=18&dates=2026', 'seasontype=3&week=1&dates=2026', 'seasontype=3&week=2&dates=2026']);
+  assert.deepEqual(q('2027-02-01T00:00:00Z'), ['seasontype=3&week=3&dates=2026', 'seasontype=3&week=5&dates=2026'], 'the Pro Bowl week has no game');
+  assert.deepEqual(q('2027-03-01T00:00:00Z'), [], 'off season: nothing to pick');
+
+  const ev = EVENTS.nflgame;
+  const data = JSON.parse(readFileSync(new URL('./fixtures/espn-nfl-week16-2026.json', import.meta.url)));
+  const games = ev.parse(data, 2026, ev.requests(2026, new Date('2026-12-24T15:00:00Z'))[0]);
+  assert.equal(games.length, 16);
+  assert.ok(games.every(g => g.round === 16));
+  const first = pickGame(games, null, ev);
+  const o = gameOption(ev, first);
+  assert.equal(o.title, 'Week 16');
+  assert.equal(o.teams, 'Texans at Eagles');
+  assert.equal(ev.seasonLabel(2026), '2026 NFL season · single game');
+  assert.equal(ev.currentSeason(new Date('2027-02-20T00:00:00Z')), 2026);
+  assert.equal(ev.currentSeason(new Date('2027-03-01T00:00:00Z')), 2027);
+});
