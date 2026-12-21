@@ -80,9 +80,15 @@ Cloud Messaging HTTP v1 relay (plain HTTPS, same outbox, same device table with
 
 ## When a push doesn't arrive (1.1 and later)
 
-Two readouts, neither needs the database:
+The app bundles its web code, so anything under `web/` reaches phones only with the next
+archive; the server and the status page change on deploy. Three readouts, none needing the database:
 
-1. **Account → Notifications → "Send a test notification"** (in the app). It sends one alert to the
+0. **Web → Account → Notifications → "Send a test notification"** (any browser, same account,
+   shown once an iPhone is registered). The best first check: lock the phone, press it on the
+   laptop, and watch the lock screen. It exercises server → APNs → device without the app in the
+   foreground, and works against whatever build is installed.
+
+1. **In the app, Account → Notifications → "Send a test notification"** (builds after 1.1 (3)). It sends one alert to the
    account's devices through the real APNs path and reports the verdict in a toast. The line above
    the button says where this iPhone stands: waiting for Apple's token, token refused by Apple
    (`apns:…`, usually a build without the Push Notifications capability), token not saved by the
@@ -95,6 +101,7 @@ What the errors mean:
 
 | Readout | Cause | Fix |
 |---|---|---|
+| `N devices registered · last sent …` with no error, yet nothing showed on the phone | APNs took the message. Either it landed while the app was in the foreground (the status is `last sent` seconds after the switch went on: that is the "You won" catch-up for an already-finished game, delivered while the person was still on the Account page), or the phone's notification settings hide it (Deliver Quietly, a Focus, Notification Summary). | Send a test from the web with the phone locked. Builds after 1.1 (3) also echo a foreground push as an in-app toast. Check iPhone Settings → Notifications → Squares Pool → Banners on, and the active Focus. |
 | `0 devices registered` after turning the switch on | The app never reached `POST /api/push/devices`: no token from Apple, or the request failed. The Account line says which. | Capability missing from the build → add *Push Notifications* in Signing & Capabilities and re-archive. `server:401` → sign in again, then toggle. |
 | `403:InvalidProviderToken` | The `.p8` key, Key ID or Team ID don't match. | Re-check `APNS_KEY_ID` / `APNS_TEAM_ID`; re-put `APNS_PRIVATE_KEY` from the file. |
 | `400:BadDeviceToken` | Gateway mismatch: a TestFlight/App Store build registered a production token but `APNS_SANDBOX=1` is set (or the reverse for a debug build). | Unset `APNS_SANDBOX` for TestFlight and the store. |
