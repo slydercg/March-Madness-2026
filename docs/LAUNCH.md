@@ -35,7 +35,7 @@ need new native code. None of them block the release; all of them want a 1.1 wit
 | Sign-out on app switch | Reported on 1.1 (3). | Next archive: one WebView controller for the app's lifetime (CapacitorView.swift), Face ID lock with a 15-minute grace and passcode fallback, an Unlock button on sign-in, and a boot diagnostics line in Sentry (`iOS app boot: …`) that says how the session was restored. |
 | Started-event guard, branded boards, keepsakes, themes | Web bundle features; the app loads them live from playsquarespool.com only on the web, not in the bundled copy. | New archive. |
 
-The Xcode project is already at **1.1 (3)**. Build on the Mac: open Xcode, Run (the "Sync web bundle" phase pulls main), fix
+The Xcode project is at **1.1 (4)**. Build 3 went to TestFlight with a web bundle from before Dec 19 (its Account page shows no build stamp), so the Archive step now refuses a checkout that is not the tip of main. Build on the Mac: open Xcode, Run (the "Sync web bundle" phase pulls main), fix
 PurchasesPlugin.swift compile errors, archive, upload, TestFlight on a device, then submit 1.1. Apple needs a new version
 string for a new submission once 1.0 is released, which is why it is 1.1 and not 1.0 (3).
 

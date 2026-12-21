@@ -55,8 +55,12 @@ The app bundles a copy of `web/` that is not in git, so a pull alone changes not
 The **"Sync web bundle"** build phase (first phase of the App target, `scripts/xcode-sync.sh`)
 runs on every build: on `main` with a clean tree it fast-forwards from GitHub, reinstalls npm
 dependencies when the lockfile moved, copies `web/` into the app, and runs `cap sync` when the
-plugin set changed. So the day-to-day loop is: open Xcode, press Run. Network trouble or local
-changes only produce a warning; the build still goes ahead with what is on the Mac. Needs Node 24+
+plugin set changed. So the day-to-day loop is: open Xcode, press Run. For a Debug build (Run), network trouble or
+local changes only produce a warning and the build goes ahead with what is on the Mac. For a Release
+build (Archive) the same conditions are an error, because 1.1 (3) shipped with a web bundle from before
+Dec 19 that way; `git checkout main && git pull`, then archive again, or set `ALLOW_STALE_WEB=1` in the
+scheme to ship a local version on purpose. The phase also checks that the bundled `version.js` matches
+`web/js/version.js`, and the stamp it prints is what the app shows at the bottom of Account. Needs Node 24+
 on the Mac (Homebrew, nvm, fnm and Volta installs are found automatically). Set `SKIP_WEB_SYNC=1`
 in the scheme's environment to turn it off for a build. Xcode Cloud skips it, since
 `ci_scripts/ci_post_clone.sh` does the same job there.
@@ -91,7 +95,7 @@ to manual, so the next step is *Release this version* in App Store Connect. The 
 in-app purchase setup and what the next build must carry are in **docs/LAUNCH.md**. The web is already
 wired for the store page: `/app` sends iPhones to the App Store (everyone else to sign-in), the site
 carries the Smart App Banner (`apple-itunes-app`, app id 6848790424) and Open Graph preview tags, and
-the landing and Account pages link to the app. The Xcode project is at 1.1 (3) for the next archive.
+the landing and Account pages link to the app. The Xcode project is at 1.1 (4) for the next archive; 1.1 (3) went to TestFlight with a stale web bundle (its Account page has no build stamp).
 
 ## Status 2026-12-17
 

@@ -27,22 +27,36 @@ if ! command -v node >/dev/null 2>&1; then
   exit 1
 fi
 
-# 1. Fast-forward main. Warnings only: a build must never fail because the network is down.
+# 1. Fast-forward main. For a Debug build these are warnings: a Run must never fail because
+#    the network is down. For a Release build (what Archive uses) a bundle that is not the
+#    tip of origin/main is an error, because that is exactly how 1.1 (3) shipped with web
+#    code from before Dec 19 (no persistent sign-in, no push, no Face ID). Set
+#    ALLOW_STALE_WEB=1 in the scheme's environment to archive a local version on purpose.
+STALE=""
 BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo detached)"
 if [ "$BRANCH" = "main" ]; then
   if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
     echo "warning: local changes on main, not pulling. Commit or stash them to get updates automatically."
+    STALE="local changes on main"
   elif git fetch --quiet origin main 2>/dev/null; then
     if git merge --ff-only --quiet origin/main 2>/dev/null; then
       echo "note: main is at $(git rev-parse --short HEAD) ($(git log -1 --format=%s))"
     else
       echo "warning: main has diverged from origin/main; building the local version."
+      STALE="main has diverged from origin/main"
     fi
   else
     echo "warning: could not reach GitHub; building the version already on this Mac."
+    STALE="could not reach GitHub to check for updates"
   fi
 else
   echo "note: on branch $BRANCH, not pulling (only main is kept in sync automatically)."
+  STALE="on branch $BRANCH, not main"
+fi
+if [ -n "$STALE" ] && [ "${CONFIGURATION:-}" = "Release" ] && [ "${ALLOW_STALE_WEB:-}" != "1" ]; then
+  echo "error: refusing to archive a web bundle that may be out of date ($STALE)."
+  echo "error: run 'git checkout main && git pull' and archive again, or set ALLOW_STALE_WEB=1 to ship what is on this Mac."
+  exit 1
 fi
 
 # 2. Dependencies, only when the lockfile moved.
@@ -63,4 +77,12 @@ if [ package.json -nt ios/App/CapApp-SPM/Package.swift ] || [ ! -d ios/App/App/p
 else
   npx cap copy ios >/dev/null || { echo "error: cap copy failed"; exit 1; }
 fi
-echo "note: web bundle synced from web/ ($(git rev-parse --short HEAD))"
+# The stamp the app will show at the bottom of Account ("App web <stamp> · ios plugins: …").
+# If a phone shows an older stamp than this, it is running an older build, not this one.
+STAMP_SRC="$(sed -n "s/.*WEB_BUILD = '\([^']*\)'.*/\1/p" web/js/version.js)"
+STAMP_APP="$(sed -n "s/.*WEB_BUILD = '\([^']*\)'.*/\1/p" ios/App/App/public/js/version.js 2>/dev/null)"
+if [ -n "$STAMP_SRC" ] && [ "$STAMP_SRC" != "$STAMP_APP" ]; then
+  echo "error: the app's web bundle ($STAMP_APP) does not match web/ ($STAMP_SRC) after cap copy."
+  exit 1
+fi
+echo "note: web bundle synced from web/ ($(git rev-parse --short HEAD), web build $STAMP_SRC)"
