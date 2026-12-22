@@ -19,7 +19,7 @@ are done; App Store Connect items need the account owner.
 | 2 | Store listing: promotional text, description, keywords and URLs are in docs/app-store/LISTING.md (they carry over from 1.0; check). "What's New": stay signed in, Face ID lock, score notifications, board themes. | App → 1.1 → App Information | Owner |
 | 3 | Support email: create `support@playsquarespool.com` in Cloudflare Email Routing (forward like privacy@) and set it as the App Review contact. | Cloudflare → Email Routing; ASC → App Information | Owner |
 | 4 | Pricing: Free, all territories (or US/Canada only if you'd rather keep support simple for the first month). | App → Pricing and Availability | Owner |
-| 5 | Submit 1.1 for review with the same demo account and board as the 1.0 review; keep them alive for a week after release. The in-app purchase (section 3) can ship in a later version unless the Paid Apps agreement is already signed. | App → 1.1 → Submit for Review | Owner |
+| 5 | **Done Dec 22 — Waiting for Review.** Submit 1.1 for review with the same demo account and board as the 1.0 review; keep them alive for a week after release. The in-app purchase (section 3) can ship in a later version unless the Paid Apps agreement is already signed. | App → 1.1 → Submit for Review | Owner |
 | 6 | On approval, **Release this version** (1.1). Consider *Phased release for automatic updates* on: it only throttles automatic updates, not downloads, and lets you pause if the first day's Sentry looks bad. | App → 1.1 → Release this version | Owner |
 
 After step 6 the store page is live within a few hours (Apple says up to 24). The web already points at it:
