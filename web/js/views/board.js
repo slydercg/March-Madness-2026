@@ -117,8 +117,8 @@ function shell(state) {
       ${previewBanner(b)}
       ${delayBanner()}
       ${oweBanner()}
-      <div class="segmented tabs-wide" role="tablist" aria-label="Board sections">
-        ${TABS.map(([k, label]) => html`<button role="tab" id="tab-${k}" aria-selected="${tab === k ? 'true' : 'false'}" aria-controls="tab-panel" tabindex="${tab === k ? '0' : '-1'}" class="seg ${tab === k ? 'is-on' : ''}" data-action="tab" data-tab="${k}">${label}</button>`)}
+      <div class="segmented seg-pills tabs-wide" role="tablist" aria-label="Board sections">
+        ${TABS.map(([k, label]) => html`<button role="tab" id="tab-${k}" aria-selected="${tab === k ? 'true' : 'false'}" aria-controls="tab-panel" tabindex="${tab === k ? '0' : '-1'}" class="seg ${tab === k ? 'is-on' : ''}" data-action="tab" data-tab="${k}">${icons[k]()}<span>${label}</span></button>`)}
       </div>
       <div id="tab-panel" role="tabpanel" aria-labelledby="tab-${tab}" tabindex="-1">${panel()}</div>
       <nav class="tabbar" aria-label="Board sections">

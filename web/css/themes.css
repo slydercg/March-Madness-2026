@@ -57,6 +57,7 @@
 
 /* Tabs and chips pick up the sport accent. */
 [data-sport] .tabbar-btn.is-on, [data-sport] .segmented .is-on { color: var(--sport-accent); }
+[data-sport] .seg-pills .seg.is-on { background: var(--sport-accent); color: var(--sport-accent-ink); }
 [data-sport] .who-select.is-set select { border-color: var(--sport-accent); background: color-mix(in srgb, var(--sport-accent) 16%, var(--surface)); }
 [data-sport] .ledger .is-money { color: var(--sport-money, var(--money)); }
 [data-sport] .prize { color: var(--sport-money, var(--money)); }
