@@ -6,8 +6,8 @@ never released: it bundles the Dec 17 web code (no persistent sign-in, no push, 
 section 2). **Build 1.1 (4)**, archived from main at the PR 50 merge on Dec 21, carries the current
 web code (`App web 2026.12.21-1` in the Account footer) and passed its TestFlight checks on a
 device: stays signed in across app switches and relaunch, Notifications toggle registers the
-device, a test push arrives with the phone locked. **Build 1.1 (6)**, archived from main at the PR 56 merge
-on Dec 21 (`App web 2026.12.21-4`; Xcode numbered it 6 because a 1.1 (5) from that morning already existed), adds single-game NFL and bowl boards, the winner card fix and
+device, a test push arrives with the phone locked. **Build 1.1 (7)**, uploaded Dec 22 (`App web 2026.12.21-4`, the same bundle as the Dec 21 evening
+archive 1.1 (6)), is attached to version 1.1 for submission, adds single-game NFL and bowl boards, the winner card fix and
 the SCG credit; it is the launch build once it clears TestFlight processing. Repo-side items
 are done; App Store Connect items need the account owner.
 
@@ -15,7 +15,7 @@ are done; App Store Connect items need the account owner.
 
 | # | Step | Where | Status |
 |---|---|---|---|
-| 1 | Add version **1.1** to the app and attach the newest TestFlight build: **1.1 (6)** (uploaded Dec 21, 5:20 PM; open it once on a device and check the Account footer reads `App web 2026.12.21-4`). 1.1 (4) and 1.1 (5) are from that morning and carry the older bundle. Leave 1.0 (1) unreleased. | My Apps → Squares Pool → + Version | **Owner** |
+| 1 | Add version **1.1** to the app and attach **1.1 (7)** (done Dec 22; Account footer reads `App web 2026.12.21-4`). Builds 4 through 6 could not be attached: App Store Connect reported "missing export compliance" even though the builds carry `ITSAppUsesNonExemptEncryption = NO`. Fix was the app-level declaration under App Information → App Encryption Documentation (standard HTTPS only, exempt, no documents); builds uploaded after it attach normally. Leave 1.0 (1) unreleased. | My Apps → Squares Pool → + Version | **Owner** |
 | 2 | Store listing: promotional text, description, keywords and URLs are in docs/app-store/LISTING.md (they carry over from 1.0; check). "What's New": stay signed in, Face ID lock, score notifications, board themes. | App → 1.1 → App Information | Owner |
 | 3 | Support email: create `support@playsquarespool.com` in Cloudflare Email Routing (forward like privacy@) and set it as the App Review contact. | Cloudflare → Email Routing; ASC → App Information | Owner |
 | 4 | Pricing: Free, all territories (or US/Canada only if you'd rather keep support simple for the first month). | App → Pricing and Availability | Owner |
