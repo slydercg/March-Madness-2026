@@ -34,7 +34,7 @@ await step('healthz', async () => assert.deepEqual((await call('GET', '/healthz'
 await step('events list (5 events)', async () => {
   const r = await call('GET', '/api/events');
   assert.equal(r.status, 200);
-  assert.deepEqual(r.json.events.map(e => e.id).sort(), ['cfp', 'cfpgame', 'ncaam', 'nfl', 'superbowl']);
+  assert.deepEqual(r.json.events.map(e => e.id).sort(), ['bowlgame', 'cfp', 'cfpgame', 'ncaam', 'nfl', 'nflgame', 'superbowl']);
 });
 let captchaOn = false;
 await step('sign-up CAPTCHA config', async () => {
