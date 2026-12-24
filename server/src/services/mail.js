@@ -52,6 +52,18 @@ https://playsquarespool.com`,
   };
 }
 
+/** "Someone asked you for your board link": sent to an organizer from the public Find a board page. */
+export function linkRequestMessage({ to, name, contact, message, boardsLink }) {
+  const lines = [`${name} asked for the link to your Squares Pool board.`, ''];
+  if (contact) lines.push(`How to reach them: ${contact}`);
+  if (message) lines.push(`Their note: "${message}"`);
+  if (contact || message) lines.push('');
+  lines.push('To send it, open your boards, tap Share on the right one and copy the link:', '', boardsLink, '',
+    'We never give out your boards or your address: the person only typed in your email, and we told them we would pass the note on if it belongs to an organizer. If you don\'t know them, you can ignore this.', '',
+    'Squares Pool', 'https://playsquarespool.com');
+  return { to, subject: `${name} is asking for your board link`, text: lines.join('\n') };
+}
+
 /** The "confirm your address" message sent at sign-up and from Account. */
 export function emailVerificationMessage({ to, link, hours }) {
   return {

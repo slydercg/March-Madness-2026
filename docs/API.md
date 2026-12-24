@@ -39,6 +39,9 @@ Base path: `/api`. JSON in/out. All timestamps ISO-8601 UTC. Money is integer **
 - Sign-up sends `PUBLIC_ORIGIN/#/verify/<token>` (24 hours, single use, hashed at rest). The account works unverified.
 - With `REQUIRE_VERIFIED_EMAIL=1` on the server, `POST /admin/boards/:id/share-links` answers `403 email_unverified` for an unverified admin. Off by default until the mailer reaches every address (see docs/CLOUDFLARE.md).
 
+### Find a board
+- `POST /api/auth/find-board` `{organizerEmail, name, contact?, message?, captchaToken?}` → `200 {ok:true}` always. If the address belongs to a verified account that administers a board, the organizer gets an email with the asker's name, contact and note (links stripped) and a link to their own boards page to forward a share link from. The asker is never told whether the address runs a board, and the share link itself is never sent by the server. Limits: 5 per IP per hour; at most 3 notes to one organizer per day (further asks are accepted and dropped). Turnstile applies when it is on, as at sign-up. Page: `#/find`.
+
 ### Password reset
 - `POST /api/auth/forgot` `{email}` → `200 {ok:true}` always (never reveals whether the email exists). Sends a one-time link `PUBLIC_ORIGIN/#/reset/<token>` valid for 30 minutes. Limit: 5 per IP per hour.
 - `GET /api/auth/reset/:token` → `{valid: boolean}` so the page can say "expired" up front.

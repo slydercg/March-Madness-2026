@@ -265,6 +265,20 @@ export const MIGRATIONS = [
   `
   ALTER TABLE boards ADD COLUMN score_overrides TEXT;
   `,
+  // v18: "ask the organizer for the link" (docs/API.md "Find a board"). One row per request, keyed
+  // by a hash of the organizer's address, so each organizer gets at most a few notes a day
+  // whoever asks, and the answer to the asker never says whether the address runs a board.
+  `
+  CREATE TABLE link_requests (
+    id TEXT PRIMARY KEY,
+    organizer_hash TEXT NOT NULL,
+    requester_name TEXT NOT NULL,
+    requester_contact TEXT,
+    message TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX link_requests_org ON link_requests(organizer_hash, created_at);
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,

@@ -72,6 +72,7 @@ const LIMITS = {
   ads: { windowMs: 60e3, limit: 60 },          // ad impression/tap beacons per IP per minute
   upload: { windowMs: 60 * 60e3, limit: 30 },  // logo uploads per IP per hour
   request: { windowMs: 15 * 60e3, limit: 10 }, // square requests per IP per 15 minutes
+  find: { windowMs: 60 * 60e3, limit: 5 },     // "ask for the link" notes per IP per hour
   verify: { windowMs: 60 * 60e3, limit: 5 },   // verification emails per IP per hour
 };
 const made = {};

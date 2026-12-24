@@ -19,6 +19,7 @@ export function render(ctx) {
   if (params.mode === 'signin') return signinTpl();
   if (params.mode === 'signup') return signupTpl();
   if (params.mode === 'forgot') return forgotTpl();
+  if (params.mode === 'find') return findTpl();
   if (params.mode === 'reset') return resetTpl(params.token);
   if (params.mode === 'verify') return verifyTpl(params.token, ctxRef);
   return landingTpl();
@@ -40,7 +41,7 @@ function landingTpl() {
       ${demoBoard()}
       <form class="card link-form" data-form="open-link" id="open-link" novalidate>
         <h2 class="card-title">Got a link from your organizer?</h2>
-        <p class="hint">Just open it. You don’t need an account to see the board. Or paste it here:</p>
+        <p class="hint">Just open it. You don’t need an account to see the board. Or paste it here. Lost it? <a href="#/find">Ask the organizer</a>.</p>
         <div class="inline-form">
           <label class="sr-only" for="board-link">Board link</label>
           <input id="board-link" name="link" type="url" inputmode="url" placeholder="Paste the board link" autocomplete="off">
@@ -98,8 +99,44 @@ function signinTpl() {
           <input name="password" type="password" autocomplete="current-password" required minlength="1"></label>
         <button class="btn ${passkeysSupported() ? 'btn-secondary' : 'btn-primary'} btn-block" type="submit">Sign in</button>
       </form>
-      <p class="fine"><a href="#/forgot">Forgot your password?</a></p>
+      <p class="fine"><a href="#/forgot">Forgot your password?</a> · <a href="#/find">Lost a board link?</a></p>
       <p class="fine">New here? <a href="#/signup">Create an account</a></p>
+    </section>`;
+}
+
+// Lost the invite: ask the organizer for it. We never show whether an address runs a board, and
+// the organizer gets a note to forward their own share link (docs/API.md "Find a board").
+let findSentTo = null;
+function findTpl() {
+  if (findSentTo) {
+    return html`
+      <section class="auth">
+        <h1 class="page-title">We’ve passed it on</h1>
+        <p class="sheet-text">If <strong>${findSentTo}</strong> runs a Squares Pool board, they now have a note saying you’d like the link, and they can send it to you straight from their boards page.</p>
+        <p class="hint">Board links only ever come from the organizer, so nobody can look up your pool by email. If nothing arrives, text them: they can copy the link in two taps.</p>
+        <div class="btn-row">
+          <button class="btn btn-secondary" data-action="find-again">Ask someone else</button>
+          <a class="btn btn-primary" href="#/">Back</a>
+        </div>
+      </section>`;
+  }
+  return html`
+    <section class="auth">
+      <h1 class="page-title">Find my board</h1>
+      <p class="sheet-text">Lost the link? Tell us who runs the pool and we’ll let them know you’d like it. You won’t get the link from us: the organizer sends it, so only they decide who’s in.</p>
+      <form data-form="find" class="form" novalidate>
+        <label class="field"><span>Organizer’s email</span>
+          <input name="organizerEmail" type="email" inputmode="email" autocomplete="off" required autofocus></label>
+        <label class="field"><span>Your name</span>
+          <input name="name" maxlength="60" autocomplete="name" required placeholder="So they know who’s asking"></label>
+        <label class="field"><span>How they can reach you <span class="muted">(optional)</span></span>
+          <input name="contact" maxlength="120" autocomplete="email" placeholder="Email or phone"></label>
+        <label class="field"><span>Note <span class="muted">(optional)</span></span>
+          <input name="message" maxlength="300" placeholder="e.g. Dan’s office pool, I had squares 12 and 40"></label>
+        <div id="find-captcha" class="captcha"></div>
+        <button class="btn btn-primary btn-block" type="submit">Ask the organizer</button>
+      </form>
+      <p class="fine">Got the link already? <a href="#/">Open it</a> · <a href="#/signin">Sign in</a></p>
     </section>`;
 }
 
@@ -215,6 +252,7 @@ function signupTpl() {
 
 export function mounted({ params }) {
   if (params.mode === 'signup') mountCaptcha(document.getElementById('signup-captcha'));
+  else if (params.mode === 'find' && !findSentTo) mountCaptcha(document.getElementById('find-captcha'));
   else unmountCaptcha();
 }
 
@@ -247,6 +285,8 @@ export async function onAction(action, el, ctx) {
   }
   if (action === 'faceid-no') { closeSheet(); pendingBio = null; afterLogin(ctx); }
   if (action === 'forgot-again') { forgotSentTo = null; ctx.rerender(); }
+
+  if (action === 'find-again') { findSentTo = null; ctx.rerender(); }
 }
 
 export async function onSubmit(form, el, ctx) {
@@ -260,6 +300,16 @@ export async function onSubmit(form, el, ctx) {
   if (form === 'signin') {
     const res = await api('/auth/login', { method: 'POST', body: { email: f.email.trim(), password: f.password, client: client() } });
     await finishLogin(res, ctx, f.email.trim());
+  }
+  if (form === 'find') {
+    const body = { organizerEmail: f.organizerEmail.trim(), name: f.name.trim(), contact: f.contact.trim() || undefined, message: f.message.trim() || undefined };
+    const captcha = await captchaToken();
+    if (captcha !== undefined) body.captchaToken = captcha || undefined;
+    try { await api('/auth/find-board', { method: 'POST', body }); }
+    catch (err) { resetCaptcha(); throw err; }
+    findSentTo = body.organizerEmail;
+    ctx.rerender();
+    return;
   }
   if (form === 'forgot') {
     const email = f.email.trim();
