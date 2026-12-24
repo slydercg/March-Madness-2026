@@ -15,6 +15,7 @@ import { winningsFor } from '../status.js';
 import { haptic } from '../native.js';
 import { showAds, hideAds, watchImpressions } from '../ads.js';
 import { printPoster, shareWinCard, shareWinText } from '../keepsake.js';
+import { loadDigits, heatFor, heatBucket, pct, digitSummary, seasonSpan } from '../digits.js';
 
 export const name = 'board';
 export const back = (p) => (p.shareToken ? null : '/boards');
@@ -36,6 +37,9 @@ const LEGACY_TAB = { grid: 'board', scores: 'games', standings: 'money', payouts
 const normTab = (t) => { t = LEGACY_TAB[t] || t; return TABS.some(([k]) => k === t) ? t : 'board'; };
 
 let view = null;          // last BoardView
+let digits = null;        // historical digit odds (web/data/digits.json), once loaded
+let oddsOn = localStorage.getItem('odds') === '1';
+let oddsUnit = null;      // which unit the heat map shows; null = the next one still to play
 let shareToken = null;
 let tab = 'board';
 let showAllActivity = false;
@@ -74,6 +78,7 @@ async function load(params) {
 
 export async function render({ params, state }) {
   const fresh = await load(params);
+  digits ||= await loadDigits();
   if (!view || view.board.id !== fresh.board.id) {
     tab = normTab(sessionStorage.getItem('tab:' + fresh.board.id));
     selectedDay = null;
@@ -802,8 +807,10 @@ function gridTab() {
   const nowCols = new Set(), nowRows = new Set();
   for (const [k, w] of Object.entries(wins)) if (w.live) { const [r, c] = k.split(':'); nowRows.add(+r); nowCols.add(+c); }
   const anyWon = Object.values(wins).some((w) => w.wins);
+  const heat = W && L && oddsOn ? heatFor(digits, ev(), oddsUnit || nextUnitKey()) : null;
   return html`
     ${(!W || !L) && b.locked ? html`<p class="banner">Numbers not drawn yet. Your organizer draws them before ${sw}; they show here as soon as they do.</p>` : ''}
+    ${W && L ? oddsBar(heat) : digitStrip()}
     <div class="grid-scroll" tabindex="0" aria-label="Pool grid. Columns are ${ax.colWho}’s last digit; rows are ${ax.rowWho}’s last digit.">
       <table class="pool${revealDraw ? ' is-revealing' : ''}">
         <caption class="sr-only">Pool grid, 10 by 10. Column headers are ${ax.colWho}’s last digit, row headers are ${ax.rowWho}’s last digit.${W && L ? '' : ' Numbers are not drawn yet.'}</caption>
@@ -819,26 +826,71 @@ function gridTab() {
                 const hit = q && nm && nm.toLowerCase().includes(q);
                 const taken = !nm && b.namesHidden && isTaken(ri, ci);
                 const inNow = !(w && w.live) && (nowRows.has(ri) || nowCols.has(ci));
-                const cls = ['cell', w && w.wins ? 'has-win' : '', w && w.live ? 'is-live' : '', inNow ? 'in-now' : '', hit ? 'is-hit' : '', q && !hit ? 'is-dim' : '', taken ? 'is-taken' : ''].join(' ');
+                const p = heat ? heat.probs[L[ri]][W[ci]] : null;
+                const cls = ['cell', w && w.wins ? 'has-win' : '', w && w.live ? 'is-live' : '', inNow ? 'in-now' : '', hit ? 'is-hit' : '', q && !hit ? 'is-dim' : '', taken ? 'is-taken' : '', heat ? `heat-${heatBucket(p)}` : ''].join(' ');
                 const where = W && L ? `${ax.colShort} ${W[ci]}, ${ax.rowShort} ${L[ri]}` : `row ${ri + 1}, column ${ci + 1}`;
                 const label = `${nm || (taken ? 'Taken square' : 'Empty square')}, ${where}${w && w.total ? ', won ' + money(w.total) : ''}${w && w.live ? ', winning right now' + (w.liveAmount ? ' for ' + money(w.liveAmount) : '') : ''}${hit ? ', yours' : ''}`;
                 return html`<td class="${cls}"><button class="cell-btn" data-action="cell" data-r="${ri}" data-c="${ci}" aria-label="${label}" data-pop="${w && (w.wins || w.live) ? '1' : ''}">
                   <span class="cell-name">${nm || ''}</span>
                   ${w && w.total ? html`<span class="cell-amt num">${money(w.total)}${w.wins > 1 ? html`<span class="cell-x">×${w.wins}</span>` : ''}</span>` : ''}
                   ${w && w.live ? html`<span class="cell-live" aria-hidden="true"><span class="cell-live-ring"></span><span class="cell-live-badge">$</span></span>` : ''}
+                  ${heat && !(w && w.total) ? html`<span class="cell-odds num" aria-hidden="true">${pct(p)}</span>` : ''}
                 </button></td>`;
               })}
             </tr>`)}
         </tbody>
       </table>
     </div>
-    ${nowRows.size || anyWon || q || b.namesHidden ? html`<ul class="grid-legend" aria-label="Legend">
+    ${nowRows.size || anyWon || q || b.namesHidden || heat ? html`<ul class="grid-legend" aria-label="Legend">
+      ${heat ? html`<li><span class="lg lg-heat"></span>Odds: darker came up more often</li>` : ''}
       ${b.namesHidden ? html`<li><span class="lg lg-taken"></span>Taken (name hidden)</li>` : ''}
       ${nowRows.size ? html`<li><span class="lg lg-live"><span class="cell-live-badge">$</span></span>Winning right now</li>` : ''}
       ${anyWon ? html`<li><span class="lg lg-won"></span>Won</li>` : ''}
       ${q ? html`<li><span class="lg lg-you"></span>Yours</li>` : ''}
     </ul>` : ''}
-    <p class="fine">${gridHint(ax)}${drawn() ? html` ${drawRecord()}` : ''}</p>`;
+    <p class="fine">${gridHint(ax)}${drawn() ? html` ${drawRecord()}` : ''}${heat ? html` Odds from ${heat.total.toLocaleString('en-US')} ${heat.name} games, ${seasonSpan(heat.seasons)} (ESPN): how often each pair of last digits came up at the ${heat.unitLabel}. Past results, not a prediction.` : ''}</p>`;
+}
+
+// ── Historical odds ───────────────────────────────────────────────────────────
+// The next payout unit still to be decided (the heat map defaults to it).
+function nextUnitKey() {
+  if (!quarters()) return 'final';
+  const paid = new Set(view.results.filter((r) => r.prize != null).map((r) => r.payoutKey));
+  const rounds = view.board.payouts.rounds || {};
+  const next = units().find((u) => rounds[u.key]?.enabled && !paid.has(u.key));
+  return next ? next.key : 'final';
+}
+
+// Before the draw: which digits have been best and worst, so people know what to hope for.
+function digitStrip() {
+  const s = digitSummary(digits, ev());
+  if (!s) return '';
+  const list = (a) => a.map((n) => html`<b class="num">${n}</b>`).reduce((acc, x, i) => (i ? html`${acc}${i === a.length - 1 ? ' and ' : ', '}${x}` : x), '');
+  return html`<p class="odds-strip">${sportIcons[ev().sport] ? sportIcons[ev().sport]() : ''} <span>Before the draw: historically the luckiest numbers are ${list(s.best)}; the unluckiest are ${list(s.worst)}. <span class="muted">${s.games.toLocaleString('en-US')} ${s.name} games, ${seasonSpan(s.seasons)}.</span></span></p>`;
+}
+
+// After the draw: a toggle for the heat map and, on quarter boards, which quarter it shows.
+function oddsBar(heat) {
+  if (!digits) return '';
+  const t = heatFor(digits, ev(), 'final');
+  if (!t) return '';
+  const unitName = { q1: 'Q1', q2: 'Half', q3: 'Q3', final: 'Final' };
+  return html`<div class="odds-bar">
+      <button class="btn btn-ghost btn-sm${oddsOn ? ' is-on' : ''}" data-action="odds" aria-pressed="${oddsOn ? 'true' : 'false'}">${oddsOn ? 'Hide odds' : 'Show odds'}</button>
+      ${heat && t.units.length > 1 ? html`<div class="seg-pills seg-mini" role="group" aria-label="Odds for">
+        ${t.units.map((k) => html`<button class="${heat.unit === k ? 'is-active' : ''}" data-action="odds-unit" data-unit="${k}" aria-pressed="${heat.unit === k ? 'true' : 'false'}">${unitName[k]}</button>`)}
+      </div>` : ''}
+      ${!oddsOn ? html`<span class="odds-hint">How often each square's numbers have come up in ${t.games.toLocaleString('en-US')} ${t.name} games.</span>` : ''}
+    </div>`;
+}
+
+function oddsLine(ri, ci) {
+  const b = view.board;
+  if (!(b.winDigits && b.loseDigits)) return '';
+  const h = heatFor(digits, ev(), oddsUnit || nextUnitKey());
+  if (!h) return '';
+  const p = h.probs[b.loseDigits[ri]][b.winDigits[ci]];
+  return html`<p class="sheet-text muted">Historically ${pct(p)} of ${h.name} ${h.unitLabel} scores landed here (No. ${h.rank[b.loseDigits[ri]][b.winDigits[ci]]} of 100).</p>`;
 }
 
 // Keepsakes: once the numbers are in, the board can be printed as a poster; once a payout has
@@ -879,6 +931,7 @@ function cellDetails(ri, ci) {
   const paidLine = b.squarePrice && b.grid[ri][ci] ? html`<p class="sheet-text ${b.paid[ri][ci] ? 'is-paid' : 'is-unpaid'}">${b.paid[ri][ci] ? 'Paid' : `Not paid yet · ${money(b.squarePrice)}`}</p>` : '';
   const body = html`
     <p class="sheet-text">${digits}</p>
+    ${oddsLine(ri, ci)}
     ${paidLine}
     ${list.length ? html`<ul class="list">${list.map(resultLine)}</ul>` : html`<p class="muted">${quarters() ? 'No quarter has landed on this square yet.' : 'No games have landed on this square yet.'}</p>`}
   `;
@@ -1132,6 +1185,8 @@ export async function onAction(action, el, ctx) {
   else if (action === 'clear-find') { setFind(''); repaint(ctx); }
   else if (action === 'more-activity') { showAllActivity = true; repaint(ctx); }
   else if (action === 'rules') rulesSheet();
+  else if (action === 'odds') { oddsOn = !oddsOn; localStorage.setItem('odds', oddsOn ? '1' : '0'); repaint(ctx); }
+  else if (action === 'odds-unit') { oddsUnit = el.dataset.unit; repaint(ctx); }
   else if (action === 'enter-score') scoreSheet(el.dataset.game);
   else if (action === 'revert-score') {
     view = await api(`/admin/boards/${view.board.id}/scores/${encodeURIComponent(el.dataset.game)}`, { method: 'DELETE' });
