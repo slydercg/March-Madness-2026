@@ -14,7 +14,7 @@ import {
 import { HttpError, requireUser, validate, limiters, notFound, conflict, bad } from '../security/middleware.js';
 import { BoardName, EventId } from '../services/boards.js';
 import { DEFAULT_EVENT } from '../services/events.js';
-import { passwordResetMessage, emailVerificationMessage } from '../services/mail.js';
+import { passwordResetMessage, emailVerificationMessage, linkRequestMessage } from '../services/mail.js';
 
 const COMMON = new Set(['password123', 'password1234', 'qwertyuiop', '1234567890', 'iloveyou12', 'marchmadness', 'basketball1', 'letmein123']);
 const Password = z.string().min(10, 'Use at least 10 characters').max(200)
@@ -197,6 +197,44 @@ export function authRoutes({ db, boards, captcha, mail }) {
       }
     } else {
       await dummyVerify(email); // keep the response time similar
+    }
+    res.json({ ok: true });
+  });
+
+  // Find a board (docs/API.md): someone who lost their invite types the organizer's email, and we
+  // tell the organizer (never the asker) so they can forward the share link. The response is the
+  // same whether or not the address runs a board; each organizer gets at most a few notes a day;
+  // the asker's text is passed on as plain text, never as a link they could phish with.
+  const FIND_PER_DAY = 3;
+  r.post('/find-board', limiters.find, async (req, res) => {
+    const body = validate(z.object({
+      organizerEmail: Email,
+      name: z.string().trim().min(1, 'Tell them who you are').max(60),
+      contact: z.string().trim().max(120).optional(),
+      message: z.string().trim().max(300).optional(),
+      captchaToken: z.string().max(2048).optional(),
+    }), req.body);
+    if (!(await captcha.verify(body.captchaToken, req.ip))) {
+      throw new HttpError(400, 'captcha', 'Please complete the human check and try again.');
+    }
+    const t = now();
+    const orgHash = sha256(body.organizerEmail);
+    const clean = (s) => (s || '').replace(/https?:\/\/\S+/gi, '[link removed]').replace(/\s+/g, ' ').trim();
+    const sent = db.prepare('SELECT COUNT(*) AS n FROM link_requests WHERE organizer_hash = ? AND created_at > ?')
+      .get(orgHash, new Date(t.getTime() - 24 * 3600e3).toISOString()).n;
+    db.prepare('INSERT INTO link_requests (id, organizer_hash, requester_name, requester_contact, message, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(uuid(), orgHash, clean(body.name), clean(body.contact) || null, clean(body.message) || null, t.toISOString());
+    const organizer = db.prepare(`SELECT u.id, u.email FROM users u
+                                  WHERE u.email = ? AND u.email_verified_at IS NOT NULL
+                                    AND EXISTS (SELECT 1 FROM board_admins a WHERE a.user_id = u.id)`).get(body.organizerEmail);
+    if (organizer && sent < FIND_PER_DAY) {
+      try {
+        await mail.send(linkRequestMessage({ to: organizer.email, name: clean(body.name), contact: clean(body.contact), message: clean(body.message), boardsLink: `${config.publicOrigin}/#/boards` }));
+      } catch (e) {
+        console.error('[mail] link request send failed:', e?.message || e);
+      }
+    } else {
+      await dummyVerify(body.organizerEmail); // keep the response time similar
     }
     res.json({ ok: true });
   });

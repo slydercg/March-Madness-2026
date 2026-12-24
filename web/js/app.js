@@ -30,6 +30,7 @@ const ROUTES = [
   { re: /^\/signup$/, view: authView, params: () => ({ mode: 'signup' }), public: true },
   { re: /^\/signup\/(run|join)$/, view: authView, params: (m) => ({ mode: 'signup', role: m[1] }), public: true },
   { re: /^\/forgot$/, view: authView, params: () => ({ mode: 'forgot' }), public: true },
+  { re: /^\/find$/, view: authView, params: () => ({ mode: 'find' }), public: true },
   { re: /^\/reset\/([\w-]+)$/, view: authView, params: (m) => ({ mode: 'reset', token: m[1] }), public: true },
   { re: /^\/verify\/([\w-]+)$/, view: authView, params: (m) => ({ mode: 'verify', token: m[1] }), public: true },
   { re: /^\/boards$/, view: boardsView },
