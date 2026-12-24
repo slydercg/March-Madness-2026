@@ -259,6 +259,12 @@ export const MIGRATIONS = [
   ALTER TABLE boards ADD COLUMN hide_names TEXT;
   ALTER TABLE boards ADD COLUMN claims_close_min INTEGER NOT NULL DEFAULT 0;
   `,
+  // v17: scores the organizer entered by hand when the feed is wrong or down, as JSON keyed by
+  // game id: { periods: [{home, away}] (cumulative), final, note, at, by }. Cleared to go back
+  // to the feed. Every set and clear is on the public activity log.
+  `
+  ALTER TABLE boards ADD COLUMN score_overrides TEXT;
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,

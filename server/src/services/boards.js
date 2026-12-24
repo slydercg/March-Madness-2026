@@ -97,6 +97,15 @@ export const Settings = z.object({
   rulesText: RulesText.optional(), rulesUrl: RulesUrl.optional(),
   hideNames: HideNames.optional(), claimsCloseMin: ClaimsCloseMin.optional(),
 }).strict();
+// Scores entered by hand (docs/API.md "Scores"): cumulative scores at the end of each period,
+// in order, never going down; `final` when the game is over.
+const Score = z.number().int().min(0).max(300);
+export const ScoreOverride = z.object({
+  periods: z.array(z.object({ home: Score, away: Score }).strict()).min(1).max(5),
+  final: z.boolean(),
+  note: z.string().trim().max(120).optional(),
+}).strict().refine(o => o.periods.every((p, i) => !i || (p.home >= o.periods[i - 1].home && p.away >= o.periods[i - 1].away)),
+  { message: 'Scores can only go up from one period to the next.', path: ['periods'] });
 // Names the organizer just reminded (as the grid spells them).
 export const RemindNames = z.array(z.string().trim().min(1).max(40)).min(1).max(100);
 
@@ -149,6 +158,7 @@ export function hydrate(row) {
     rulesImageKey: row.rules_image || null,
     hideNames: HIDE_NAMES.includes(row.hide_names) ? row.hide_names : 'never',
     claimsCloseMin: row.claims_close_min || 0,
+    scoreOverrides: row.score_overrides ? JSON.parse(row.score_overrides) : {},
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -355,6 +365,24 @@ export function createBoardStore(db, tournament) {
       const settings = ['hideNames', 'claimsCloseMin'].filter(k => patch[k] !== undefined && patch[k] !== board[k]);
       if (rules.length) audit(board.id, userId, 'board.rules_changed', { fields: rules });
       if (settings.length) audit(board.id, userId, 'board.settings_changed', { fields: settings, hideNames: next.hideNames, claimsCloseMin: next.claimsCloseMin });
+      return this.get(board.id);
+    },
+
+    // Scores entered by hand for one game (the feed is wrong, late or down). Allowed only once the
+    // board is locked, i.e. the game can be under way. `game` is the feed's game, for the log.
+    setScoreOverride(board, userId, game, ov, quarters) {
+      const next = { ...board.scoreOverrides, [game.id]: { periods: ov.periods, final: ov.final, note: ov.note || '', quarters: !!quarters, at: now().toISOString(), by: userId } };
+      db.prepare('UPDATE boards SET score_overrides = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(next), now().toISOString(), board.id);
+      const last = ov.periods[ov.periods.length - 1];
+      audit(board.id, userId, 'score.override', { gameId: game.id, game: `${game.away.short} at ${game.home.short}`,
+        score: `${game.away.short} ${last.away}, ${game.home.short} ${last.home}${ov.final ? ' (final)' : ''}`, final: ov.final });
+      return this.get(board.id);
+    },
+    clearScoreOverride(board, userId, game) {
+      if (!board.scoreOverrides[game.id]) return board;
+      const next = Object.fromEntries(Object.entries(board.scoreOverrides).filter(([k]) => k !== game.id));
+      db.prepare('UPDATE boards SET score_overrides = ?, updated_at = ? WHERE id = ?').run(Object.keys(next).length ? JSON.stringify(next) : null, now().toISOString(), board.id);
+      audit(board.id, userId, 'score.revert', { gameId: game.id, game: `${game.away.short} at ${game.home.short}` });
       return this.get(board.id);
     },
 

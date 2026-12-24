@@ -4,7 +4,7 @@
 // Every message carries a dedupe key, so detecting the same win twice never sends twice.
 import { now } from '../config.js';
 import { tx } from '../schema.js';
-import { computeBoardResults } from './pool.js';
+import { computeBoardResults, applyOverrides } from './pool.js';
 import { createApnsSender } from './push-apns.js';
 
 const MAX_ATTEMPTS = 5;
@@ -122,7 +122,7 @@ export function createPushService({ db, senders = [createApnsSender()], tourname
         const board = hydrate(row);
         try {
           const t = await tournament.forBoard(board.event, board.season, board.gameId);
-          n += this.detectWins(board, t.games);
+          n += this.detectWins(board, applyOverrides(t.games, board.scoreOverrides));
         } catch (e) { log.warn?.(`[push] feed for board ${board.id}: ${e?.message || e}`); }
       }
       return n;
@@ -181,7 +181,7 @@ export function createPushService({ db, senders = [createApnsSender()], tourname
         const board = hydrate(row);
         try {
           const t = await tournament.forBoard(board.event, board.season, board.gameId);
-          if (t.games.some(g => g.status === 'in')) return true;
+          if (applyOverrides(t.games, board.scoreOverrides).some(g => g.status === 'in')) return true;
         } catch { /* feed down: stay on the hourly schedule */ }
       }
       return false;
