@@ -1,7 +1,7 @@
 // Where a board stands, and what the person on this device has won on it.
 // Pure functions over a BoardView, so they can be tested in Node.
 
-export const filledOf = (board) => board.grid.flat().filter((s) => String(s || '').trim()).length;
+export const filledOf = (board) => (board.namesHidden && board.taken ? board.taken.flat().filter(Boolean).length : board.grid.flat().filter((s) => String(s || '').trim()).length);
 
 /**
  * { key: 'setup'|'ready'|'live'|'playing'|'final', filled, drawn, at }

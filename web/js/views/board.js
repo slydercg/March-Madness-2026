@@ -5,7 +5,7 @@
 import { api, mediaUrl } from '../api.js';
 import { html, mount } from '../html.js';
 import {
-  money, unitName, axes, fmtDayLong, fmtTime, dayKey, relTime, openSheet, closeSheet, toast,
+  money, unitName, axes, fmtDayLong, fmtTime, fmtDateTime, dayKey, relTime, openSheet, closeSheet, toast,
   tabIcons, sportIcons, emblem, liveDot, errorText, chevronIcon,
 } from '../ui.js';
 import { boardEvent } from '../events.js';
@@ -179,14 +179,26 @@ function panel() {
 }
 
 // ── Board: you, the game that matters now, the grid ───────────────────────
+// Squares with a name on them. With names hidden the server sends only which are taken.
+const takenCount = () => (view.board.namesHidden && view.board.taken ? view.board.taken.flat().filter(Boolean).length : view.board.grid.flat().filter((n) => n && String(n).trim()).length);
+const isTaken = (ri, ci) => (view.board.namesHidden && view.board.taken ? !!view.board.taken[ri][ci] : !!(view.board.grid[ri][ci] && String(view.board.grid[ri][ci]).trim()));
+
 function boardTab() {
-  const noNames = !view.board.grid.flat().some((n) => n && n.trim());
+  const noNames = takenCount() === 0;
   const waiting = noNames ? html`<div class="empty"><h2>Names aren’t in yet</h2><p>Your organizer is still filling the board. This page updates by itself, so you can leave it open.</p></div>` : '';
-  return html`${requestCard()}${waiting}${now()}${noNames ? '' : html`${boardBar()}${gridTab()}${keepsakeBar()}`}${youSection()}`;
+  return html`${requestCard()}${waiting}${now()}${hiddenBanner()}${noNames ? '' : html`${boardBar()}${gridTab()}${keepsakeBar()}`}${youSection()}`;
+}
+
+// The organizer is keeping names private until the draw (or kickoff).
+function hiddenBanner() {
+  const b = view.board;
+  if (!b.namesHidden) return '';
+  const until = b.hideNames === 'lock' ? `until ${ev().startWord || 'the start'}` : 'until the numbers are drawn';
+  return html`<p class="banner banner-hidden">Names are hidden ${until}. Taken squares are shaded; your organizer sees every name. Everyone’s names appear here automatically after that.</p>`;
 }
 
 // ── Get squares: ask the organizer for squares without an account ─────────
-const openSquares = () => view.board.grid.flat().filter((n) => !String(n || '').trim()).length;
+const openSquares = () => 100 - takenCount();
 const REQ_KEY = () => 'req:' + view.board.id;
 function pendingRequest() {
   try { return JSON.parse(localStorage.getItem(REQ_KEY()) || 'null'); } catch { return null; }
@@ -195,6 +207,9 @@ const canRequest = () => view.role !== 'admin' && !view.board.locked && openSqua
 
 function requestCard() {
   if (!canRequest()) return '';
+  if (view.board.claimsOpen === false) {
+    return html`<section class="ask is-closed" aria-label="Square requests closed"><div class="ask-main"><span><b>Square requests are closed.</b> Your organizer stopped taking new squares${view.board.claimsCloseAt ? ` at ${fmtTime(view.board.claimsCloseAt)} on ${fmtDayLong(view.board.claimsCloseAt)}` : ''}.</span>${openSquares() ? html`<span class="muted"><span class="num">${openSquares()}</span> square${openSquares() === 1 ? '' : 's'} still open · ask them directly.</span>` : ''}</div></section>`;
+  }
   const open = openSquares();
   const price = view.board.squarePrice;
   const req = pendingRequest();
@@ -238,6 +253,7 @@ function requestSheet() {
       <label class="field"><span>Note <span class="muted">(optional)</span></span>
         <input name="note" maxlength="200" placeholder="e.g. Put one in Grandma’s name"></label>
       <p class="hint">${price ? html`${money(price)} per square. ` : ''}Your organizer places the squares by hand and will tick them paid when your money arrives.${open < 10 ? html` Only <span class="num">${open}</span> left.` : ''}</p>
+      ${hasRules() ? html`<p class="hint">By asking for squares you agree to the <button type="button" class="link-btn" data-action="rules">house rules</button>.</p>` : ''}
       <button class="btn btn-primary btn-block" type="submit">Send request</button>
     </form>`);
 }
@@ -295,6 +311,7 @@ function namePicker() {
 }
 
 function boardBar() {
+  if (view.board.namesHidden) return html`<div class="board-bar"><h2 class="list-label">The board <span class="label-aside">· names hidden</span></h2></div>`;
   if (!uniqueNames().length) return '';
   const q = myQuery();
   return html`
@@ -305,6 +322,7 @@ function boardBar() {
 }
 
 function youSection() {
+  if (view.board.namesHidden) return '';
   const names = uniqueNames();
   if (!names.length) return '';
   const q = myQuery();
@@ -421,7 +439,7 @@ function now() {
 
 function preStart() {
   const b = view.board, e = ev();
-  const filled = b.grid.flat().filter(Boolean).length;
+  const filled = takenCount();
   const rounds = Object.values(b.payouts.rounds || {}).filter((r) => r.enabled).length;
   const pays = `${isBranded(b) ? 'Prizes worth' : 'Pays'} ${money(view.totals.pool)} across ${rounds} ${quarters() ? 'quarter' : 'round'}${rounds === 1 ? '' : 's'}`;
   return html`
@@ -682,10 +700,11 @@ function gridTab() {
               ${row.map((nm, ci) => {
                 const w = wins[ri + ':' + ci];
                 const hit = q && nm && nm.toLowerCase().includes(q);
+                const taken = !nm && b.namesHidden && isTaken(ri, ci);
                 const inNow = !(w && w.live) && (nowRows.has(ri) || nowCols.has(ci));
-                const cls = ['cell', w && w.wins ? 'has-win' : '', w && w.live ? 'is-live' : '', inNow ? 'in-now' : '', hit ? 'is-hit' : '', q && !hit ? 'is-dim' : ''].join(' ');
+                const cls = ['cell', w && w.wins ? 'has-win' : '', w && w.live ? 'is-live' : '', inNow ? 'in-now' : '', hit ? 'is-hit' : '', q && !hit ? 'is-dim' : '', taken ? 'is-taken' : ''].join(' ');
                 const where = W && L ? `${ax.colShort} ${W[ci]}, ${ax.rowShort} ${L[ri]}` : `row ${ri + 1}, column ${ci + 1}`;
-                const label = `${nm || 'Empty square'}, ${where}${w && w.total ? ', won ' + money(w.total) : ''}${w && w.live ? ', winning right now' + (w.liveAmount ? ' for ' + money(w.liveAmount) : '') : ''}${hit ? ', yours' : ''}`;
+                const label = `${nm || (taken ? 'Taken square' : 'Empty square')}, ${where}${w && w.total ? ', won ' + money(w.total) : ''}${w && w.live ? ', winning right now' + (w.liveAmount ? ' for ' + money(w.liveAmount) : '') : ''}${hit ? ', yours' : ''}`;
                 return html`<td class="${cls}"><button class="cell-btn" data-action="cell" data-r="${ri}" data-c="${ci}" aria-label="${label}" data-pop="${w && (w.wins || w.live) ? '1' : ''}">
                   <span class="cell-name">${nm || ''}</span>
                   ${w && w.total ? html`<span class="cell-amt num">${money(w.total)}${w.wins > 1 ? html`<span class="cell-x">×${w.wins}</span>` : ''}</span>` : ''}
@@ -696,7 +715,8 @@ function gridTab() {
         </tbody>
       </table>
     </div>
-    ${nowRows.size || anyWon || q ? html`<ul class="grid-legend" aria-label="Legend">
+    ${nowRows.size || anyWon || q || b.namesHidden ? html`<ul class="grid-legend" aria-label="Legend">
+      ${b.namesHidden ? html`<li><span class="lg lg-taken"></span>Taken (name hidden)</li>` : ''}
       ${nowRows.size ? html`<li><span class="lg lg-live"><span class="cell-live-badge">$</span></span>Winning right now</li>` : ''}
       ${anyWon ? html`<li><span class="lg lg-won"></span>Won</li>` : ''}
       ${q ? html`<li><span class="lg lg-you"></span>Yours</li>` : ''}
@@ -732,7 +752,7 @@ function gridHint(ax) {
 
 function cellDetails(ri, ci) {
   const b = view.board;
-  const nm = b.grid[ri][ci] || 'Empty square';
+  const nm = b.grid[ri][ci] || (b.namesHidden && isTaken(ri, ci) ? 'Taken square' : 'Empty square');
   const list = (cellWins()[ri + ':' + ci] || { list: [] }).list;
   const ax = axes(ev());
   const digits = !(b.winDigits && b.loseDigits) ? 'Numbers not drawn yet'
@@ -844,8 +864,24 @@ function resultLine(r) {
 function moneyTab() {
   return html`${standingsTab()}
     <h2 class="list-label">${isBranded(view.board) ? 'Prizes' : 'Payouts'}</h2>${payoutsTab()}
-    ${view.role === 'admin' && !shareToken ? html`<h2 class="list-label">Activity</h2>${activityTab()}` : ''}`;
+    ${houseRules()}
+    <h2 class="list-label">Activity log <span class="label-aside"><span class="num">${view.activity.length}</span></span></h2>${activityTab()}`;
 }
+
+// ── House rules: the organizer's own words, a link and a photo of the sheet ──
+const hasRules = () => { const r = view.board.rules || {}; return !!(r.text || r.url || r.image); };
+function rulesBody() {
+  const r = view.board.rules || {};
+  return html`
+    ${r.text ? html`<div class="rules-text">${r.text.split(/\n{2,}/).map((p) => html`<p>${p.split('\n').map((line, i) => (i ? html`<br>${line}` : line))}</p>`)}</div>` : ''}
+    ${r.url ? html`<p><a class="rules-link" href="${r.url}" target="_blank" rel="noopener noreferrer">Full rules ↗</a></p>` : ''}
+    ${r.image ? html`<a class="rules-img" href="${mediaUrl(r.image)}" target="_blank" rel="noopener"><img src="${mediaUrl(r.image)}" alt="Photo of the rules sheet" loading="lazy"></a>` : ''}`;
+}
+function houseRules() {
+  if (!hasRules()) return '';
+  return html`<h2 class="list-label">House rules <span class="label-aside">· set by your organizer</span></h2><section class="card rules-card">${rulesBody()}</section>`;
+}
+function rulesSheet() { openSheet('House rules', html`${rulesBody()}<p class="fine">Written by your organizer. Squares Pool doesn’t enforce or arbitrate house rules.</p>`); }
 
 function standingsTab() {
   const t = view.totals;
@@ -937,7 +973,8 @@ function roundSheet(rk) {
 
 // ── Activity ──────────────────────────────────────────────────────────────
 function activityTab() {
-  if (!view.activity.length) return html`<p class="hint">Results, payouts and board changes show up here.</p>`;
+  const foot = html`<p class="fine">Every change to this board is recorded here with its time: names added or removed, the draw, payout changes and any score entered by hand. Entries can’t be edited or deleted.</p>`;
+  if (!view.activity.length) return html`<p class="hint">Names, numbers, results and payouts show up here as they happen.</p>${foot}`;
   const MAX = 8;
   const items = showAllActivity ? view.activity : view.activity.slice(0, MAX);
   return html`
@@ -945,11 +982,12 @@ function activityTab() {
       ${items.map((a) => html`
         <li class="feed-item feed-${a.type}">
           <span class="feed-marker" aria-hidden="true"></span>
-          <div class="feed-body"><p class="feed-text">${a.text}</p><time class="feed-time" datetime="${a.at}">${relTime(a.at)}</time></div>
+          <div class="feed-body"><p class="feed-text">${a.text}</p><time class="feed-time" datetime="${a.at}">${fmtDateTime(a.at)}</time></div>
           ${a.amount ? html`<span class="prize num">+${money(a.amount)}</span>` : ''}
         </li>`)}
     </ol>
-    ${!showAllActivity && view.activity.length > MAX ? html`<button class="btn btn-ghost" data-action="more-activity">Show all ${view.activity.length}</button>` : ''}`;
+    ${!showAllActivity && view.activity.length > MAX ? html`<button class="btn btn-ghost" data-action="more-activity">Show all ${view.activity.length}</button>` : ''}
+    ${foot}`;
 }
 
 // ── Events ────────────────────────────────────────────────────────────────
@@ -976,6 +1014,7 @@ export async function onAction(action, el, ctx) {
   else if (action === 'round') roundSheet(el.dataset.round);
   else if (action === 'clear-find') { setFind(''); repaint(ctx); }
   else if (action === 'more-activity') { showAllActivity = true; repaint(ctx); }
+  else if (action === 'rules') rulesSheet();
   else if (action === 'print-poster') {
     printPoster({ view, event: ev(), sport: resolveTheme(view.board.theme, ev().sport), winsByCell: cellWins(), unitName: (k) => unitName(ev(), k) });
   } else if (action === 'win-card') {

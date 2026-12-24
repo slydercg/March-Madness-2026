@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { config, now } from '../config.js';
 import { secureShuffle } from '../security/crypto.js';
 import { requireUser, validate, limiters, notFound, bad, HttpError } from '../security/middleware.js';
-import { BoardName, Grid, Digits, Payouts, EventId, GameId, TeamColor, Theme, Sponsor, SquarePrice, PayHandles, PaidGrid, PaidSquares, RemindNames, BoardKind, brandFor } from '../services/boards.js';
+import { BoardName, Grid, Digits, Payouts, EventId, GameId, TeamColor, Theme, Sponsor, SquarePrice, PayHandles, PaidGrid, PaidSquares, RemindNames, BoardKind, brandFor, Settings } from '../services/boards.js';
 import { paymentSummary } from '../services/payments.js';
 import { computeBoardResults, buildActivity } from '../services/pool.js';
 import { EVENT_IDS, DEFAULT_EVENT, getEvent, gameOption } from '../services/events.js';
@@ -60,12 +60,30 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
     };
   }
 
+  // "Hide names" keeps other people's names off the grid for everyone but the admins until the
+  // numbers are drawn (or until kickoff). Squares still show as taken.
+  function namesHidden(board, locked) {
+    if (board.hideNames === 'drawn') return !(board.winDigits && board.loseDigits);
+    if (board.hideNames === 'lock') return !locked;
+    return false;
+  }
+  // Square requests close at kickoff, or earlier when the organizer set a cut-off.
+  function claimsCloseAt(board, tipoff) {
+    if (!board.claimsCloseMin || !tipoff) return null;
+    return new Date(Date.parse(tipoff) - board.claimsCloseMin * 60e3).toISOString();
+  }
+  const claimsOpen = (board, locked, tipoff) => !locked && (!claimsCloseAt(board, tipoff) || now().getTime() < Date.parse(claimsCloseAt(board, tipoff)));
+
   async function view(board, role) {
     const t = await tournament.forBoard(board.event, board.season, board.gameId);
     const { locked, tipoff } = await boards.isLocked(board);
     const event = await tournament.describe(board.event, board.season, board.gameId);
-    const computed = computeBoardResults(board, t.games);
-    const auditRows = db.prepare('SELECT action, at FROM audit_log WHERE board_id = ? ORDER BY id DESC LIMIT 100').all(board.id);
+    const hidden = role !== 'admin' && namesHidden(board, locked);
+    const shown = hidden ? { ...board, grid: board.grid.map(row => row.map(() => '')) } : board;
+    const computed = computeBoardResults(shown, t.games);
+    const auditRows = db.prepare(`SELECT l.action, l.detail, l.at, u.display_name AS actor FROM audit_log l
+      LEFT JOIN users u ON u.id = l.user_id WHERE l.board_id = ? ORDER BY l.id DESC LIMIT 200`).all(board.id)
+      .map(r => ({ ...r, detail: r.detail ? JSON.parse(r.detail) : null }));
     // When the numbers now on the board were drawn: the last draw, unless they were typed in since.
     const lastDigits = db.prepare(`SELECT action, at FROM audit_log WHERE board_id = ? AND (action = 'board.digits_drawn'
       OR (action = 'board.update' AND detail LIKE '%Digits%')) ORDER BY id DESC LIMIT 1`).get(board.id);
@@ -74,7 +92,12 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
       board: {
         id: board.id, name: board.name, season: board.season, event: board.event,
         gameId: board.gameId, seasonLabel: await labelOf(board), locked, tipoff, past: isPast(board, locked, t),
-        grid: board.grid, winDigits: board.winDigits, loseDigits: board.loseDigits,
+        grid: shown.grid, winDigits: board.winDigits, loseDigits: board.loseDigits,
+        // Names hidden: which squares are taken, so the board still reads as filling up.
+        namesHidden: hidden, taken: hidden ? board.grid.map(row => row.map(n => !!n)) : undefined,
+        hideNames: board.hideNames, claimsCloseMin: board.claimsCloseMin,
+        claimsCloseAt: claimsCloseAt(board, tipoff), claimsOpen: claimsOpen(board, locked, tipoff),
+        rules: board.rules,
         payouts: board.payouts, updatedAt: board.updatedAt,
         teamColor: board.teamColor, theme: board.theme, sponsor: board.sponsor, drawnAt,
         adFree: board.adFree, // paid upgrade: no ad slot on this board, keepsakes without the credit line
@@ -87,9 +110,9 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
       },
       role,
       ...computed,
-      // Board history is for the people running the board. Participants on a share link get
-      // the board, the games and the money; the change log would only be noise to them.
-      activity: role === 'admin' ? buildActivity(computed.results, auditRows, tipoff, now().getTime(), event.startWord) : [],
+      // The activity log is public to everyone on the board: every name added or removed, the
+      // draw, payout changes and hand-entered scores, with their times. It can't be edited.
+      activity: buildActivity(computed.results, auditRows, tipoff, now().getTime(), event.startWord, { role, hideNames: hidden }),
       event,
       games: t.games,
       rounds: t.rounds,
@@ -209,6 +232,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
     const body = validate(RequestBody, req.body);
     const l = await boards.isLocked(board);
     if (l.locked) throw lockedErr('This board has locked; no more squares can be added.');
+    if (!claimsOpen(board, l.locked, l.tipoff)) throw lockedErr('The organizer has closed square requests for this board.');
     const open = openCells(board.grid).length;
     if (body.count > open) {
       throw bad(open ? `Only ${open} square${open === 1 ? ' is' : 's are'} still open.` : 'This board is full.', { count: 'Ask for fewer squares.' });
@@ -340,6 +364,38 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
     res.json({ board });
   });
 
+  // Image uploads (sponsor logo, rules photo): small, one file, memory only.
+  const logoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 0 } });
+
+  // House rules and claim settings (docs/API.md "Settings"). Allowed after the lock: rules are
+  // words, and every change is on the public activity log.
+  admin.patch('/boards/:id/settings', (req, res) => {
+    const b = boards.requireAdmin(req.params.id, req.user.id);
+    const patch = validate(Settings.refine(p => Object.keys(p).length > 0, 'Nothing to update'), req.body);
+    res.json({ board: boards.updateSettings(b, req.user.id, patch) });
+  });
+
+  // A photo of the rules sheet, kept in the media store like the sponsor logo.
+  admin.post('/boards/:id/rules-image', limiters.upload, logoUpload.single('image'), async (req, res) => {
+    const b = boards.requireAdmin(req.params.id, req.user.id);
+    if (!media) throw new HttpError(503, 'server', 'Uploads are not configured on this server.');
+    if (!req.file) throw bad('Choose an image of the rules.');
+    const type = sniffImageType(req.file.buffer);
+    if (!type) throw bad('Use a JPEG, PNG or WebP image.');
+    const key = `rules/${b.id}/${randomToken(12)}.${EXT[type]}`;
+    await media.put(key, req.file.buffer, type);
+    const { board, dropped } = boards.setRulesImage(b, req.user.id, key);
+    if (dropped) media.delete(dropped).catch(() => {});
+    res.json({ board });
+  });
+
+  admin.delete('/boards/:id/rules-image', async (req, res) => {
+    const b = boards.requireAdmin(req.params.id, req.user.id);
+    const { board, dropped } = boards.setRulesImage(b, req.user.id, null);
+    if (dropped && media) media.delete(dropped).catch(() => {});
+    res.json({ board });
+  });
+
   // Branded boards: the business's offer line, prize per round and call to action. Cosmetic,
   // so allowed after the lock.
   admin.patch('/boards/:id/brand', (req, res) => {
@@ -351,7 +407,6 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
 
   // Sponsor logo: a small square image kept in the media store and shown next to "Presented by".
   // Cosmetic, so allowed after the lock. The old file goes when a new one lands.
-  const logoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 0 } });
   admin.post('/boards/:id/sponsor-logo', limiters.upload, logoUpload.single('image'), async (req, res) => {
     const b = boards.requireAdmin(req.params.id, req.user.id);
     if (!media) throw new HttpError(503, 'server', 'Logo upload is not configured on this server.');
@@ -397,6 +452,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
     requestsFor().forgetBoard(b.id);
     boards.remove(b, req.user.id);
     if (b.sponsorLogoKey && media) media.delete(b.sponsorLogoKey).catch(() => {});
+    if (b.rulesImageKey && media) media.delete(b.rulesImageKey).catch(() => {});
     res.json({ ok: true });
   });
 

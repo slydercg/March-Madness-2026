@@ -248,6 +248,17 @@ export const MIGRATIONS = [
   ALTER TABLE boards ADD COLUMN brand TEXT;
   ALTER TABLE boards ADD COLUMN branded_at TEXT;
   `,
+  // v16: house rules and claim settings. rules_text/rules_url/rules_image are the organizer's
+  // own rules shown on the share page (the image is a media-store key). hide_names is NULL
+  // (show names), 'drawn' (hide other people's names until the numbers are drawn) or 'lock'
+  // (until kickoff). claims_close_min closes square requests that many minutes before kickoff.
+  `
+  ALTER TABLE boards ADD COLUMN rules_text TEXT;
+  ALTER TABLE boards ADD COLUMN rules_url TEXT;
+  ALTER TABLE boards ADD COLUMN rules_image TEXT;
+  ALTER TABLE boards ADD COLUMN hide_names TEXT;
+  ALTER TABLE boards ADD COLUMN claims_close_min INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,

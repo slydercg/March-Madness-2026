@@ -63,7 +63,32 @@ test('activity feed lists results newest first and the lock event', () => {
   assert.equal(items[0].type, 'result');
   assert.match(items[0].text, /P00 wins \$10/);
   assert.ok(items.some(i => i.type === 'locked'));
-  assert.ok(items.some(i => i.text === 'Numbers were drawn for the grid'));
+  assert.ok(items.some(i => i.type === 'draw' && i.text === 'Numbers drawn at random by the app'));
+});
+
+test('activity log describes claims, hand-typed numbers and settings; hides names when asked', () => {
+  const rows = [
+    { action: 'board.update', at: '2026-03-10T00:00:01Z', actor: 'Alice', detail: { fields: ['grid'], cellCount: 3,
+      cells: [{ r: 0, c: 0, from: '', to: 'Pat R.' }, { r: 0, c: 1, from: '', to: 'Pat R.' }, { r: 1, c: 0, from: 'Sam', to: '' }] } },
+    { action: 'board.update', at: '2026-03-10T00:00:02Z', actor: 'Alice', detail: { fields: ['winDigits', 'loseDigits'] } },
+    { action: 'board.settings_changed', at: '2026-03-10T00:00:03Z', detail: { fields: ['hideNames', 'claimsCloseMin'], hideNames: 'drawn', claimsCloseMin: 120 } },
+    { action: 'share.create', at: '2026-03-10T00:00:04Z', detail: {} },
+    { action: 'board.payments', at: '2026-03-10T00:00:05Z', detail: { fields: ['squares', '2 squares'] } },
+  ];
+  const items = buildActivity([], rows, '2099-03-17T22:40:00Z', Date.parse('2026-03-11T00:00:00Z'), 'tipoff', { role: 'link' });
+  const texts = items.map(i => i.text);
+  assert.ok(texts.includes('The organizer added Pat R. to 2 squares; removed Sam from 1 square'), texts.join('\n'));
+  assert.ok(texts.includes('The organizer typed the numbers in by hand'));
+  assert.equal(items.find(i => /typed the numbers/.test(i.text)).type, 'override');
+  assert.ok(texts.includes('The organizer changed board settings: names hidden until the draw; square requests close 2 hours before kickoff'));
+  assert.ok(texts.includes('The organizer marked 2 squares paid or unpaid'));
+  assert.ok(!texts.some(t => /share link/.test(t)), 'housekeeping stays private');
+  // Admins see who; a board hiding names keeps them out of the log.
+  const admin = buildActivity([], rows, '2099-03-17T22:40:00Z', Date.now(), 'tipoff', { role: 'admin' }).map(i => i.text);
+  assert.ok(admin.includes('Alice added Pat R. to 2 squares; removed Sam from 1 square'));
+  const hidden = buildActivity([], rows, '2099-03-17T22:40:00Z', Date.now(), 'tipoff', { role: 'link', hideNames: true }).map(i => i.text);
+  assert.ok(hidden.includes('The organizer added names to 2 squares, cleared 1 square'));
+  assert.ok(!hidden.some(t => /Pat R\.|Sam/.test(t)));
 });
 
 test('bonus rules: the reverse square and touching squares share each payout', () => {
