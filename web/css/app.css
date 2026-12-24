@@ -323,6 +323,22 @@ button.list-row:disabled { cursor: default; color: var(--ink-3); }
 }
 .cell-amt { font: 700 0.8125rem/1 var(--font-num); color: var(--money); text-align: center; display: inline-flex; align-items: baseline; gap: 3px; }
 .cell-x { font-size: 0.625rem; color: var(--ink-3); font-weight: 600; }
+/* Historical odds: a warm tint, darker where that pair of digits came up more often. */
+.cell.heat-1 { background: color-mix(in srgb, var(--heat) 10%, var(--surface)); }
+.cell.heat-2 { background: color-mix(in srgb, var(--heat) 22%, var(--surface)); }
+.cell.heat-3 { background: color-mix(in srgb, var(--heat) 38%, var(--surface)); }
+.cell.heat-4 { background: color-mix(in srgb, var(--heat) 56%, var(--surface)); }
+.cell-odds { position: absolute; right: 3px; bottom: 2px; font: 600 0.5625rem/1 var(--font-num); color: var(--ink-3); pointer-events: none; }
+.lg-heat { background: linear-gradient(90deg, color-mix(in srgb, var(--heat) 10%, var(--surface)), color-mix(in srgb, var(--heat) 56%, var(--surface))); }
+.odds-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: 0 0 var(--s2); font-size: var(--fs-sm); color: var(--ink-3); }
+.odds-bar .btn.is-on { background: color-mix(in srgb, var(--heat) 22%, var(--surface)); }
+.odds-hint { color: var(--ink-3); }
+.seg-mini { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+.seg-mini button { border: 0; background: transparent; color: var(--ink-2); font: 600 var(--fs-xs)/1 var(--font); padding: 5px 9px; border-radius: 999px; cursor: pointer; }
+.seg-mini button.is-active { background: var(--ink); color: var(--surface); }
+.odds-strip { display: flex; gap: var(--s2); align-items: flex-start; margin: 0 0 var(--s2); padding: var(--s2) var(--s3); border: 1px dashed var(--line); border-radius: var(--radius); font-size: var(--fs-sm); color: var(--ink-2); }
+.odds-strip svg { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.odds-strip b { color: var(--ink); }
 .cell.has-win { background: var(--win-1); }
 .cell.has-win .cell-name { font-weight: 600; }
 
