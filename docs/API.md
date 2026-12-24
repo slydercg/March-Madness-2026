@@ -137,6 +137,22 @@ Games per round used for pool totals: `{0:4,1:32,2:16,3:8,4:4,5:2,6:1}`.
 | PATCH | `/admin/boards/:id/settings` | `{rulesText? (≤2000), rulesUrl? (https url or null), hideNames? ("never"\|"drawn"\|"lock"), claimsCloseMin? (0–10080)}` | House rules and claim settings. Allowed after the lock; changes are on the public activity log. `claimsCloseMin` closes `POST /boards/:id/requests` that many minutes before kickoff (423 "closed square requests"); admins can still edit until kickoff. |
 | POST | `/admin/boards/:id/rules-image` | multipart `image` (JPEG/PNG/WebP ≤ 2 MB) | A photo of the rules sheet, served at `board.rules.image`. |
 | DELETE | `/admin/boards/:id/rules-image` | | |
+| PUT | `/admin/boards/:id/scores/:gameId` | `{ periods: [{home, away}], final, note? }` | Scores by hand (below). Only once the game has kicked off. |
+| DELETE | `/admin/boards/:id/scores/:gameId` | | Back to the live feed for that game. |
+
+### Scores by hand
+
+When the live feed is wrong, late or down, the organizer can type a game's score. `periods` are
+cumulative scores at the end of each period, in order: up to four (Q1, half, Q3, final) on a
+quarter-scoring event, exactly one on a final-score event. Scores can't go down from one period to
+the next; a quarter-scoring final needs all four. The override replaces that game in every BoardView
+(`games[i].override = {at, final, note}`, `feed.overridden` counts them), so results, standings,
+"You won" pushes and the printable poster all pay on it. Reverting puts the feed back. Both actions
+are on the public activity log as `type: "override"`.
+
+Participants see "Score entered by organizer" on the game; `youSection` also shows "Still to play
+for" (money not yet decided, with the units left) and, during a live unit, which of their squares a
+single score (field goal, touchdown, safety; free throw, two, three) would land on.
 | POST | `/admin/boards/:id/sponsor-logo` | multipart `image` (jpeg/png/webp ≤ 2 MB) | stores the sponsor's logo (needs a saved sponsor name, else 400) and returns `{board}` with `sponsor.logo` = `/media/sponsor/<boardId>/<random>.<ext>`; a previous logo is deleted. Allowed after lock. 503 when no media store is configured |
 | DELETE | `/admin/boards/:id/sponsor-logo` | – | removes the logo → `{board}`. Clearing the sponsor via `/look` removes it too |
 | PATCH | `/admin/boards/:id/payments` | any of `{squarePrice: 0..10000, payHandles: {venmo?, cashapp?, paypal?, zelle?}\|null, paid: 10×10 booleans, squares: [{r, c, paid}]}` | `{board, payments, priceLocked}`. Payment tracking; allowed after tipoff. `remind: [names]` stamps `board.reminders[name]` with now (names not on the grid are ignored) and each person in `payments.people` carries `remindedAt`; reminders are admin-only and never in share views. `squarePrice` is refused with `409 price_locked` once any sold square is marked paid (unmark first). `priceLocked` is also on `GET /admin/boards/:id`. Handles are stored without a leading `@`/`$`. `payments` = `{price, handles, sold, paid, unpaid, collected, outstanding, people:[{name, squares, paid, owed, cells:[{r,c,paid}]}]}` (people sorted by amount owed). `GET /admin/boards/:id` returns the same `payments` summary. |

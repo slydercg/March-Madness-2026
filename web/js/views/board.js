@@ -337,15 +337,22 @@ function youSection() {
   const leading = liveLeads().filter((l) => isMine(l.holder, q));
   const W = view.board.winDigits, L = view.board.loseDigits;
   const SHOW = 10;
+  const left = unitsLeft();
+  const near = oneScoreAway(q);
   return html`
     <section class="you" aria-label="Your squares">
-      <dl class="ledger">
+      <dl class="ledger ledger-4">
         <div><dt>Won so far</dt><dd class="num is-money">${money(won)}</dd></div>
+        <div><dt>Still to play for</dt><dd class="num">${money(view.board.past ? 0 : view.totals.remaining)}</dd><span class="ledger-sub">${left.count ? `${left.count} ${left.word} left` : 'all paid out'}</span></div>
         <div><dt>Your squares</dt><dd class="num">${mine.length}</dd></div>
         <div><dt>Wins</dt><dd class="num">${wins}</dd></div>
       </dl>
       ${payStatus(findName)}
       ${leading.length ? html`<p class="banner banner-win">${liveDot()} You’re winning ${leading[0].label} right now${leading[0].amount ? html` · <b class="num">${money(leading[0].amount)}</b>` : ''}</p>` : ''}
+      ${near ? html`<div class="numchips near" aria-label="One score away">
+          <span class="numchips-label">${near.label}:</span>
+          ${near.chips.length ? near.chips.map((c) => html`<button class="numchip near-chip" data-action="cell" data-r="${c.r}" data-c="${c.c}" title="${c.title}"><b>${c.play}</b> <span class="num">${c.score}</span></button>`) : html`<span class="muted">none of your squares is one score away</span>`}
+        </div>` : ''}
       ${drawn() ? html`
         <div class="numchips" aria-label="Your numbers">
           <span class="numchips-label">Your numbers</span>
@@ -353,6 +360,56 @@ function youSection() {
           ${mine.length > SHOW ? html`<span class="numchips-more">+${mine.length - SHOW} more</span>` : ''}
         </div>` : html`<p class="hint">Your numbers appear here once they’re drawn.</p>`}
     </section>`;
+}
+
+// Payout units still to be decided: quarters not yet paid, or games not yet final.
+function unitsLeft() {
+  const rounds = view.board.payouts.rounds || {};
+  if (quarters()) {
+    const paid = new Set(view.results.filter((r) => r.prize != null).map((r) => r.payoutKey));
+    const count = units().filter((u) => rounds[u.key]?.enabled && !paid.has(u.key)).length;
+    return { count, word: count === 1 ? 'quarter' : 'quarters' };
+  }
+  const games = (view.games || []).filter((g) => g.round != null && g.status !== 'post' && rounds[String(g.round)]?.enabled);
+  return { count: games.length, word: games.length === 1 ? 'game' : 'games' };
+}
+
+// The square a scoreline lands on: columns are the home (or winning) team's digit, rows the
+// away (or losing) team's. Null before the draw.
+function squareAt(home, away) {
+  const b = view.board;
+  if (!b.winDigits || !b.loseDigits) return null;
+  const [cs, rs] = ev().axis === 'home-away' ? [home, away] : [Math.max(home, away), Math.min(home, away)];
+  const c = b.winDigits.indexOf(cs % 10), r = b.loseDigits.indexOf(rs % 10);
+  return c < 0 || r < 0 ? null : { r, c };
+}
+
+// "What you need": during a live unit, which of your squares would win after one more score.
+const PLAYS = {
+  football: [[3, 'FG'], [7, 'TD'], [6, 'TD, no XP'], [8, 'TD + 2'], [2, 'safety']],
+  basketball: [[1, 'FT'], [2, 'two'], [3, 'three']],
+};
+function oneScoreAway(q) {
+  if (!q || !drawn()) return null;
+  const lead = liveLeads()[0];
+  if (!lead) return null;
+  const { r, g } = lead;
+  const sc = unitScore(r, g) || { home: r.home?.score ?? 0, away: r.away?.score ?? 0 };
+  const plays = PLAYS[ev().sport] || PLAYS.football;
+  const chips = [];
+  const seen = new Set();
+  for (const [side, t] of [['home', g?.home || r.home], ['away', g?.away || r.away]]) {
+    for (const [pts, play] of plays) {
+      const h = sc.home + (side === 'home' ? pts : 0), a = sc.away + (side === 'away' ? pts : 0);
+      const sq = squareAt(h, a);
+      if (!sq) continue;
+      const k = sq.r + ':' + sq.c;
+      if (seen.has(k) || !isMine(view.board.grid[sq.r][sq.c], q)) continue;
+      seen.add(k);
+      chips.push({ ...sq, play: `${teamName(t)} ${play}`, score: `${a}–${h}`, title: `${teamName(g?.away || r.away)} ${a}, ${teamName(g?.home || r.home)} ${h} would land on your square` });
+    }
+  }
+  return { label: `One score away in ${lead.label}`, chips: chips.slice(0, 6) };
 }
 
 // Scores are not keeping up: ESPN is failing and the backup has not taken over (or there is
@@ -613,6 +670,12 @@ function gameRow(g, { linescore = false } = {}) {
   const status = g.status === 'in' ? html`${liveDot()} <span class="status-text">${g.statusText}</span>`
     : g.status === 'post' ? html`<span class="status-text">Final</span>`
     : html`<span class="status-text">${g.timeValid === false ? 'Time TBD' : fmtTime(g.date)}</span>`;
+  const canEnter = view.role === 'admin' && !shareToken && view.board.locked && !view.board.past;
+  const byHand = g.override ? html`<p class="game-byhand"><span class="pill is-warn" title="${g.override.note || ''}">Score entered by organizer</span>${g.override.note ? html` <span class="muted">${g.override.note}</span>` : ''}</p>` : '';
+  const tools = canEnter || (view.role === 'admin' && !shareToken && g.override) ? html`<div class="game-tools">
+      ${canEnter ? html`<button class="btn btn-ghost btn-sm" data-action="enter-score" data-game="${g.id}">${g.override ? 'Edit score' : 'Enter score by hand'}</button>` : ''}
+      ${g.override ? html`<button class="btn btn-ghost btn-sm" data-action="revert-score" data-game="${g.id}">Revert to live feed</button>` : ''}
+    </div>` : '';
   let foot = '';
   if (r && view.board.winDigits) {
     if (g.status === 'post') {
@@ -628,7 +691,61 @@ function gameRow(g, { linescore = false } = {}) {
       ${team(g.away)}${team(g.home)}
       ${linescore ? lineScore(g) : ''}
       ${foot}
+      ${byHand}
+      ${tools}
     </li>`;
+}
+
+// ── Scores by hand: the organizer types what the TV says when the feed is wrong or down ──
+const Q_ROWS = [['q1', 'End of 1st quarter'], ['q2', 'Halftime'], ['q3', 'End of 3rd quarter'], ['final', 'Final (overtime included)']];
+function scoreSheet(gameId) {
+  const g = (view.games || []).find((x) => x.id === gameId);
+  if (!g) return;
+  const q = quarters();
+  const ov = g.override;
+  // Prefill from the override, else from the feed's line scores (cumulative).
+  const cum = (side) => { const ls = (g[side].linescores || []); const out = []; let s = 0; for (const x of ls) { s += Number(x) || 0; out.push(s); } return out; };
+  const ch = cum('home'), ca = cum('away');
+  const pre = (i, side) => (ov ? (ov.periods ? ov.periods[i]?.[side] : '') : (q ? (side === 'home' ? ch[i] : ca[i]) : g[side].score)) ?? '';
+  const rows = q ? Q_ROWS : [['final', 'Score']];
+  openSheet(`Enter score · ${teamName(g.away)} at ${teamName(g.home)}`, html`
+    <form data-form="score" class="form" novalidate data-game="${g.id}">
+      <p class="hint">Use this when the live feed is wrong, late or down. ${q ? 'Type the score on the board at the end of each quarter, as a running total; leave quarters that haven’t been played blank.' : 'Type the score as it stands; tick “final” when the game is over.'} The board pays on what you enter, and the change is on the public activity log. You can switch back to the feed any time.</p>
+      <table class="score-entry"><thead><tr><th></th><th scope="col">${teamName(g.away)}</th><th scope="col">${teamName(g.home)}</th></tr></thead>
+        <tbody>${rows.map(([k, label], i) => html`<tr><th scope="row">${label}</th>
+          <td><input class="num" name="away:${i}" type="number" inputmode="numeric" min="0" max="300" value="${pre(i, 'away')}" aria-label="${teamName(g.away)} ${label}"></td>
+          <td><input class="num" name="home:${i}" type="number" inputmode="numeric" min="0" max="300" value="${pre(i, 'home')}" aria-label="${teamName(g.home)} ${label}"></td></tr>`)}</tbody></table>
+      ${q ? html`<p class="hint">Filling in the Final row marks the game over.</p>` : html`<label class="check"><input type="checkbox" name="final" ${ov ? (ov.final ? 'checked' : '') : (g.status === 'post' ? 'checked' : '')}> The game is over (final score)</label>`}
+      <label class="field"><span>Why <span class="muted">(optional, shown to everyone)</span></span>
+        <input name="note" maxlength="120" placeholder="e.g. Feed stuck at halftime" value="${ov && ov.note ? ov.note : ''}"></label>
+      <p class="form-error" id="score-error" role="alert" hidden></p>
+      <button class="btn btn-primary btn-block" type="submit">Save score</button>
+    </form>`);
+}
+
+async function submitScore(el, ctx) {
+  const f = Object.fromEntries(new FormData(el));
+  const gameId = el.dataset.game;
+  const q = quarters();
+  const errBox = el.querySelector('#score-error');
+  const showErr = (m) => { errBox.textContent = m; errBox.hidden = !m; };
+  showErr('');
+  const periods = [];
+  const n = q ? 4 : 1;
+  for (let i = 0; i < n; i++) {
+    const a = String(f[`away:${i}`] ?? '').trim(), h = String(f[`home:${i}`] ?? '').trim();
+    if (!a && !h) break;
+    if (!a || !h) { showErr('Fill in both teams for each period you enter.'); return; }
+    periods.push({ home: Number(h), away: Number(a) });
+  }
+  if (!periods.length) { showErr('Enter at least one score.'); return; }
+  const final = q ? periods.length === 4 : !!f.final;
+  try {
+    view = await api(`/admin/boards/${view.board.id}/scores/${encodeURIComponent(gameId)}`, { method: 'PUT', body: { periods, final, note: String(f.note || '').trim() || undefined } });
+  } catch (e) { showErr(errorText(e)); return; }
+  closeSheet();
+  toast('Score saved. The board pays on it until you revert.');
+  repaint(ctx);
 }
 
 // Points per period: Q1–Q4, then OT.
@@ -1015,6 +1132,12 @@ export async function onAction(action, el, ctx) {
   else if (action === 'clear-find') { setFind(''); repaint(ctx); }
   else if (action === 'more-activity') { showAllActivity = true; repaint(ctx); }
   else if (action === 'rules') rulesSheet();
+  else if (action === 'enter-score') scoreSheet(el.dataset.game);
+  else if (action === 'revert-score') {
+    view = await api(`/admin/boards/${view.board.id}/scores/${encodeURIComponent(el.dataset.game)}`, { method: 'DELETE' });
+    toast('Back on the live feed.');
+    repaint(ctx);
+  }
   else if (action === 'print-poster') {
     printPoster({ view, event: ev(), sport: resolveTheme(view.board.theme, ev().sport), winsByCell: cellWins(), unitName: (k) => unitName(ev(), k) });
   } else if (action === 'win-card') {
@@ -1035,6 +1158,7 @@ export async function onAction(action, el, ctx) {
 }
 
 export async function onSubmit(form, el, ctx) {
+  if (form === 'score') { await submitScore(el, ctx); return; }
   if (form === 'request') {
     const f = Object.fromEntries(new FormData(el));
     const body = { name: String(f.name || '').trim(), count: Number(f.count) || 0 };

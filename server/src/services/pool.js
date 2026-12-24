@@ -169,6 +169,34 @@ export function computeBoardResults(board, games) {
 
 export function money(n) { return `$${n.toLocaleString('en-US')}`; }
 
+// ── Organizer-entered scores ─────────────────────────────────────────────────
+// An override replaces what the feed says about one game: cumulative scores at the end of each
+// period the organizer filled in (one entry for a final-score event), and whether the game is
+// over. The result looks like a feed game, so scoring, pushes and the page need no special case.
+const ORD = ['1st', '2nd', '3rd', '4th', '5th'];
+export function overrideGame(g, ov) {
+  const cum = ov.periods;
+  const n = cum.length;
+  const last = cum[n - 1];
+  const lines = (side) => cum.map((p, i) => p[side] - (i ? cum[i - 1][side] : 0));
+  const quarters = n > 1 || ov.quarters;
+  return {
+    ...g,
+    status: ov.final ? 'post' : 'in',
+    statusText: ov.final ? 'Final' : quarters ? `End of ${ORD[n - 1]} quarter` : 'In progress',
+    period: ov.final ? Math.max(4, n) : n,
+    periodComplete: !ov.final,
+    home: { ...g.home, score: last.home, linescores: quarters ? lines('home') : [], winner: ov.final && last.home > last.away },
+    away: { ...g.away, score: last.away, linescores: quarters ? lines('away') : [], winner: ov.final && last.away > last.home },
+    override: { at: ov.at || null, final: !!ov.final, note: ov.note || '' },
+  };
+}
+
+export function applyOverrides(games, overrides) {
+  if (!overrides || !Object.keys(overrides).length) return games;
+  return games.map(g => (overrides[g.id] ? overrideGame(g, overrides[g.id]) : g));
+}
+
 // How many squares a name list covers: "3 squares" / "1 square".
 const squares = (n) => `${n} square${n === 1 ? '' : 's'}`;
 

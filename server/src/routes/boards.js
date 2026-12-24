@@ -4,9 +4,9 @@ import { z } from 'zod';
 import { config, now } from '../config.js';
 import { secureShuffle } from '../security/crypto.js';
 import { requireUser, validate, limiters, notFound, bad, HttpError } from '../security/middleware.js';
-import { BoardName, Grid, Digits, Payouts, EventId, GameId, TeamColor, Theme, Sponsor, SquarePrice, PayHandles, PaidGrid, PaidSquares, RemindNames, BoardKind, brandFor, Settings } from '../services/boards.js';
+import { BoardName, Grid, Digits, Payouts, EventId, GameId, TeamColor, Theme, Sponsor, SquarePrice, PayHandles, PaidGrid, PaidSquares, RemindNames, BoardKind, brandFor, Settings, ScoreOverride } from '../services/boards.js';
 import { paymentSummary } from '../services/payments.js';
-import { computeBoardResults, buildActivity } from '../services/pool.js';
+import { computeBoardResults, buildActivity, applyOverrides } from '../services/pool.js';
 import { EVENT_IDS, DEFAULT_EVENT, getEvent, gameOption } from '../services/events.js';
 import { importBoardImage, sniffImageType, ImportError } from '../services/boardImport.js';
 import { createImportQuota } from '../services/importQuota.js';
@@ -52,7 +52,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
   async function summary(b, role) {
     const l = await boards.isLocked(b);
     let t = null;
-    if (l.locked) { try { t = await tournament.forBoard(b.event, b.season, b.gameId); } catch { /* feed down */ } }
+    if (l.locked) { try { t = await tournament.forBoard(b.event, b.season, b.gameId); t = { ...t, games: applyOverrides(t.games, b.scoreOverrides) }; } catch { /* feed down */ } }
     return {
       id: b.id, name: b.name, season: b.season, event: b.event, seasonLabel: await labelOf(b),
       role, locked: l.locked, tipoff: l.tipoff, past: isPast(b, l.locked, t), updatedAt: b.updatedAt,
@@ -75,7 +75,9 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
   const claimsOpen = (board, locked, tipoff) => !locked && (!claimsCloseAt(board, tipoff) || now().getTime() < Date.parse(claimsCloseAt(board, tipoff)));
 
   async function view(board, role) {
-    const t = await tournament.forBoard(board.event, board.season, board.gameId);
+    const feed = await tournament.forBoard(board.event, board.season, board.gameId);
+    // Scores the organizer entered by hand replace the feed's for those games.
+    const t = { ...feed, games: applyOverrides(feed.games, board.scoreOverrides) };
     const { locked, tipoff } = await boards.isLocked(board);
     const event = await tournament.describe(board.event, board.season, board.gameId);
     const hidden = role !== 'admin' && namesHidden(board, locked);
@@ -116,7 +118,8 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
       event,
       games: t.games,
       rounds: t.rounds,
-      feed: { source: t.source, provider: t.provider || null, updatedAt: t.updatedAt, freshAt: t.freshAt || t.updatedAt, partial: t.partial || t.stale, stale: !!t.stale, delayed: !!t.delayed },
+      feed: { source: t.source, provider: t.provider || null, updatedAt: t.updatedAt, freshAt: t.freshAt || t.updatedAt, partial: t.partial || t.stale, stale: !!t.stale, delayed: !!t.delayed,
+        overridden: t.games.filter(g => g.override).length },
       tournamentUpdatedAt: t.updatedAt,
     };
   }
@@ -373,6 +376,31 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
     const b = boards.requireAdmin(req.params.id, req.user.id);
     const patch = validate(Settings.refine(p => Object.keys(p).length > 0, 'Nothing to update'), req.body);
     res.json({ board: boards.updateSettings(b, req.user.id, patch) });
+  });
+
+  // Scores entered by hand (docs/API.md "Scores"): when the feed is wrong, late or down, the
+  // organizer types the score and the board pays on it. Only once the board is locked (the game
+  // can be under way). Reverting puts the feed back. Both are on the public activity log.
+  async function overrideTarget(req) {
+    const b = boards.requireAdmin(req.params.id, req.user.id);
+    const feed = await tournament.forBoard(b.event, b.season, b.gameId);
+    const g = feed.games.find(x => x.id === req.params.gameId);
+    if (!g) throw bad('That game is not on this board.');
+    return { b, g, feed };
+  }
+  admin.put('/boards/:id/scores/:gameId', async (req, res) => {
+    const ov = validate(ScoreOverride, req.body);
+    const { b, g, feed } = await overrideTarget(req);
+    if (now().getTime() < Date.parse(feed.tipoff)) throw bad('Scores can be entered once the board has locked and the game is under way.');
+    const quarters = getEvent(b.event).scoring === 'quarters';
+    if (!quarters && ov.periods.length > 1) throw bad('This board pays on the final score only: enter one score.', { periods: 'One score only.' });
+    if (quarters && ov.final && ov.periods.length < 4) throw bad('A final score needs all four quarters: enter the score at the end of each quarter, then the final.', { periods: 'Fill in every quarter.' });
+    const updated = boards.setScoreOverride(b, req.user.id, g, ov, quarters);
+    res.json(await view(updated, 'admin'));
+  });
+  admin.delete('/boards/:id/scores/:gameId', async (req, res) => {
+    const { b, g } = await overrideTarget(req);
+    res.json(await view(boards.clearScoreOverride(b, req.user.id, g), 'admin'));
   });
 
   // A photo of the rules sheet, kept in the media store like the sponsor logo.

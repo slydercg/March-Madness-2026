@@ -934,6 +934,8 @@ function describe(a) {
     'board.look_changed': 'changed the color or sponsor',
     'board.rules_changed': 'updated the house rules',
     'board.settings_changed': 'changed who sees the names or when requests close',
+    'score.override': 'entered a score by hand',
+    'score.revert': 'switched a game back to the live feed',
     'request.create': 'asked for squares from the share link',
     'request.placed': 'placed a square request on the board',
     'request.declined': 'declined a square request',
