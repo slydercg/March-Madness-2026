@@ -3,7 +3,8 @@
 
 import { api } from '../api.js';
 import { html, mount } from '../html.js';
-import { chevronIcon, money, fmtWhen, fmtDayLong, openSheet, closeSheet, toast } from '../ui.js';
+import { chevronIcon, money, fmtWhen, fmtDayLong, openSheet, closeSheet, toast, emblem, tabIcons } from '../ui.js';
+import { resolveTheme } from './board.js';
 import { eventLine, startWord, loadEvents, eventList, eventSelect, rememberEvent, findEvent, defaultEventId } from '../events.js';
 import { boardStatus, winningsFor, shareRouteFrom } from '../status.js';
 
@@ -32,7 +33,7 @@ export async function render({ state }) {
       <header class="page-head row">
         <div><h1 class="page-title">My boards</h1>
           <p class="page-sub">Signed in as ${state.user.displayName}</p></div>
-        ${boards.length ? html`<button class="btn btn-secondary btn-sm" data-action="new-board">New board</button>` : ''}
+        ${boards.length ? html`<button class="btn btn-primary btn-sm" data-action="new-board">New board</button>` : ''}
       </header>
       ${boards.length === 0 ? emptyTpl() : ''}
       ${boards.length && !current.length ? newSeasonTpl(past) : ''}
@@ -115,15 +116,22 @@ function emptyTpl() {
 
 function group(label, list) {
   return html`
-    <h2 class="list-label">${label}</h2>
+    <h2 class="list-label">${label} <span class="label-aside"><span class="num">${list.length}</span></span></h2>
     ${rows(list)}`;
+}
+
+// A round sport badge for a board row: the themed emblem, or a plain grid for classic boards.
+function rowBadge(b) {
+  const sport = resolveTheme(b.theme, b.sport);
+  return html`<span class="list-badge ${sport ? 'has-emblem' : ''}" aria-hidden="true">${sport ? emblem(sport) : tabIcons.grid()}</span>`;
 }
 
 function rows(list) {
   return html`
     <ul class="list">
       ${list.map((b) => html`
-        <li><a class="list-row ${b.past ? 'is-settled' : ''}" href="#/b/${b.id}">
+        <li><a class="list-row board-row ${b.past ? 'is-settled' : ''}" href="#/b/${b.id}">
+          ${rowBadge(b)}
           <span class="list-main">
             <span class="list-title">${b.name}</span>
             <span class="list-meta">${eventLine(b.event, b.seasonLabel) || b.season}${b.kind === 'branded' ? (b.branded ? ' · Branded' : ' · Branded · preview') : ''}${b.past && b.role === 'admin' ? ' · you ran it' : ''}</span>
@@ -140,7 +148,7 @@ function rows(list) {
 function statusTpl(b, view) {
   const s = b.past ? { key: 'final' } : boardStatus(view);
   const chip = {
-    setup: html`<span class="status is-setup">Setting up · <span class="num">${s.filled}</span>/100 sold${s.drawn ? '' : ' · not drawn'}</span>`,
+    setup: html`<span class="status is-setup"><span>Setting up · <span class="num">${s.filled}</span>/100 sold${s.drawn ? '' : ' · not drawn'}</span></span>`,
     ready: html`<span class="status is-ready">Ready · ${startWord(b.event)} ${fmtWhen(s.at)}</span>`,
     live: html`<span class="status is-live"><span class="live-dot" aria-hidden="true"></span>Live now</span>`,
     playing: html`<span class="status">Next game ${fmtWhen(s.at)}</span>`,

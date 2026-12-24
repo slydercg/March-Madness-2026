@@ -726,6 +726,16 @@ a.pay-chip:hover { border-color: var(--accent); }
 .pay-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
 @media (max-width: 420px) { .pay-grid { grid-template-columns: 1fr; } }
 .list-row.is-settled .list-title { color: var(--ink-3); }
+/* My boards rows: a sport badge on the left, a bolder title, status on its own line. */
+.board-row { min-height: 68px; padding-top: var(--s3); padding-bottom: var(--s3); }
+.board-row .list-title { font-weight: 600; font-size: 1.0625rem; }
+.list-badge {
+  flex: none; width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2);
+}
+.list-badge .icon { width: 20px; height: 20px; color: var(--ink-2); }
+.list-badge .emblem { width: 24px; height: 24px; }
+.list-row.is-settled .list-badge { opacity: 0.6; }
 .list-main.as-button { background: none; border: 0; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .sheet-text.is-unpaid { color: var(--warn, #b45309); }
 

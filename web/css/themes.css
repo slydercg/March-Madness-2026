@@ -37,6 +37,7 @@
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), 0 8px 24px rgb(0 0 0 / .35);
 }
 [data-sport] .nowline .num, [data-sport] .nowline .nowline-big, [data-sport] .nowline .nowline-team b { color: var(--sport-digit); text-shadow: 0 0 10px color-mix(in srgb, var(--sport-digit) 55%, transparent); }
+[data-sport] .nowline .pill .num { color: inherit; text-shadow: none; } /* a pill's number takes the pill's status color */
 [data-sport] .nowline .pill.is-live { background: color-mix(in srgb, var(--live) 22%, #000); color: #ffb4ad; }
 [data-sport] .nowline b, [data-sport] .nowline-grow b { color: #fff; }
 [data-sport] .nowline-teams, [data-sport] .nowline-team, [data-sport] .nowline-team span, [data-sport] .nowline-at, [data-sport] .nowline-grow { color: #e4e4ea; }
