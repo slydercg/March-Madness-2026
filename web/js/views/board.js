@@ -89,6 +89,7 @@ function shell(state) {
   const e = ev();
   const season = b.seasonLabel || e.seasonLabel || '';
   const canSave = view.role === 'link' && state.user && !(state.followed || {})[b.id];
+  const saved = view.role === 'link' && state.user && !!(state.followed || {})[b.id];
   const sport = resolveTheme(b.theme, e.sport);
   const icons = sportIcons[sport] || TAB_ICON;
   return html`
@@ -108,6 +109,7 @@ function shell(state) {
         </div>
         ${view.role === 'admin' ? html`<a class="btn btn-secondary btn-sm" href="#/admin/b/${b.id}">Edit</a>` : ''}
         ${canSave ? html`<button class="btn btn-primary btn-sm" data-action="follow">Save to my boards</button>` : ''}
+        ${saved ? html`<a class="btn btn-secondary btn-sm" href="#/boards">Saved boards</a>` : ''}
       </header>
       ${view.role === 'link' && !state.user ? html`
         <p class="signin-nudge">Viewing a shared link · <a href="#/signin">Sign in</a> or <a href="#/signup">create an account</a> to keep this board in one place.</p>` : ''}
@@ -428,7 +430,7 @@ function preStart() {
       <span class="nowline-grow">until ${e.startWord || 'the start'} · ${fmtDayLong(b.tipoff)}, ${fmtTime(b.tipoff)}</span>
       <span class="nowline-pills">
         <span class="pill ${drawn() ? 'is-ok' : 'is-wait'}" title="${drawRecord() || 'Numbers not drawn yet'}">${drawn() ? 'Numbers drawn' : 'Numbers not drawn'}</span>
-        <span class="pill ${filled === 100 ? 'is-ok' : 'is-wait'}"><span><span class="num">${filled}</span>/100 filled</span></span>
+        <span class="pill ${filled === 100 ? 'is-ok' : 'is-warn'}" title="${filled === 100 ? 'Every square has a name' : `${100 - filled} ${100 - filled === 1 ? 'square' : 'squares'} still open`}"><span><span class="num">${filled}</span>/100 filled</span></span>
         <span class="pill is-wait">${pays}</span>
       </span>
     </section>`;
@@ -988,7 +990,7 @@ export async function onAction(action, el, ctx) {
   else if (action === 'follow') {
     await api(`/boards/${view.board.id}/follow`, { method: 'POST', body: {}, shareToken: shareToken || sessionStorage.getItem('shareToken') });
     (ctx.state.followed ||= {})[view.board.id] = true;
-    toast('Saved to My boards.');
+    toast('Saved. Find it any time under Saved boards.');
     repaint(ctx);
   }
 }

@@ -56,7 +56,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
     return {
       id: b.id, name: b.name, season: b.season, event: b.event, seasonLabel: await labelOf(b),
       role, locked: l.locked, tipoff: l.tipoff, past: isPast(b, l.locked, t), updatedAt: b.updatedAt,
-      kind: b.kind, branded: b.branded,
+      kind: b.kind, branded: b.branded, theme: b.theme, sport: getEvent(b.event).sport,
     };
   }
 
