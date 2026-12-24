@@ -86,6 +86,17 @@ export const PayHandles = z.object({
 }).strict();
 export const PaidGrid = z.array(z.array(z.boolean()).length(10)).length(10);
 export const PaidSquares = z.array(z.object({ r: z.number().int().min(0).max(9), c: z.number().int().min(0).max(9), paid: z.boolean() }).strict()).min(1).max(100);
+// House rules and claim settings (docs/API.md "Settings"). The rules are the organizer's own
+// words, shown on the share page and before anyone asks for squares.
+export const HIDE_NAMES = ['never', 'drawn', 'lock'];
+export const HideNames = z.enum(HIDE_NAMES);
+export const ClaimsCloseMin = z.number().int().min(0).max(7 * 24 * 60);
+export const RulesText = z.string().max(2000).transform(s => s.replace(/\r\n?/g, '\n').replace(/[^\S\n]+\n/g, '\n').trim());
+export const RulesUrl = SponsorUrl.nullable();
+export const Settings = z.object({
+  rulesText: RulesText.optional(), rulesUrl: RulesUrl.optional(),
+  hideNames: HideNames.optional(), claimsCloseMin: ClaimsCloseMin.optional(),
+}).strict();
 // Names the organizer just reminded (as the grid spells them).
 export const RemindNames = z.array(z.string().trim().min(1).max(40)).min(1).max(100);
 
@@ -134,6 +145,10 @@ export function hydrate(row) {
     brand: row.kind === 'branded' ? parseBrand(row.brand) : null,
     branded: Boolean(row.branded_at),
     brandedAt: row.branded_at || null,
+    rules: { text: row.rules_text || '', url: row.rules_url || null, image: row.rules_image ? `/media/${row.rules_image}` : null },
+    rulesImageKey: row.rules_image || null,
+    hideNames: HIDE_NAMES.includes(row.hide_names) ? row.hide_names : 'never',
+    claimsCloseMin: row.claims_close_min || 0,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -299,6 +314,17 @@ export function createBoardStore(db, tournament) {
           throw bad(msg, { payouts: msg });
         }
       }
+      // Which squares changed hands, so the public activity log can say who was added or
+      // removed (capped: a pasted list can touch the whole grid at once).
+      const detail = { fields: Object.keys(patch) };
+      if (patch.grid) {
+        const cells = [];
+        for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) {
+          const from = board.grid[r][c] || '', to = patch.grid[r][c] || '';
+          if (from !== to) cells.push({ r, c, from, to });
+        }
+        if (cells.length) { detail.cells = cells.slice(0, 100); detail.cellCount = cells.length; }
+      }
       return tx(db, () => {
         const next = { ...board, ...patch };
         if (patch.name !== undefined && patch.name !== board.name) {
@@ -309,9 +335,34 @@ export function createBoardStore(db, tournament) {
             next.winDigits ? JSON.stringify(next.winDigits) : null,
             next.loseDigits ? JSON.stringify(next.loseDigits) : null,
             JSON.stringify(next.payouts), now().toISOString(), board.id);
-        audit(board.id, userId, action, { fields: Object.keys(patch) });
+        audit(board.id, userId, action, detail);
         return this.get(board.id);
       });
+    },
+
+    // House rules and claim settings. Rules are words, so they stay editable after the lock
+    // (every change is on the public activity log); the claim settings only matter before it.
+    updateSettings(board, userId, patch) {
+      const next = {
+        rulesText: patch.rulesText !== undefined ? patch.rulesText : board.rules.text,
+        rulesUrl: patch.rulesUrl !== undefined ? patch.rulesUrl : board.rules.url,
+        hideNames: patch.hideNames !== undefined ? patch.hideNames : board.hideNames,
+        claimsCloseMin: patch.claimsCloseMin !== undefined ? patch.claimsCloseMin : board.claimsCloseMin,
+      };
+      db.prepare('UPDATE boards SET rules_text = ?, rules_url = ?, hide_names = ?, claims_close_min = ?, updated_at = ? WHERE id = ?')
+        .run(next.rulesText || null, next.rulesUrl || null, next.hideNames === 'never' ? null : next.hideNames, next.claimsCloseMin, now().toISOString(), board.id);
+      const rules = ['rulesText', 'rulesUrl'].filter(k => patch[k] !== undefined && patch[k] !== (k === 'rulesText' ? board.rules.text : board.rules.url));
+      const settings = ['hideNames', 'claimsCloseMin'].filter(k => patch[k] !== undefined && patch[k] !== board[k]);
+      if (rules.length) audit(board.id, userId, 'board.rules_changed', { fields: rules });
+      if (settings.length) audit(board.id, userId, 'board.settings_changed', { fields: settings, hideNames: next.hideNames, claimsCloseMin: next.claimsCloseMin });
+      return this.get(board.id);
+    },
+
+    // The rules attachment (a photo of the rules sheet) lives in the media store like the logo.
+    setRulesImage(board, userId, key) {
+      db.prepare('UPDATE boards SET rules_image = ?, updated_at = ? WHERE id = ?').run(key, now().toISOString(), board.id);
+      audit(board.id, userId, 'board.rules_changed', { fields: [key ? 'rulesImage' : 'rulesImageRemoved'] });
+      return { board: this.get(board.id), dropped: board.rulesImageKey && board.rulesImageKey !== key ? board.rulesImageKey : null };
     },
 
     updateLook(board, userId, look) {

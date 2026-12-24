@@ -275,9 +275,15 @@ test('tipoff lock: content edits return 423 after tipoff; viewing still works', 
   const view = await call('GET', `/api/boards/${boardId}/view`, { token: viewer });
   assert.equal(view.status, 200);
   assert.equal(view.json.board.locked, true);
-  assert.deepEqual(view.json.activity, [], 'participants do not get the board history');
+  // The activity log is public: participants see the draw, name changes and the lock, with the
+  // organizer named only for admins.
+  assert.ok(view.json.activity.some(a => a.type === 'locked'));
+  assert.ok(view.json.activity.some(a => a.type === 'draw' && /drawn at random/.test(a.text)));
+  assert.ok(view.json.activity.some(a => /^The organizer .*squares/.test(a.text)), JSON.stringify(view.json.activity));
+  assert.ok(!view.json.activity.some(a => /share link|co-admin/i.test(a.text)));
   const adminView = await call('GET', `/api/boards/${boardId}/view`, { token: adminA });
   assert.ok(adminView.json.activity.some(a => a.type === 'locked'));
+  assert.ok(adminView.json.activity.some(a => /^alice /.test(a.text)), 'admins see who made each change');
   tipoff = '2099-03-16T22:40:00.000Z';
 });
 

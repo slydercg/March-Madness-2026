@@ -169,7 +169,85 @@ export function computeBoardResults(board, games) {
 
 export function money(n) { return `$${n.toLocaleString('en-US')}`; }
 
-export function buildActivity(results, auditRows, tipoff, nowMs, startWord = 'tipoff') {
+// How many squares a name list covers: "3 squares" / "1 square".
+const squares = (n) => `${n} square${n === 1 ? '' : 's'}`;
+
+// One line per audit entry that participants may see. `who` is the organizer's name for admins
+// and "The organizer" for everyone else; with `hideNames` the names on the squares stay out of
+// the text (the board is hiding them until the draw or kickoff).
+export function describeAudit(a, { who = 'The organizer', hideNames = false } = {}) {
+  const d = a.detail && typeof a.detail === 'object' ? a.detail : {};
+  const fields = d.fields || [];
+  const cellsText = () => {
+    const cells = d.cells || [];
+    const total = d.cellCount || cells.length;
+    if (!cells.length) return `${who} updated the names on the board`;
+    const added = cells.filter(c => !c.from && c.to), removed = cells.filter(c => c.from && !c.to), changed = cells.filter(c => c.from && c.to);
+    if (hideNames) {
+      const parts = [];
+      if (added.length) parts.push(`added names to ${squares(added.length)}`);
+      if (removed.length) parts.push(`cleared ${squares(removed.length)}`);
+      if (changed.length) parts.push(`changed the name on ${squares(changed.length)}`);
+      return `${who} ${parts.join(', ')}`;
+    }
+    const byName = (list, key) => { const m = new Map(); for (const c of list) m.set(c[key], (m.get(c[key]) || 0) + 1); return [...m]; };
+    const groups = [...byName(added, 'to').map(([n, k]) => `added ${n} to ${squares(k)}`),
+      ...byName(removed, 'from').map(([n, k]) => `removed ${n} from ${squares(k)}`),
+      ...changed.slice(0, 3).map(c => `changed a square from ${c.from} to ${c.to}`)];
+    if (changed.length > 3) groups.push(`changed ${squares(changed.length - 3)} more`);
+    if (groups.length > 4 || total > cells.length) {
+      return `${who} changed names on ${squares(total)} (${added.length} added, ${removed.length} removed, ${changed.length} changed)`;
+    }
+    return `${who} ${groups.join('; ')}`;
+  };
+  switch (a.action) {
+    case 'board.create': return 'Board created';
+    case 'board.digits_drawn': return 'Numbers drawn at random by the app';
+    case 'board.event_changed': return `${who} switched this board to a different event`;
+    case 'board.game_changed': return `${who} switched this board to a different game`;
+    case 'request.placed': return `${cellsText()} (from a square request)`;
+    case 'board.update': {
+      const parts = [];
+      if (d.cells || fields.includes('grid')) parts.push(cellsText());
+      if (fields.includes('winDigits') || fields.includes('loseDigits')) parts.push(`${who} typed the numbers in by hand`);
+      if (fields.includes('payouts')) parts.push(`${who} changed the payouts`);
+      if (fields.includes('name')) parts.push(`${who} renamed the board`);
+      return parts.length ? parts.join(' · ') : `${who} updated the board`;
+    }
+    case 'board.payments': {
+      const parts = [];
+      const sq = fields.find(f => /^\d+ squares?$/.test(f));
+      if (sq) parts.push(`marked ${sq} paid or unpaid`);
+      if (fields.includes('squarePrice')) parts.push('set the price per square');
+      if (fields.includes('payHandles')) parts.push('updated how to pay');
+      if (fields.includes('paid')) parts.push('updated the paid list');
+      return parts.length ? `${who} ${parts.join(', ')}` : `${who} updated payment records`;
+    }
+    case 'board.rules_changed': return `${who} updated the house rules`;
+    case 'board.settings_changed': {
+      const parts = [];
+      if (fields.includes('hideNames')) parts.push(d.hideNames === 'drawn' ? 'names hidden until the draw' : d.hideNames === 'lock' ? 'names hidden until kickoff' : 'names shown to everyone');
+      if (fields.includes('claimsCloseMin')) parts.push(d.claimsCloseMin ? `square requests close ${closeWord(d.claimsCloseMin)} before kickoff` : 'square requests open until kickoff');
+      return `${who} changed board settings: ${parts.join('; ') || 'see the editor'}`;
+    }
+    case 'score.override': return `${who} entered the score by hand${d.game ? ` for ${d.game}` : ''}`;
+    case 'score.revert': return `${who} switched${d.game ? ` ${d.game}` : ''} back to the live score feed`;
+    default: return null;
+  }
+}
+
+export function closeWord(min) {
+  if (min % 1440 === 0) return `${min / 1440} day${min === 1440 ? '' : 's'}`;
+  if (min % 60 === 0) return `${min / 60} hour${min === 60 ? '' : 's'}`;
+  return `${min} minutes`;
+}
+
+// Audit actions participants may see. Everything else (share links, co-admins, the look,
+// logos, brand copy) is the organizer's own housekeeping.
+const PUBLIC_ACTIONS = new Set(['board.create', 'board.update', 'board.digits_drawn', 'board.event_changed', 'board.game_changed',
+  'request.placed', 'board.payments', 'board.rules_changed', 'board.settings_changed', 'score.override', 'score.revert']);
+
+export function buildActivity(results, auditRows, tipoff, nowMs, startWord = 'tipoff', opts = {}) {
   const items = [];
   for (const r of results) {
     const winner = r.home.score >= r.away.score ? r.home : r.away;
@@ -194,14 +272,13 @@ export function buildActivity(results, auditRows, tipoff, nowMs, startWord = 'ti
     }
   }
   for (const a of auditRows) {
-    if (['board.update', 'board.digits_drawn', 'board.create', 'board.event_changed', 'board.game_changed'].includes(a.action)) {
-      const text = a.action === 'board.digits_drawn' ? 'Numbers were drawn for the grid'
-        : a.action === 'board.create' ? 'Board created'
-        : a.action === 'board.event_changed' ? 'The admin switched this board to a different event'
-        : a.action === 'board.game_changed' ? 'The admin switched this board to a different game'
-        : 'The admin updated the board';
-      items.push({ at: a.at, type: 'board_update', text });
-    }
+    if (!PUBLIC_ACTIONS.has(a.action)) continue;
+    const who = opts.role === 'admin' && a.actor ? a.actor : 'The organizer';
+    const text = describeAudit(a, { who, hideNames: !!opts.hideNames });
+    if (!text) continue;
+    const byHand = a.action === 'board.update' && ((a.detail?.fields || []).includes('winDigits') || (a.detail?.fields || []).includes('loseDigits'));
+    const type = a.action === 'score.override' || byHand ? 'override' : a.action === 'board.digits_drawn' ? 'draw' : 'board_update';
+    items.push({ at: a.at, type, text });
   }
   if (nowMs >= new Date(tipoff).getTime()) {
     items.push({ at: tipoff, type: 'locked', text: `Board locked at ${startWord} — no more changes` });

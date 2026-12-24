@@ -698,6 +698,54 @@ function brandCard() {
     </form>`;
 }
 
+// House rules: the organizer's own words, a link to a longer document and a photo of the sheet.
+// Shown on the share page's Money tab and before anyone asks for squares.
+function rulesCard() {
+  const r = data.board.rules || { text: '', url: null, image: null };
+  return html`
+    <form class="card" data-form="rules" id="rules-card" novalidate>
+      <h2 class="card-title">House rules</h2>
+      <p class="hint">Your own rules for this pool: when money is due, what happens to unpaid squares, how ties or cancellations are handled. Shown to everyone on the board and before they ask for squares. You can change these after the board locks; every change is on the public activity log.</p>
+      <label class="field"><span>Rules <span class="muted">(optional, up to 2,000 characters)</span></span>
+        <textarea name="rulesText" rows="5" maxlength="2000" placeholder="e.g. Squares are $20 each, due before kickoff. Unpaid squares are released on Friday. Payouts go out by Venmo the day after the game.">${r.text || ''}</textarea></label>
+      <label class="field"><span>Link to the full rules <span class="muted">(optional)</span></span>
+        <input name="rulesUrl" type="text" maxlength="200" value="${r.url || ''}" placeholder="docs.google.com/… or a web page" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+      <p class="field-error" id="rules-error" role="alert" hidden></p>
+      <div class="logo-row">
+        ${r.image ? html`<img class="rules-thumb" src="${mediaUrl(r.image)}" alt="Current rules photo" width="48" height="48">` : html`<span class="sponsor-logo logo-empty" aria-hidden="true"></span>`}
+        <span class="logo-text"><b>Photo of the rules sheet</b><span class="muted">${r.image ? 'Shows under the rules on the board.' : 'Optional. JPEG, PNG or WebP, up to 2 MB.'}</span></span>
+        <label class="btn btn-secondary btn-sm">${r.image ? 'Replace' : 'Upload photo'}
+          <input class="visually-hidden-file" type="file" accept="image/jpeg,image/png,image/webp" data-action-change="rules-image"></label>
+        ${r.image ? html`<button class="btn btn-ghost btn-sm" type="button" data-action="remove-rules-image">Remove</button>` : ''}
+      </div>
+      <button class="btn btn-secondary btn-sm" type="submit">Save rules</button>
+    </form>`;
+}
+
+// Who sees the names, and when square requests stop.
+const CLOSE_OPTIONS = [[0, ''], [30, '30 minutes before'], [60, '1 hour before'], [120, '2 hours before'], [360, '6 hours before'], [1440, '1 day before'], [2880, '2 days before']];
+function claimsCard() {
+  const b = data.board;
+  const hide = b.hideNames || 'never';
+  const close = b.claimsCloseMin || 0;
+  const word = sw();
+  return html`
+    <form class="card" data-form="claims" id="claims-card" novalidate>
+      <h2 class="card-title">Names and requests</h2>
+      <fieldset class="choice-list"><legend class="field-legend">Who sees the names on the squares</legend>
+        <label class="choice"><input type="radio" name="hideNames" value="never" ${hide === 'never' ? 'checked' : ''}><span><b>Everyone, right away</b><span class="muted">The usual: people find their own squares as soon as they’re placed.</span></span></label>
+        <label class="choice"><input type="radio" name="hideNames" value="drawn" ${hide === 'drawn' ? 'checked' : ''}><span><b>Hide until the numbers are drawn</b><span class="muted">Taken squares show as shaded. Nobody can tell which squares are whose until the draw, so no one picks around a friend.</span></span></label>
+        <label class="choice"><input type="radio" name="hideNames" value="lock" ${hide === 'lock' ? 'checked' : ''}><span><b>Hide until ${word}</b><span class="muted">Names appear for everyone when the board locks.</span></span></label>
+      </fieldset>
+      <p class="hint">You and your co-admin always see every name.</p>
+      <label class="field"><span>Stop taking square requests</span>
+        <select name="claimsCloseMin">${CLOSE_OPTIONS.map(([m, l]) => html`<option value="${m}" ${close === m ? 'selected' : ''}>${m === 0 ? `At ${word}` : `${l} ${word}`}</option>`)}</select></label>
+      <p class="hint">Gives you time to place the last names, draw the numbers and collect before the game. You can still edit the board yourself until ${word}.</p>
+      <p class="field-error" id="claims-error" role="alert" hidden></p>
+      <button class="btn btn-secondary btn-sm" type="submit">Save settings</button>
+    </form>`;
+}
+
 function paymentsCard() {
   const p = data.payments;
   const owing = p ? p.people.filter((x) => x.paid < x.squares).length : 0;
@@ -813,6 +861,10 @@ function tpl() {
 
       ${branded() ? brandCard() : paymentsCard()}
 
+      ${rulesCard()}
+
+      ${claimsCard()}
+
       ${!locked() ? html`
         <div class="autosave" id="autosave" role="status" aria-live="polite">${autosaveText()}
         </div>` : ''}
@@ -880,6 +932,8 @@ function describe(a) {
     'board.import_draft': 'imported names from a photo',
     'board.payments': 'updated payments',
     'board.look_changed': 'changed the color or sponsor',
+    'board.rules_changed': 'updated the house rules',
+    'board.settings_changed': 'changed who sees the names or when requests close',
     'request.create': 'asked for squares from the share link',
     'request.placed': 'placed a square request on the board',
     'request.declined': 'declined a square request',
@@ -1080,6 +1134,19 @@ function updateSold() {
 }
 
 export async function onChange(t, ctx) {
+  if (t.dataset && t.dataset.actionChange === 'rules-image') {
+    const file = t.files && t.files[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) { toast('That image is over 2 MB. Try a smaller one.', 'error'); t.value = ''; return; }
+    const form = new FormData();
+    form.append('image', file);
+    try {
+      await api(`/admin/boards/${data.board.id}/rules-image`, { method: 'POST', form });
+      await reload();
+      toast('Rules photo added.');
+    } catch (e) { toast(errorText(e), 'error'); }
+    return;
+  }
   if (t.dataset && t.dataset.actionChange === 'sponsor-logo') {
     const file = t.files && t.files[0];
     if (!file) return;
@@ -1246,6 +1313,10 @@ export async function onAction(action, el, ctx) {
     await load(id);
     repaint();
     toast('Request declined.');
+  } else if (action === 'remove-rules-image') {
+    await api(`/admin/boards/${data.board.id}/rules-image`, { method: 'DELETE' });
+    await reload();
+    toast('Rules photo removed.');
   } else if (action === 'remove-logo') {
     await api(`/admin/boards/${data.board.id}/sponsor-logo`, { method: 'DELETE' });
     await reload(); toast('Logo removed.');
@@ -1315,6 +1386,29 @@ export async function onSubmit(form, el) {
     await reload();
     applyTeamColor(document.documentElement, data.board.teamColor);
     toast('Look saved.');
+    return;
+  }
+  if (form === 'rules' || form === 'claims') {
+    const errBox = el.querySelector(form === 'rules' ? '#rules-error' : '#claims-error');
+    const showErr = (msg) => { if (errBox) { errBox.textContent = msg; errBox.hidden = !msg; } };
+    showErr('');
+    let body;
+    if (form === 'rules') {
+      let url = String(f.rulesUrl || '').trim();
+      if (url && !/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) url = 'https://' + url;
+      body = { rulesText: String(f.rulesText || ''), rulesUrl: url || null };
+    } else {
+      body = { hideNames: f.hideNames || 'never', claimsCloseMin: Number(f.claimsCloseMin) || 0 };
+    }
+    try {
+      await api(`/admin/boards/${data.board.id}/settings`, { method: 'PATCH', body });
+    } catch (err) {
+      const fieldMsg = err && err.fields && Object.values(err.fields)[0];
+      showErr(fieldMsg || errorText(err));
+      throw err;
+    }
+    await reload();
+    toast(form === 'rules' ? 'House rules saved.' : 'Settings saved.');
     return;
   }
   if (form === 'brand') {

@@ -111,9 +111,13 @@ Board views include `board.squarePrice`, `board.payHandles` and `board.paid` (10
                  "row","col","holder","prize" (null if live/disabled) } ],
   "leaderboard": [ { "name","total","wins","byRound":{"1":20} } ],
   "totals": { "paid", "remaining", "pool", "gamesFinal", "gamesLive" },
-  "activity": [ { "at","type":"result"|"live"|"board_update"|"locked","text","amount"? } ],   // admins only; [] for share links and followers
+  "activity": [ { "at","type":"result"|"live"|"board_update"|"draw"|"override"|"locked","text","amount"? } ],   // public: every role gets it
   "games": [Game] }
 ```
+
+Also on `board`: `rules: {text, url, image}` (the organizer's house rules; `image` is a `/media/…` path), `hideNames` (`never`|`drawn`|`lock`), `claimsCloseMin`, `claimsCloseAt` (ISO or null) and `claimsOpen`. When names are hidden for this viewer (`namesHidden: true`), `grid` holds empty strings and `taken` is a 10×10 boolean grid; admins always get the names.
+
+**Activity log.** `activity` is public to everyone who can see the board. It lists results and live leads, plus these audit entries: board created, numbers drawn at random, numbers typed in by hand (`type: "override"`), names added/removed/changed per square (`request.placed` and grid edits, with a per-name summary; names are withheld while hidden), payout changes, payment-record updates, house-rules and setting changes, event/game switches, hand-entered scores, and the lock. Share links, co-admins, look and brand changes never appear. Admins see the actor's display name; everyone else sees "The organizer". Audit rows are insert-only.
 
 `PayoutConfig` = `{ "rounds": { "0": {"enabled":true,"amount":10}, ... "6": {...} }, "rules"?: { "reverse"?: {"enabled", "percent": 1..100}, "touching"?: {"enabled", "percent": 1..100} } }`
 
@@ -130,6 +134,9 @@ Games per round used for pool totals: `{0:4,1:32,2:16,3:8,4:4,5:2,6:1}`.
 | PATCH | `/admin/boards/:id` | any of `{name, grid, winDigits, loseDigits, payouts}` | 423 after tipoff |
 | POST | `/admin/boards/:id/randomize-digits` | – | server CSPRNG shuffle of both axes; 423 after tipoff |
 | PATCH | `/admin/boards/:id/look` | any of `{teamColor: "#rrggbb"\|null, sponsor: {name, url?: "https://…"\|null}\|null}` | `{board}`. Cosmetic, so allowed after tipoff. Sponsor URLs must be https. |
+| PATCH | `/admin/boards/:id/settings` | `{rulesText? (≤2000), rulesUrl? (https url or null), hideNames? ("never"\|"drawn"\|"lock"), claimsCloseMin? (0–10080)}` | House rules and claim settings. Allowed after the lock; changes are on the public activity log. `claimsCloseMin` closes `POST /boards/:id/requests` that many minutes before kickoff (423 "closed square requests"); admins can still edit until kickoff. |
+| POST | `/admin/boards/:id/rules-image` | multipart `image` (JPEG/PNG/WebP ≤ 2 MB) | A photo of the rules sheet, served at `board.rules.image`. |
+| DELETE | `/admin/boards/:id/rules-image` | | |
 | POST | `/admin/boards/:id/sponsor-logo` | multipart `image` (jpeg/png/webp ≤ 2 MB) | stores the sponsor's logo (needs a saved sponsor name, else 400) and returns `{board}` with `sponsor.logo` = `/media/sponsor/<boardId>/<random>.<ext>`; a previous logo is deleted. Allowed after lock. 503 when no media store is configured |
 | DELETE | `/admin/boards/:id/sponsor-logo` | – | removes the logo → `{board}`. Clearing the sponsor via `/look` removes it too |
 | PATCH | `/admin/boards/:id/payments` | any of `{squarePrice: 0..10000, payHandles: {venmo?, cashapp?, paypal?, zelle?}\|null, paid: 10×10 booleans, squares: [{r, c, paid}]}` | `{board, payments, priceLocked}`. Payment tracking; allowed after tipoff. `remind: [names]` stamps `board.reminders[name]` with now (names not on the grid are ignored) and each person in `payments.people` carries `remindedAt`; reminders are admin-only and never in share views. `squarePrice` is refused with `409 price_locked` once any sold square is marked paid (unmark first). `priceLocked` is also on `GET /admin/boards/:id`. Handles are stored without a leading `@`/`$`. `payments` = `{price, handles, sold, paid, unpaid, collected, outstanding, people:[{name, squares, paid, owed, cells:[{r,c,paid}]}]}` (people sorted by amount owed). `GET /admin/boards/:id` returns the same `payments` summary. |
