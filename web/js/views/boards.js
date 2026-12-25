@@ -3,7 +3,7 @@
 
 import { api } from '../api.js';
 import { html, mount } from '../html.js';
-import { chevronIcon, money, fmtWhen, fmtDayLong, openSheet, closeSheet, toast, emblem, tabIcons } from '../ui.js';
+import { chevronIcon, money, fmtWhen, fmtDayLong, openSheet, closeSheet, toast, emblem, tabIcons, errorText } from '../ui.js';
 import { resolveTheme } from './board.js';
 import { eventLine, startWord, loadEvents, eventList, eventSelect, rememberEvent, findEvent, defaultEventId } from '../events.js';
 import { boardStatus, winningsFor, shareRouteFrom } from '../status.js';
@@ -14,6 +14,7 @@ export const title = 'My boards';
 const MAX_STATUS = 12; // rows that load their status; the rest just link
 let boards = [];
 
+let groups = null;   // GET /api/admin/groups for admins, loaded with the page
 let upcoming = null; // GET /api/events/upcoming, cached for the session
 function loadUpcoming() {
   if (!upcoming) upcoming = api('/events/upcoming').then((r) => (r && Array.isArray(r.events) ? r.events : [])).catch(() => { upcoming = null; return []; });
@@ -22,6 +23,7 @@ function loadUpcoming() {
 
 export async function render({ state }) {
   const [res, , coming] = await Promise.all([api('/boards'), loadEvents(), loadUpcoming()]);
+  groups = res.boards.filter((b) => b.role === 'admin').length >= 2 ? await api('/admin/groups').then((r) => r.groups || []).catch(() => []) : [];
   // Current pools first, so their status loads first; past pools are filed below them.
   boards = [...res.boards.filter((b) => !b.past), ...res.boards.filter((b) => b.past)];
   const current = boards.filter((b) => !b.past);
@@ -40,6 +42,7 @@ export async function render({ state }) {
       ${admin.length ? group('Boards you run', admin) : ''}
       ${following.length ? group('Boards you’re in', following) : ''}
       ${past.length ? pastGroup(past) : ''}
+      ${groupsCard()}
       ${comingUp(coming, boards)}
       ${practiceLine()}
     </section>`;
@@ -116,6 +119,44 @@ function emptyTpl() {
         <p class="fine">A practice board is last season’s Super Bowl with made-up names, so you can see a finished pool first.</p>
       </div>
     </div>`;
+}
+
+// Group standings (docs/API.md "Groups"): several boards you run under one public leaderboard.
+function groupsCard() {
+  const mine = boards.filter((b) => b.role === 'admin');
+  if (mine.length < 2) return '';
+  return html`
+    <section class="card groups-card">
+      <div class="card-head"><h2 class="card-title">Group standings</h2><button class="btn btn-secondary btn-sm" data-action="new-group">New group</button></div>
+      <p class="hint">Put several of your boards under one link and everyone sees who is ahead across all of them, by name. Good for a family or office that runs a pool for each event.</p>
+      ${groups.length ? html`<ul class="list">
+        ${groups.map((g) => html`<li><span class="list-row static">
+          <span class="list-main"><span class="list-title">${g.name}</span>
+            <span class="list-meta">${g.boardIds.length} board${g.boardIds.length === 1 ? '' : 's'} · ${g.boardIds.map((id) => (boards.find((b) => b.id === id) || {}).name).filter(Boolean).join(', ')}</span></span>
+          <span class="btn-row tight">
+            <a class="btn btn-ghost btn-sm" href="#/g/${g.token}">Open</a>
+            <button class="btn btn-secondary btn-sm" data-action="share-group" data-url="${g.url}" data-name="${g.name}">Share</button>
+            <button class="btn btn-ghost btn-sm" data-action="edit-group" data-id="${g.id}">Edit</button>
+          </span></span></li>`)}
+      </ul>` : ''}
+    </section>`;
+}
+
+function groupSheet(g) {
+  const mine = boards.filter((b) => b.role === 'admin');
+  const chosen = new Set(g ? g.boardIds : mine.filter((b) => !b.past && !b.practice).map((b) => b.id));
+  openSheet(g ? 'Edit group' : 'New group', html`
+    <form data-form="group" class="form" novalidate data-id="${g ? g.id : ''}">
+      <label class="field"><span>Group name</span><input name="name" required maxlength="60" value="${g ? g.name : ''}" placeholder="e.g. Slyder family pools" autofocus></label>
+      <fieldset class="choice-list"><legend class="field-legend">Boards in the group</legend>
+        ${mine.map((b) => html`<label class="choice"><input type="checkbox" name="board" value="${b.id}" ${chosen.has(b.id) ? 'checked' : ''}><span><b>${b.name}</b><span class="muted">${eventLine(b.event, b.seasonLabel) || b.season}${b.past ? ' · finished' : ''}${b.practice ? ' · practice' : ''}</span></span></label>`)}
+      </fieldset>
+      <p class="field-error" id="group-error" role="alert" hidden></p>
+      <div class="btn-row">
+        <button class="btn btn-primary" type="submit">${g ? 'Save' : 'Create group'}</button>
+        ${g ? html`<button class="btn btn-danger" type="button" data-action="delete-group" data-id="${g.id}">Delete</button>` : ''}
+      </div>
+    </form>`);
 }
 
 // A one-line offer of a practice board, for people who have boards but have never seen one finish.
@@ -221,6 +262,19 @@ function nextName(name) {
 }
 
 export async function onAction(action, el, ctx) {
+  if (action === 'new-group') { groupSheet(null); return; }
+  if (action === 'edit-group') { groupSheet(groups.find((g) => g.id === el.dataset.id)); return; }
+  if (action === 'delete-group') {
+    await api(`/admin/groups/${encodeURIComponent(el.dataset.id)}`, { method: 'DELETE' });
+    closeSheet(); toast('Group deleted.'); ctx.go('/boards');
+    return;
+  }
+  if (action === 'share-group') {
+    const { shareLink } = await import('../native.js');
+    const r = await shareLink({ title: `${el.dataset.name} standings`, text: `${el.dataset.name}: who’s ahead across our pools`, url: el.dataset.url });
+    if (r === 'fallback') { try { await navigator.clipboard.writeText(el.dataset.url); toast('Link copied.'); } catch { toast(el.dataset.url); } }
+    return;
+  }
   if (action === 'practice') {
     if (el) el.disabled = true;
     try {
@@ -301,6 +355,23 @@ export function onChange(el) {
 
 export async function onSubmit(form, el, ctx) {
   const f = Object.fromEntries(new FormData(el));
+  if (form === 'group') {
+    const errBox = el.querySelector('#group-error');
+    const showErr = (msg) => { if (errBox) { errBox.textContent = msg; errBox.hidden = !msg; } };
+    const ids = [...el.querySelectorAll('input[name="board"]:checked')].map((i) => i.value);
+    if (String(f.name || '').trim().length < 2) { showErr('Give the group a name.'); return; }
+    if (!ids.length) { showErr('Pick at least one board.'); return; }
+    const id = el.dataset.id;
+    try {
+      const body = { name: String(f.name).trim(), boardIds: ids };
+      const r = id ? await api(`/admin/groups/${encodeURIComponent(id)}`, { method: 'PATCH', body }) : await api('/admin/groups', { method: 'POST', body });
+      closeSheet();
+      toast(id ? 'Group saved.' : 'Group created. Share its link from the card.');
+      void r;
+      ctx.go('/boards');
+    } catch (err) { showErr(errorText(err)); }
+    return;
+  }
   if (form === 'open-link') {
     const to = shareRouteFrom(f.link);
     if (!to) throw new Error('That doesn’t look like a board link. It should contain “#/s/” followed by a long code.');

@@ -308,6 +308,37 @@ export const MIGRATIONS = [
   );
   CREATE UNIQUE INDEX side_guesses_number ON side_guesses(board_id, guess);
   `,
+  // v20: email updates for participants (docs/API.md "Email updates") and group standings
+  // (docs/API.md "Groups"). subscriber_sent keys what a board has already emailed about.
+  `
+  CREATE TABLE board_subscribers (
+    id TEXT PRIMARY KEY,
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    email TEXT NOT NULL,
+    name TEXT,
+    token TEXT NOT NULL UNIQUE,
+    confirmed_at TEXT,
+    unsubscribed_at TEXT,
+    created_at TEXT NOT NULL,
+    UNIQUE (board_id, email)
+  );
+  CREATE TABLE subscriber_sent (
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    at TEXT NOT NULL,
+    PRIMARY KEY (board_id, key)
+  );
+  CREATE TABLE board_groups (
+    id TEXT PRIMARY KEY,
+    token TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    created_by TEXT NOT NULL,
+    board_ids TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX board_groups_owner ON board_groups(created_by, created_at);
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,

@@ -1012,3 +1012,27 @@ a.pay-chip:hover { border-color: var(--accent); }
 .sidepot-num { display: inline-grid; place-items: center; min-width: 2.5rem; padding: 2px 6px; border-radius: 8px; background: var(--surface-2); font-weight: 700; }
 .sidepot-set { border: 0; padding: 0; margin: 0; display: grid; gap: var(--s3); }
 .guess-list summary { cursor: pointer; }
+
+/* ── Email updates, group standings, season recap ───────────────────────── */
+.updates-card .inline-form { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.updates-card .inline-form input { flex: 1; min-width: 12rem; }
+.groups-card .list-row .btn-row { flex: none; }
+.list-row.is-me { background: var(--accent-soft); border-radius: var(--radius); }
+.recap-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.recap-timeline { list-style: none; margin: 0; padding: 0; display: grid; }
+.recap-unit { display: grid; grid-template-columns: minmax(7rem, 10rem) minmax(0, 1fr); gap: var(--s3); padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
+.recap-unit.is-quiet { color: var(--ink-3); }
+.recap-when { display: grid; gap: 2px; }
+.recap-what { display: grid; gap: 2px; font-size: 0.9375rem; }
+.recap-score { font-weight: 700; }
+.recap-digits { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
+.digit-bars { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; align-items: end; margin-top: var(--s2); }
+.digit-bar { display: grid; justify-items: center; gap: 2px; font-size: 0.75rem; color: var(--ink-3); }
+.digit-bar i { display: block; width: 100%; height: 6px; border-radius: 3px 3px 0 0; background: var(--line); }
+.digit-bar.h-1 i { height: 20px; } .digit-bar.h-2 i { height: 34px; } .digit-bar.h-3 i { height: 48px; }
+.digit-bar.h-4 i { height: 56px; } .digit-bar.h-5 i { height: 62px; } .digit-bar.h-6 i { height: 68px; }
+.digit-bar.is-hit i { background: var(--accent); }
+.digit-bar.is-hit b { color: var(--ink); }
+.digit-bar small { min-height: 1em; }
+.recap-actions .btn { flex: 1; }
+@media (max-width: 480px) { .recap-unit { grid-template-columns: 1fr; gap: var(--s1); } .recap-digits { grid-template-columns: 1fr; } }

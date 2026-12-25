@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { config, now } from '../config.js';
 import { secureShuffle } from '../security/crypto.js';
 import { requireUser, validate, limiters, notFound, bad, HttpError } from '../security/middleware.js';
-import { BoardName, Grid, Digits, Payouts, EventId, GameId, TeamColor, Theme, Sponsor, SquarePrice, PayHandles, PaidGrid, PaidSquares, RemindNames, BoardKind, brandFor, Settings, ScoreOverride } from '../services/boards.js';
+import { BoardName, Grid, Digits, Payouts, EventId, GameId, TeamColor, Theme, Sponsor, SquarePrice, PayHandles, PaidGrid, PaidSquares, RemindNames, BoardKind, brandFor, Settings, ScoreOverride, hydrate } from '../services/boards.js';
 import { paymentSummary } from '../services/payments.js';
 import { computeBoardResults, buildActivity, applyOverrides } from '../services/pool.js';
 import { EVENT_IDS, DEFAULT_EVENT, getEvent, gameOption } from '../services/events.js';
@@ -12,13 +12,15 @@ import { importBoardImage, sniffImageType, ImportError } from '../services/board
 import { createImportQuota } from '../services/importQuota.js';
 import { createRequestStore, RequestBody, openCells } from '../services/requests.js';
 import { createCommunityStore, PostBody, GuessBody, sidePotGame, sidePotStanding, practiceGrid, PRACTICE_RULES, nameKey } from '../services/community.js';
+import { SubscribeBody, BroadcastBody } from '../services/updates.js';
+import { GroupBody } from '../services/groups.js';
 import { locked as lockedErr } from '../security/middleware.js';
 import { EXT } from '../services/media.js';
 import { randomToken } from '../security/crypto.js';
 
 const shareUrl = token => `${config.publicOrigin}/#/s/${token}`;
 
-export function boardRoutes({ db, boards, tournament, push = null, adStats = null, importQuota = null, media = null, requests = null, community = null }) {
+export function boardRoutes({ db, boards, tournament, push = null, adStats = null, importQuota = null, media = null, requests = null, community = null, updates = null, groups = null, captcha = null }) {
   const r = express.Router();
   const importQuotaFor = () => (importQuota ??= createImportQuota(db));
   const requestsFor = () => (requests ??= createRequestStore(db));
@@ -313,6 +315,35 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
     res.status(201).json({ guess: { name: g.name, guess: g.guess }, taken: communityFor().guesses(board.id).map(x => x.guess) });
   });
 
+  // Email updates (docs/API.md "Email updates"): leave an address, confirm it from the email.
+  r.post('/boards/:id/updates', limiters.subscribe, async (req, res) => {
+    const board = boards.get(req.params.id);
+    const role = viewerRole(req, board);
+    if (!board || !role || !updates) throw notFound('Board not found.');
+    if (board.practice) throw bad('Practice boards don’t send updates.');
+    const body = validate(SubscribeBody, req.body);
+    if (captcha && !(await captcha.verify(body.captchaToken, req.ip))) throw new HttpError(400, 'captcha', 'Please complete the human check and try again.');
+    res.status(202).json(await updates.subscribe(board, body));
+  });
+  r.post('/updates/confirm', limiters.auth, (req, res) => {
+    if (!updates) throw notFound('Not found.');
+    const { token } = validate(z.object({ token: z.string().min(20).max(100) }), req.body);
+    res.json(updates.confirm(token));
+  });
+  r.post('/updates/stop', limiters.auth, (req, res) => {
+    if (!updates) throw notFound('Not found.');
+    const { token } = validate(z.object({ token: z.string().min(20).max(100) }), req.body);
+    res.json(updates.stop(token));
+  });
+
+  // Group standings (docs/API.md "Groups"): public by its link.
+  r.get('/groups/:token', limiters.group, async (req, res) => {
+    const g = groups && groups.byToken(req.params.token);
+    if (!g) throw notFound('This standings link is invalid or has been turned off.');
+    res.set('Cache-Control', 'private, no-store');
+    res.json(await groups.standings(g));
+  });
+
   r.delete('/boards/:id/follow', requireUser, (req, res) => {
     boards.unfollow(req.params.id, req.user.id);
     res.json({ ok: true });
@@ -365,6 +396,34 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
     res.status(201).json({ board: await summary(b, 'admin') });
   });
 
+  // Email everyone who confirmed updates on the board (docs/API.md "Email updates").
+  admin.post('/boards/:id/updates/send', async (req, res) => {
+    const b = boards.requireAdmin(req.params.id, req.user.id);
+    if (!updates) throw notFound('Not found.');
+    const { message } = validate(BroadcastBody, req.body);
+    res.json(await updates.broadcast(b, message, req.user.display_name));
+  });
+
+  // Group standings (docs/API.md "Groups"): several boards of the caller's under one public link.
+  admin.get('/groups', (req, res) => {
+    res.json({ groups: groups ? groups.listMine(req.user.id).map(g => ({ ...g, url: `${config.publicOrigin}/#/g/${g.token}` })) : [] });
+  });
+  admin.post('/groups', (req, res) => {
+    if (!groups) throw notFound('Not found.');
+    const g = groups.create(req.user.id, validate(GroupBody, req.body));
+    res.status(201).json({ group: { ...g, url: `${config.publicOrigin}/#/g/${g.token}` } });
+  });
+  admin.patch('/groups/:gid', (req, res) => {
+    if (!groups) throw notFound('Not found.');
+    const g = groups.update(req.user.id, req.params.gid, validate(GroupBody.partial().refine(p => Object.keys(p).length > 0, 'Nothing to update'), req.body));
+    res.json({ group: { ...g, url: `${config.publicOrigin}/#/g/${g.token}` } });
+  });
+  admin.delete('/groups/:gid', (req, res) => {
+    if (!groups) throw notFound('Not found.');
+    groups.remove(req.user.id, req.params.gid);
+    res.json({ ok: true });
+  });
+
   // Moderation: hide a comment (it stays in the database, flagged, for the admin's own view), or
   // drop a side-pot guess (a typo, or someone who left the pool).
   admin.delete('/boards/:id/posts/:postId', (req, res) => {
@@ -393,6 +452,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
       importQuota: importQuotaFor().remaining(req.user.id, b.id),
       requests: requestsFor().listFor(b.id),
       sidePotGuesses: b.sidePot && b.sidePot.enabled ? communityFor().guesses(b.id).map(x => ({ name: x.name, guess: x.guess })) : [],
+      subscribers: updates ? updates.list(b.id) : [],
     });
   });
 
@@ -564,6 +624,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
     res.json({ board: updated });
     // Tell everyone on the board after the response is on its way; delivery never blocks the draw.
     if (push && push.notifyDrawn(updated) > 0) push.flush().catch(e => console.error('[push]', e?.message || e));
+    if (updates) updates.run(hydrate).catch(e => console.error('[updates]', e?.message || e));
   });
 
   admin.delete('/boards/:id', (req, res) => {
