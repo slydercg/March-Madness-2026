@@ -53,7 +53,7 @@ const ev = () => boardEvent(view);
 const quarters = () => ev().scoring === 'quarters';
 const units = () => ev().payoutUnits || [];
 const keyOf = (r) => String(r.payoutKey ?? r.round);
-const KIND_LABEL = { reverse: 'reverse square', touching: 'touching square' };
+const KIND_LABEL = { reverse: 'reverse square', touching: 'touching square', upset: 'upset bonus' };
 // Every square a result pays or would pay: the winner plus its reverse and touching squares,
 // each as its own record with kind, holder and prize.
 function allWins() {
@@ -1244,6 +1244,7 @@ function rulesText() {
   const parts = [];
   if (r.reverse && r.reverse.enabled) parts.push(html`<li><b>Reverse square</b> pays ${r.reverse.percent}% of each payout: the square where the two digits are swapped${ev().axis === 'home-away' ? ' (away digit across, home digit down)' : ' (loser’s digit across, winner’s down)'}. If both digits match, there is no reverse.</li>`);
   if (r.touching && r.touching.enabled) parts.push(html`<li><b>Touching squares</b> pay ${r.touching.percent}% of each payout to each square directly above, below, left and right of the winner. Edges and corners have fewer neighbors.</li>`);
+  if (r.upset && r.upset.enabled) parts.push(html`<li><b>Upset bonus</b> pays ${money(r.upset.perPoint)} a point to the winning square when the lower seed wins a game. Points are ${r.upset.mode === 'seed' ? 'the winner’s seed' : r.upset.mode === 'diffRound' ? 'the seed difference times the round' : 'the difference in seeds'} (a 16 seed over a 1 seed is ${r.upset.mode === 'seed' ? '16' : r.upset.mode === 'diffRound' ? '15 × the round' : '15'} points). Paid on top of the pool.</li>`);
   if (!parts.length) return '';
   return html`<h2 class="list-label">Bonus rules</h2><ul class="rules">${parts}</ul>`;
 }

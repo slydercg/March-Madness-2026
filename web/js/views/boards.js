@@ -3,7 +3,7 @@
 
 import { api } from '../api.js';
 import { html, mount } from '../html.js';
-import { chevronIcon, money, fmtWhen, fmtDayLong, openSheet, closeSheet, toast, emblem, tabIcons, errorText } from '../ui.js';
+import { chevronIcon, money, fmtWhen, fmtDayLong, openSheet, closeSheet, toast, emblem, tabIcons, errorText, confirmDialog } from '../ui.js';
 import { resolveTheme } from './board.js';
 import { eventLine, startWord, loadEvents, eventList, eventSelect, rememberEvent, findEvent, defaultEventId } from '../events.js';
 import { boardStatus, winningsFor, shareRouteFrom } from '../status.js';
@@ -15,6 +15,7 @@ const MAX_STATUS = 12; // rows that load their status; the rest just link
 let boards = [];
 
 let groups = null;   // GET /api/admin/groups for admins, loaded with the page
+let pickems = null;  // GET /api/admin/pickem: this user's playoff pick'em pools
 let upcoming = null; // GET /api/events/upcoming, cached for the session
 function loadUpcoming() {
   if (!upcoming) upcoming = api('/events/upcoming').then((r) => (r && Array.isArray(r.events) ? r.events : [])).catch(() => { upcoming = null; return []; });
@@ -24,6 +25,7 @@ function loadUpcoming() {
 export async function render({ state }) {
   const [res, , coming] = await Promise.all([api('/boards'), loadEvents(), loadUpcoming()]);
   groups = res.boards.filter((b) => b.role === 'admin').length >= 2 ? await api('/admin/groups').then((r) => r.groups || []).catch(() => []) : [];
+  pickems = await api('/admin/pickem').then((r) => r.pools || []).catch(() => []);
   // Current pools first, so their status loads first; past pools are filed below them.
   boards = [...res.boards.filter((b) => !b.past), ...res.boards.filter((b) => b.past)];
   const current = boards.filter((b) => !b.past);
@@ -43,6 +45,7 @@ export async function render({ state }) {
       ${following.length ? group('Boards you’re in', following) : ''}
       ${past.length ? pastGroup(past) : ''}
       ${groupsCard()}
+      ${pickemCard()}
       ${comingUp(coming, boards)}
       ${practiceLine()}
     </section>`;
@@ -119,6 +122,31 @@ function emptyTpl() {
         <p class="fine">A practice board is last season’s Super Bowl with made-up names, so you can see a finished pool first.</p>
       </div>
     </div>`;
+}
+
+// Playoff pick'em (docs/API.md "Pick'em"): a companion pool for the NFL postseason. Shown from
+// December through the Super Bowl, and whenever the user already runs one.
+function pickemSeason() {
+  const m = new Date().getMonth();
+  return m === 11 || m === 0 || m === 1;
+}
+function pickemCard() {
+  if (!pickems || (!pickems.length && !pickemSeason())) return '';
+  return html`
+    <section class="card pickem-card">
+      <div class="card-head"><h2 class="card-title">Playoff pick’em</h2><button class="btn btn-secondary btn-sm" data-action="new-pickem">New pick’em</button></div>
+      <p class="hint">Something for your group between Wild Card weekend and the Super Bowl board: everyone picks each Wild Card game, then the bracket. Points by round, standings by themselves, one link.</p>
+      ${pickems.length ? html`<ul class="list">
+        ${pickems.map((p) => html`<li><span class="list-row static">
+          <span class="list-main"><span class="list-title">${p.name}</span>
+            <span class="list-meta">${p.season}–${String(p.season + 1).slice(2)} NFL playoffs · ${p.entries} ${p.entries === 1 ? 'entry' : 'entries'}</span></span>
+          <span class="btn-row tight">
+            <a class="btn btn-ghost btn-sm" href="#/p/${p.token}">Open</a>
+            <button class="btn btn-secondary btn-sm" data-action="share-pickem" data-url="${p.url}" data-name="${p.name}">Share</button>
+            <button class="btn btn-ghost btn-sm" data-action="delete-pickem" data-id="${p.id}" data-name="${p.name}">Delete</button>
+          </span></span></li>`)}
+      </ul>` : ''}
+    </section>`;
 }
 
 // Group standings (docs/API.md "Groups"): several boards you run under one public leaderboard.
@@ -262,6 +290,28 @@ function nextName(name) {
 }
 
 export async function onAction(action, el, ctx) {
+  if (action === 'new-pickem') {
+    openSheet('New playoff pick’em', html`
+      <form data-form="pickem" class="form" novalidate>
+        <label class="field"><span>Name</span><input name="name" required maxlength="60" placeholder="e.g. Office playoff pick’em" autofocus></label>
+        <p class="hint">Points per correct pick: Wild Card 1, Divisional 2, Conference 3, Super Bowl 4. Ties break on the Super Bowl total.</p>
+        <p class="field-error" id="pickem-error" role="alert" hidden></p>
+        <button class="btn btn-primary" type="submit">Create</button>
+      </form>`);
+    return;
+  }
+  if (action === 'delete-pickem') {
+    if (!(await confirmDialog(`Delete “${el.dataset.name}” and everyone’s picks?`, { ok: 'Delete', danger: true }))) return;
+    await api(`/admin/pickem/${encodeURIComponent(el.dataset.id)}`, { method: 'DELETE' });
+    toast('Pick’em deleted.'); ctx.go('/boards');
+    return;
+  }
+  if (action === 'share-pickem') {
+    const { shareLink } = await import('../native.js');
+    const r = await shareLink({ title: el.dataset.name, text: `Make your playoff picks: ${el.dataset.name}`, url: el.dataset.url });
+    if (r === 'fallback') { try { await navigator.clipboard.writeText(el.dataset.url); toast('Link copied.'); } catch { toast(el.dataset.url); } }
+    return;
+  }
   if (action === 'new-group') { groupSheet(null); return; }
   if (action === 'edit-group') { groupSheet(groups.find((g) => g.id === el.dataset.id)); return; }
   if (action === 'delete-group') {
@@ -355,6 +405,17 @@ export function onChange(el) {
 
 export async function onSubmit(form, el, ctx) {
   const f = Object.fromEntries(new FormData(el));
+  if (form === 'pickem') {
+    const errBox = el.querySelector('#pickem-error');
+    const showErr = (msg) => { if (errBox) { errBox.textContent = msg; errBox.hidden = !msg; } };
+    if (String(f.name || '').trim().length < 2) { showErr('Give it a name.'); return; }
+    try {
+      const r = await api('/admin/pickem', { method: 'POST', body: { name: String(f.name).trim() } });
+      closeSheet(); toast('Pick’em created. Share its link from the card.');
+      ctx.go(`/p/${r.pool.token}`);
+    } catch (err) { showErr(errorText(err)); }
+    return;
+  }
   if (form === 'group') {
     const errBox = el.querySelector('#group-error');
     const showErr = (msg) => { if (errBox) { errBox.textContent = msg; errBox.hidden = !msg; } };

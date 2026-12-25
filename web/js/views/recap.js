@@ -85,7 +85,7 @@ function tpl(params) {
               <div class="recap-what">
                 <span class="recap-score num">${line(r)}</span>
                 <span>${r.holder ? html`<b>${r.holder}</b>` : 'Open square'} · square <span class="num">${b.winDigits ? b.winDigits[r.col] : '?'}–${b.loseDigits ? b.loseDigits[r.row] : '?'}</span>${r.prize ? html` · <span class="prize num">${money(r.prize)}</span>` : ' · no payout'}</span>
-                ${(r.extras || []).filter((x) => x.prize).map((x) => html`<span class="fine">${x.holder || 'Open square'} took <span class="num">${money(x.prize)}</span> for ${x.kind === 'reverse' ? 'the reverse square' : 'a touching square'}</span>`)}
+                ${(r.extras || []).filter((x) => x.prize).map((x) => html`<span class="fine">${x.holder || 'Open square'} took <span class="num">${money(x.prize)}</span> for ${x.kind === 'reverse' ? 'the reverse square' : x.kind === 'upset' ? `the upset bonus (${x.upset.winSeed} seed over ${x.upset.loseSeed})` : 'a touching square'}</span>`)}
               </div>
             </li>`)}
         </ol>` : ''}

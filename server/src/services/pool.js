@@ -31,6 +31,31 @@ export function poolTotal(payouts, eventId = DEFAULT_EVENT, games = []) {
   return total;
 }
 
+// Upset bonus (payouts.rules.upset): when the lower seed wins a game, the winning square pays
+// points × perPoint on top of the unit. Points by mode: 'diff' = winner seed − loser seed
+// (UMBC 16 over Virginia 1 = 15), 'diffRound' = that × the round number (First Four counts as
+// round 1), 'seed' = the winner's seed. Nothing when either seed is unknown or the favorite won.
+export function upsetPoints(game, mode) {
+  const h = game.home, a = game.away;
+  if (!h?.seed || !a?.seed || game.status !== 'post') return 0;
+  const homeWon = h.winner || (!a.winner && (h.score ?? 0) > (a.score ?? 0));
+  const win = homeWon ? h : a, lose = homeWon ? a : h;
+  if (win.seed <= lose.seed) return 0;
+  const diff = win.seed - lose.seed;
+  if (mode === 'seed') return win.seed;
+  if (mode === 'diffRound') return diff * Math.max(1, Number(game.round) || 1);
+  return diff;
+}
+export function upsetBonus(game, rules) {
+  const u = rules?.upset;
+  if (!u?.enabled) return null;
+  const points = upsetPoints(game, u.mode);
+  if (!points) return null;
+  const homeWon = game.home.winner || (!game.away.winner && (game.home.score ?? 0) > (game.away.score ?? 0));
+  const win = homeWon ? game.home : game.away, lose = homeWon ? game.away : game.home;
+  return { points, prize: points * u.perPoint, winSeed: win.seed, loseSeed: lose.seed, winner: win.short };
+}
+
 // Bonus squares for a winning square: the reverse (digits swapped, when different) and the
 // touching squares (no wrap-around). Each carries its own holder and prize.
 export function bonusSquares(board, sq, colScore, rowScore, amount, final) {
@@ -130,6 +155,9 @@ export function computeBoardResults(board, games) {
     const cfg = board.payouts.rounds[payoutKey];
     const prize = final && cfg?.enabled ? cfg.amount : null;
     const extras = cfg?.enabled ? bonusSquares(board, sq, colScore, rowScore, cfg.amount, final) : [];
+    // The upset bonus goes to the winning square itself, as a separate line so it reads as a bonus.
+    const upset = final && cfg?.enabled && event.scoring !== 'quarters' ? upsetBonus(g, board.payouts.rules) : null;
+    if (upset) extras.push({ kind: 'upset', ...sq, prize: upset.prize, upset });
     results.push({
       gameId: g.id, round: g.round, payoutKey, unitLabel, date: g.date,
       status: final ? 'post' : 'in', home: g.home, away: g.away,
@@ -294,7 +322,7 @@ export function buildActivity(results, auditRows, tipoff, nowMs, startWord = 'ti
       });
       for (const x of r.extras || []) {
         if (!x.prize) continue;
-        const kind = x.kind === 'reverse' ? 'the reverse square' : 'a touching square';
+        const kind = x.kind === 'reverse' ? 'the reverse square' : x.kind === 'upset' ? `the upset bonus (${x.upset.winSeed} seed over ${x.upset.loseSeed}, ${x.upset.points} point${x.upset.points === 1 ? '' : 's'})` : 'a touching square';
         items.push({ at: r.date, type: 'result', amount: x.prize, text: `${x.holder || 'Unclaimed square'} wins ${money(x.prize)} for ${kind} — ${line} (${r.unitLabel})` });
       }
     } else {

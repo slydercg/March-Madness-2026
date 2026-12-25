@@ -11,6 +11,8 @@ import { createFeedService } from './services/feeds.js';
 import { createMailer } from './services/mail.js';
 import { createUpdatesService } from './services/updates.js';
 import { createGroupStore } from './services/groups.js';
+import { createPickemStore } from './services/pickem.js';
+import { pickemRoutes } from './routes/pickem.js';
 import { createPushService } from './services/push.js';
 import { pushRoutes } from './routes/push.js';
 import { reportRoutes } from './routes/report.js';
@@ -47,6 +49,7 @@ export function createApp({ db, tournament = createFeedService(), webRoot, captc
   const adStats = createAdStats(db);
   const updates = createUpdatesService({ db, tournament, mail, boards });
   const groups = createGroupStore(db, boards, tournament);
+  const pickem = createPickemStore(db, tournament);
   app.locals.push = push;
   app.locals.updates = updates;
   app.locals.boards = boards;
@@ -122,6 +125,7 @@ export function createApp({ db, tournament = createFeedService(), webRoot, captc
   app.use('/api', pushRoutes({ push }));
   app.use('/api', reportRoutes({ report }));
   app.use('/api', boardRoutes({ db, boards, tournament, push, adStats, media, updates, groups, captcha }));
+  app.use('/api', pickemRoutes({ pickem }));
   app.use('/api', adsRoutes({ boards, adStats }));
   app.use('/api', purchaseRoutes({ boards, purchases }));
   app.use('/api', statusRoutes({ db, tournament, mail, push, extras: statusExtras }));

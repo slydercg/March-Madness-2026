@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeBoardResults, squareFor, poolTotal, DEFAULT_PAYOUTS, buildActivity, bonusAmounts } from '../src/services/pool.js';
+import { computeBoardResults, squareFor, poolTotal, DEFAULT_PAYOUTS, buildActivity, bonusAmounts, upsetPoints } from '../src/services/pool.js';
 
 const grid = Array.from({ length: 10 }, (_, r) => Array.from({ length: 10 }, (_, c) => `P${r}${c}`));
 const board = {
@@ -130,4 +130,32 @@ test('bonus rules: no reverse when both digits match; pool total counts the maxi
   const feed = buildActivity(computeBoardResults(b, [game('a', 0, 'post', 75, 61, true)]).results, [], '2000-01-01T00:00:00Z', Date.now());
   assert.ok(feed.some(i => /reverse square/.test(i.text)));
   assert.ok(feed.some(i => /touching square/.test(i.text)));
+});
+
+test('upset bonus pays the winning square points × dollars when the lower seed wins', () => {
+  const seeded = (id, round, hs, as, homeSeed, awaySeed, homeWon) => {
+    const g = game(id, round, 'post', hs, as, homeWon);
+    g.home = { ...g.home, seed: homeSeed }; g.away = { ...g.away, seed: awaySeed };
+    return g;
+  };
+  const umbc = seeded('u', 1, 54, 74, 1, 16, false); // 16 seed wins by 20
+  assert.equal(upsetPoints(umbc, 'diff'), 15);
+  assert.equal(upsetPoints(umbc, 'diffRound'), 15);
+  assert.equal(upsetPoints(seeded('r2', 2, 60, 70, 5, 12, false), 'diffRound'), 14);
+  assert.equal(upsetPoints(umbc, 'seed'), 16);
+  assert.equal(upsetPoints(seeded('chalk', 1, 80, 60, 1, 16, true), 'diff'), 0, 'the favorite winning is no upset');
+  assert.equal(upsetPoints(seeded('noseed', 1, 80, 60, null, 16, true), 'diff'), 0);
+  const b = structuredClone(board);
+  b.payouts.rules = { upset: { enabled: true, mode: 'diff', perPoint: 10 } };
+  const { results, leaderboard, totals } = computeBoardResults(b, [umbc, seeded('chalk', 1, 80, 60, 1, 16, true)]);
+  const up = results[0].extras.find(x => x.kind === 'upset');
+  assert.ok(up, 'upset extra present');
+  assert.equal(up.prize, 150);
+  assert.equal(up.holder, results[0].holder);
+  assert.deepEqual([up.upset.winSeed, up.upset.loseSeed, up.upset.points], [16, 1, 15]);
+  assert.equal(results[1].extras.find(x => x.kind === 'upset'), undefined);
+  assert.equal(totals.paid, 10 + 150 + 10);
+  assert.equal(leaderboard.find(r => r.name === results[0].holder).total, 160);
+  // Not in the advertised pool total: it is open-ended.
+  assert.equal(poolTotal(b.payouts), poolTotal(DEFAULT_PAYOUTS));
 });

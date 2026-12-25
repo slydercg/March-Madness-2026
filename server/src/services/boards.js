@@ -25,7 +25,12 @@ const RoundCfg = z.object({ enabled: z.boolean(), amount: z.number().int().min(0
 //  - reverse: the square with the digits swapped (loser's digit across, winner's down) also pays.
 //  - touching: each square directly above, below, left and right of the winning square pays.
 const RuleCfg = z.object({ enabled: z.boolean(), percent: z.number().int().min(1).max(100) }).strict();
-export const PayoutRules = z.object({ reverse: RuleCfg.optional(), touching: RuleCfg.optional() }).strict();
+//  - upset: on tournament boards, the square that wins a game pays extra when the lower seed won.
+//    Points are the seed difference, the difference times the round, or the winner's seed;
+//    the bonus is points × perPoint dollars, on top of the pool (sponsor- or house-funded).
+export const UPSET_MODES = ['diff', 'diffRound', 'seed'];
+const UpsetCfg = z.object({ enabled: z.boolean(), mode: z.enum(UPSET_MODES), perPoint: z.number().int().min(1).max(1000) }).strict();
+export const PayoutRules = z.object({ reverse: RuleCfg.optional(), touching: RuleCfg.optional(), upset: UpsetCfg.optional() }).strict();
 export const EventId = z.enum(EVENT_IDS);
 export const GameId = z.string().regex(/^[0-9]{1,20}$/, 'Pick a game from the list.');
 /** Payouts for one event: exactly that event's payout-unit keys. */

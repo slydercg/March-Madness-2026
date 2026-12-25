@@ -97,7 +97,7 @@ export function createPushService({ db, senders = [createApnsSender()], tourname
         if (r.status !== 'post') continue;
         // The winning square, then any bonus squares (reverse, touching) the board's rules pay.
         const wins = [{ holder: r.holder, prize: r.prize, key: '', what: 'your square hit' }];
-        for (const x of r.extras || []) wins.push({ holder: x.holder, prize: x.prize, key: `:${x.kind}:${x.row}:${x.col}`, what: x.kind === 'reverse' ? 'your square is the reverse' : 'your square is touching the winner' });
+        for (const x of r.extras || []) wins.push({ holder: x.holder, prize: x.prize, key: `:${x.kind}:${x.row}:${x.col}`, what: x.kind === 'reverse' ? 'your square is the reverse' : x.kind === 'upset' ? `upset bonus, ${x.upset.winSeed} seed over ${x.upset.loseSeed}` : 'your square is touching the winner' });
         for (const w of wins) {
           if (!w.prize || !w.holder) continue;
           const holder = String(w.holder).trim().toLowerCase();
