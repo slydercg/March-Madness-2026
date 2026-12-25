@@ -49,6 +49,13 @@ npx cap open ios
 
 Every build used to show "Variable 'registrationList' was never mutated" from Capacitor's own `CapacitorBridge.swift`. It is a warning in upstream code, never an error. `scripts/patch-capacitor-warning.mjs` rewrites that one token after every `npm install` (and from the Xcode sync phase), so the warning is gone from the next build after pulling. When Capacitor ships its own fix the script finds nothing to change and exits quietly.
 
+## Automatic uploads from GitHub
+
+Merges to `main` that change the app's contents are archived and uploaded to App Store Connect
+by `.github/workflows/ios-release.yml` on a macOS runner (TestFlight within minutes; attaching
+the build and *Submit for Review* stay one click). Setup, secrets and build numbering are in
+**docs/IOS_CI.md**. The Xcode steps below still work for a local archive.
+
 ## Keeping the app in step with main
 
 The app bundles a copy of `web/` that is not in git, so a pull alone changes nothing in Xcode.

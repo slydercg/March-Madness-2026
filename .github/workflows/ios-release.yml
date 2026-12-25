@@ -1,0 +1,177 @@
+# Ships the iPhone app whenever the app's contents change on main: archives the Capacitor
+# project on a macOS runner and uploads it to App Store Connect, where it lands on TestFlight
+# and is ready to attach to a version. docs/IOS_CI.md explains the secrets and the manual step
+# that remains (pressing "Submit for Review" / "Release").
+#
+# The build number is 100 + the workflow run number, so every upload is higher than the last
+# and higher than anything archived by hand from Xcode (the project file says 8).
+name: iOS release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'ios/**'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/patch-capacitor-warning.mjs'
+      - '.github/workflows/ios-release.yml'
+  workflow_dispatch:
+    inputs:
+      marketing_version:
+        description: 'Version shown in the store (leave blank to keep the project''s MARKETING_VERSION)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-release
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    name: Archive and upload to App Store Connect
+    runs-on: macos-15
+    timeout-minutes: 60
+    # Skips quietly (instead of failing) until the App Store Connect key is in the repository secrets.
+    if: ${{ vars.IOS_RELEASE_DISABLED != 'true' }}
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - name: Check secrets
+        id: gate
+        run: |
+          if [ -z "${{ secrets.ASC_KEY_ID }}" ] || [ -z "${{ secrets.ASC_ISSUER_ID }}" ] || [ -z "${{ secrets.ASC_PRIVATE_KEY }}" ]; then
+            echo "::warning::ASC_KEY_ID, ASC_ISSUER_ID and ASC_PRIVATE_KEY are not all set; nothing uploaded. See docs/IOS_CI.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.gate.outputs.ready == 'true'
+
+      - uses: actions/setup-node@v7
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install npm dependencies and sync the web bundle into the app
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          npm ci --no-audit --no-fund
+          npx cap sync ios
+          test -f ios/App/App/public/js/version.js
+          echo "WEB_BUILD=$(sed -n "s/.*WEB_BUILD = '\([^']*\)'.*/\1/p" web/js/version.js)" >> "$GITHUB_ENV"
+
+      - name: Select Xcode
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)"
+          xcodebuild -version
+
+      - name: Install the App Store Connect API key
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          mkdir -p "$HOME/private_keys"
+          printf '%s\n' "$ASC_PRIVATE_KEY" > "$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          chmod 600 "$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          echo "ASC_KEY_PATH=$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8" >> "$GITHUB_ENV"
+
+      # Optional: a distribution certificate of your own instead of Xcode's cloud-managed one.
+      - name: Import a distribution certificate (only when IOS_DIST_P12_BASE64 is set)
+        if: steps.gate.outputs.ready == 'true' && env.P12 != ''
+        env:
+          P12: ${{ secrets.IOS_DIST_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security import "$RUNNER_TEMP/dist.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+          rm -f "$RUNNER_TEMP/dist.p12"
+
+      - name: Archive
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          MARKETING_VERSION_INPUT: ${{ github.event.inputs.marketing_version }}
+        run: |
+          BUILD=$((100 + GITHUB_RUN_NUMBER))
+          echo "BUILD_NUMBER=$BUILD" >> "$GITHUB_ENV"
+          EXTRA=""
+          if [ -n "$MARKETING_VERSION_INPUT" ]; then EXTRA="MARKETING_VERSION=$MARKETING_VERSION_INPUT"; fi
+          set -o pipefail
+          xcodebuild archive \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            -skipPackagePluginValidation \
+            CODE_SIGN_STYLE=Automatic \
+            DEVELOPMENT_TEAM=2GS9NJVMV8 \
+            CURRENT_PROJECT_VERSION="$BUILD" \
+            SKIP_WEB_SYNC=1 \
+            $EXTRA \
+            | tee "$RUNNER_TEMP/archive.log" | grep -E '^(\*\*|error|warning: .*(sign|provision)|note: .*(Signing|Provisioning))' || true
+          test -d "$RUNNER_TEMP/App.xcarchive" || { echo "::error::archive failed; see archive.log in the artifacts"; exit 1; }
+
+      - name: Upload to App Store Connect
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          set -o pipefail
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist ios/App/ExportOptions.plist \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            | tee "$RUNNER_TEMP/export.log" | grep -E '^(\*\*|error|Upload|Uploaded)' || true
+          grep -q 'EXPORT SUCCEEDED' "$RUNNER_TEMP/export.log" || { echo "::error::upload failed; see export.log in the artifacts"; exit 1; }
+
+      - name: Summary
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          V="$(sed -n 's/.*MARKETING_VERSION = \([0-9.]*\);.*/\1/p' ios/App/App.xcodeproj/project.pbxproj | head -1)"
+          {
+            echo "## Uploaded to App Store Connect"
+            echo
+            echo "- Version **${{ github.event.inputs.marketing_version || '$V' }}** build **$BUILD_NUMBER**, web bundle **$WEB_BUILD**"
+            echo "- Commit ${GITHUB_SHA::7}: ${{ github.event.head_commit.message || 'manual run' }}"
+            echo "- TestFlight processes it in a few minutes. To ship: App Store Connect → the version → pick this build → Submit for Review (docs/IOS_CI.md)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the logs and dSYMs
+        if: always() && steps.gate.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-release-${{ github.run_number }}
+          if-no-files-found: ignore
+          retention-days: 14
+          path: |
+            ${{ runner.temp }}/archive.log
+            ${{ runner.temp }}/export.log
+            ${{ runner.temp }}/App.xcarchive/dSYMs
+
+      - name: Remove the API key
+        if: always()
+        run: rm -rf "$HOME/private_keys"
