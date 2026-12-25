@@ -34,7 +34,7 @@ export function createPushService({ db, senders = [createApnsSender()], tourname
     boardsWithDevices: db.prepare(`SELECT DISTINCT b.* FROM boards b
       JOIN (SELECT board_id, user_id FROM board_admins UNION SELECT board_id, user_id FROM board_followers) m ON m.board_id = b.id
       JOIN push_devices d ON d.user_id = m.user_id AND d.failed_at IS NULL
-      WHERE b.win_digits IS NOT NULL`),
+      WHERE b.win_digits IS NOT NULL AND b.practice_at IS NULL`),
     purgeSent: db.prepare("DELETE FROM push_outbox WHERE sent_at IS NOT NULL AND sent_at < ?"),
     stats: db.prepare(`SELECT
       (SELECT COUNT(*) FROM push_devices WHERE failed_at IS NULL) AS devices,

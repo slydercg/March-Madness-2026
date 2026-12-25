@@ -74,6 +74,8 @@ const LIMITS = {
   request: { windowMs: 15 * 60e3, limit: 10 }, // square requests per IP per 15 minutes
   find: { windowMs: 60 * 60e3, limit: 5 },     // "ask for the link" notes per IP per hour
   verify: { windowMs: 60 * 60e3, limit: 5 },   // verification emails per IP per hour
+  post: { windowMs: 15 * 60e3, limit: 20 },    // comments per IP per 15 minutes
+  sidepot: { windowMs: 15 * 60e3, limit: 10 }, // side-pot guesses per IP per 15 minutes
 };
 const made = {};
 export const limiters = Object.fromEntries(Object.keys(LIMITS).map(name => [name, (req, res, next) => {

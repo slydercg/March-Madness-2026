@@ -41,6 +41,7 @@ export async function render({ state }) {
       ${following.length ? group('Boards you’re in', following) : ''}
       ${past.length ? pastGroup(past, !current.length) : ''}
       ${comingUp(coming, boards)}
+      ${practiceLine()}
     </section>`;
 }
 
@@ -109,9 +110,17 @@ function emptyTpl() {
       <div class="card">
         <h2 class="card-title">Running a pool?</h2>
         <p class="hint">Set up a board in a few minutes: paste your names, draw the numbers and share one link.</p>
-        <button class="btn btn-primary" data-action="new-board">Set up a board</button>
+        <div class="btn-row"><button class="btn btn-primary" data-action="new-board">Set up a board</button>
+          <button class="btn btn-secondary" data-action="practice">Try a practice board</button></div>
+        <p class="fine">A practice board is last season’s Super Bowl with made-up names, so you can see a finished pool first.</p>
       </div>
     </div>`;
+}
+
+// A one-line offer of a practice board, for people who have boards but have never seen one finish.
+function practiceLine() {
+  if (!boards.length || boards.some((b) => b.practice) || boards.some((b) => b.past)) return '';
+  return html`<p class="fine practice-line">Curious how a finished pool looks? <button class="btn btn-ghost btn-sm" data-action="practice">Try a practice board</button></p>`;
 }
 
 function group(label, list) {
@@ -134,7 +143,7 @@ function rows(list) {
           ${rowBadge(b)}
           <span class="list-main">
             <span class="list-title">${b.name}</span>
-            <span class="list-meta">${eventLine(b.event, b.seasonLabel) || b.season}${b.kind === 'branded' ? (b.branded ? ' · Branded' : ' · Branded · preview') : ''}${b.past && b.role === 'admin' ? ' · you ran it' : ''}</span>
+            <span class="list-meta">${eventLine(b.event, b.seasonLabel) || b.season}${b.kind === 'branded' ? (b.branded ? ' · Branded' : ' · Branded · preview') : ''}${b.practice ? ' · Practice' : b.past && b.role === 'admin' ? ' · you ran it' : ''}</span>
             <span class="board-status" data-status-for="${b.id}">${b.past
               ? html`<span class="status is-final">Final</span>`
               : html`<span class="status is-quiet">Loading…</span>`}</span>
@@ -202,7 +211,16 @@ function nextName(name) {
   return `${name} ${y + 1}`.slice(0, 60);
 }
 
-export function onAction(action, el) {
+export async function onAction(action, el, ctx) {
+  if (action === 'practice') {
+    if (el) el.disabled = true;
+    try {
+      const r = await api('/admin/boards/practice', { method: 'POST' });
+      toast(r.existing ? 'Here’s your practice board.' : 'Practice board ready: last season’s game, made-up names.');
+      ctx.go(`/b/${r.board.id}`);
+    } finally { if (el) el.disabled = false; }
+    return;
+  }
   if (action === 'new-board') {
     const preset = el && el.dataset.event;
     const mine = boards.filter((b) => b.role === 'admin');

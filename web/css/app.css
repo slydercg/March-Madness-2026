@@ -969,3 +969,46 @@ a.pay-chip:hover { border-color: var(--accent); }
 .brand-prizes { display: grid; gap: var(--s2); }
 .brand-prize { display: grid; grid-template-columns: minmax(7rem, 1fr) 2fr; gap: var(--s2); align-items: center; }
 .brand-prize .muted { font-size: var(--fs-sm); }
+
+/* ── Practice boards, chat and the side pot ─────────────────────────────── */
+.banner-practice { border-left: 4px solid var(--accent); background: var(--accent-soft); color: var(--ink); }
+.practice-line { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; justify-content: center; margin-top: var(--s4); }
+
+.chat { display: grid; gap: var(--s4); }
+.chat-form { display: grid; gap: var(--s3); }
+.chat-fields { display: grid; gap: var(--s2); }
+.chat-fields .field { margin: 0; }
+.chat-body-field textarea { resize: vertical; min-height: 2.75rem; }
+.chat-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.chat-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.chat-item { padding: var(--s3) 0; border-bottom: 1px solid var(--line); display: grid; gap: var(--s1); }
+.chat-item.is-hidden { opacity: 0.55; }
+.chat-item.is-hidden .chat-text { text-decoration: line-through; }
+.chat-meta { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; font-size: 0.8125rem; color: var(--ink-3); }
+.chat-meta .btn { margin-left: auto; }
+.chat-author { color: var(--ink); font-size: 0.9375rem; }
+.chat-org { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 1px 7px; }
+.chat-hidden { font-size: 0.75rem; color: var(--warn); }
+.chat-text { margin: 0; font-size: 0.9375rem; overflow-wrap: anywhere; }
+@media (min-width: 560px) { .chat-fields { grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); align-items: start; } }
+
+.sidepot { display: grid; gap: var(--s3); }
+.sidepot-fields { display: grid; gap: var(--s2); align-items: end; }
+.sidepot-fields .field { margin: 0; }
+.sidepot-fields .btn { justify-self: start; }
+@media (min-width: 560px) { .sidepot-fields { grid-template-columns: minmax(0, 1fr) 8rem auto; } }
+.taken-num { display: inline-block; min-width: 2ch; padding: 0 6px; margin: 0 2px 2px 0; border-radius: 6px; background: var(--surface-2); color: var(--ink-2); font-size: 0.8125rem; line-height: 1.6; }
+.taken-num.is-mine { background: var(--accent); color: #fff; }
+.sidepot-lead { margin: 0; font-size: 1rem; }
+.sidepot-lead.is-final { color: var(--money); }
+.sidepot-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.sidepot-list li { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) 0; border-bottom: 1px solid var(--line); font-size: 0.9375rem; }
+.sidepot-list li:last-child { border-bottom: 0; }
+.sidepot-list li .fine { margin-left: auto; }
+.sidepot-list li .btn { margin-left: auto; }
+.sidepot-list li.is-leader { font-weight: 700; }
+.sidepot-list li.is-leader .sidepot-num { background: var(--money); color: #fff; }
+.sidepot-list li.is-mine .sidepot-num { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sidepot-num { display: inline-grid; place-items: center; min-width: 2.5rem; padding: 2px 6px; border-radius: 8px; background: var(--surface-2); font-weight: 700; }
+.sidepot-set { border: 0; padding: 0; margin: 0; display: grid; gap: var(--s3); }
+.guess-list summary { cursor: pointer; }
