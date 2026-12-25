@@ -39,7 +39,7 @@ export async function render({ state }) {
       ${boards.length && !current.length ? newSeasonTpl(past) : ''}
       ${admin.length ? group('Boards you run', admin) : ''}
       ${following.length ? group('Boards you’re in', following) : ''}
-      ${past.length ? pastGroup(past, !current.length) : ''}
+      ${past.length ? pastGroup(past) : ''}
       ${comingUp(coming, boards)}
       ${practiceLine()}
     </section>`;
@@ -86,11 +86,12 @@ function newSeasonTpl(past) {
 
 // Finished pools, collapsed unless they are all there is. Each stays viewable, and its
 // share link keeps working, so results and winnings can be checked at any time.
-function pastGroup(list, open) {
+function pastGroup(list) {
   return html`
-    <details class="past-pools" ${open ? 'open' : ''}>
+    <details class="past-pools" open>
       <summary class="list-label">Past pools <span class="label-aside"><span class="num">${list.length}</span>
         <span class="when-closed">· Show</span><span class="when-open">· Hide</span></span></summary>
+      <p class="hint">Finished boards stay here with their results. Open one for the full standings, the activity log and the keepsakes.</p>
       ${rows(list)}
     </details>`;
 }
@@ -164,7 +165,15 @@ function statusTpl(b, view) {
     final: html`<span class="status is-final">Final</span>`,
   }[s.key];
   let money_ = '';
-  if (b.role === 'admin') {
+  if (b.past) {
+    // A finished pool: who came out on top, and what the viewer's own name took home.
+    const top = (view.leaderboard || [])[0];
+    const nm = b.role === 'admin' ? '' : (localStorage.getItem('find:' + b.id) || '');
+    const w = nm ? winningsFor(view, nm) : null;
+    money_ = html`<span class="status-money">${top
+      ? html`Top winner <b>${top.name}</b> · <b class="num prize">${money(top.total)}</b>${(view.leaderboard || []).length > 1 ? html` · <span class="num">${view.leaderboard.length}</span> winners` : ''}`
+      : 'No payouts were won'}${w && w.total ? html` · you won <b class="num prize">${money(w.total)}</b>` : ''}</span>`;
+  } else if (b.role === 'admin') {
     money_ = html`<span class="status-money">${money(view.totals.paid)} of ${money(view.totals.pool)} paid</span>`;
   } else {
     const nm = localStorage.getItem('find:' + b.id) || '';
