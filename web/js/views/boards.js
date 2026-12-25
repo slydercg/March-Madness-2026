@@ -168,6 +168,19 @@ function statusTpl(b, view) {
 }
 
 export function mounted() {
+  const again = sessionStorage.getItem('newBoardFrom');
+  if (again) {
+    sessionStorage.removeItem('newBoardFrom');
+    onAction('new-board', null);
+    const sel = document.querySelector('select[name="template"]');
+    if (sel && [...sel.options].some((o) => o.value === again)) {
+      sel.value = again;
+      onChange(sel);
+      const name = document.querySelector('form[data-form="new-board"] input[name="name"]');
+      const src = boards.find((b) => b.id === again);
+      if (name && src) { name.value = nextName(src.name); name.select(); }
+    }
+  }
   boards.slice(0, MAX_STATUS).forEach(async (b) => {
     const el = document.querySelector(`[data-status-for="${b.id}"]`);
     if (!el) return;
@@ -179,6 +192,14 @@ export function mounted() {
       mount(el, html`<span class="status is-quiet">Status unavailable right now</span>`);
     }
   });
+}
+
+// "Boosters 2026" → "Boosters 2027"; otherwise append the coming year.
+function nextName(name) {
+  const y = new Date().getFullYear();
+  const m = /^(.*?)(\d{4})(\D*)$/.exec(name);
+  if (m) return `${m[1]}${Number(m[2]) + 1}${m[3]}`.slice(0, 60);
+  return `${name} ${y + 1}`.slice(0, 60);
 }
 
 export function onAction(action, el) {
@@ -203,7 +224,7 @@ export function onAction(action, el) {
         ${eventList().length ? html`<label class="field"><span>Event</span>${eventSelect({ id: 'new-board-event', selected: preset || undefined, action: 'new-event' })}</label>` : ''}
         <div id="new-board-game">${gamePicker(preset)}</div>
         <p class="hint" id="new-board-hint">${mine.length
-          ? 'Starting from a board copies its names, team color, sponsor and payment setup, and its payouts when the event is the same. Numbers are drawn fresh and nobody is marked paid.'
+          ? 'Starting from a board copies its names, look, payment setup, house rules and claim settings, and its payouts when the event is the same. Numbers are drawn fresh and nobody is marked paid.'
           : 'You’ll be the admin. Names, numbers and payouts can change until the first game starts.'}</p>
         <button class="btn btn-primary btn-block" type="submit">Create board</button>
       </form>`);

@@ -256,13 +256,17 @@ export function createBoardStore(db, tournament) {
         assertNameFree([userId], name);
         const id = uuid();
         const t = now().toISOString();
+        // House rules and claim settings carry over too (the rules photo stays with the old board).
         db.prepare(`INSERT INTO boards (id, name, season, event, game_id, grid, win_digits, lose_digits, payouts,
-                      team_color, theme, sponsor_name, sponsor_url, square_price, pay_handles, kind, brand, created_by, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+                      team_color, theme, sponsor_name, sponsor_url, square_price, pay_handles, kind, brand,
+                      rules_text, rules_url, hide_names, claims_close_min, created_by, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
           .run(id, name, season, event.id, event.singleGame ? gameId : null, JSON.stringify(grid), JSON.stringify(payouts),
             from?.teamColor || null, from?.theme && from.theme !== 'auto' ? from.theme : null, sponsorName, from?.sponsor?.url || null,
             branded ? 0 : (from?.squarePrice || 0), !branded && from?.payHandles ? JSON.stringify(from.payHandles) : null,
-            branded ? 'branded' : null, brand, userId, t, t);
+            branded ? 'branded' : null, brand,
+            from?.rules?.text || null, from?.rules?.url || null, from?.hideNames && from.hideNames !== 'never' ? from.hideNames : null, from?.claimsCloseMin || 0,
+            userId, t, t);
         db.prepare('INSERT INTO board_admins (board_id, user_id, added_at) VALUES (?, ?, ?)').run(id, userId, t);
         audit(id, userId, 'board.create', { name, event: event.id, ...(branded && { kind: 'branded' }), ...(from && { from: from.id, fromName: from.name }) });
         return this.get(id);

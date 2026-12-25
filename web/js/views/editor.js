@@ -11,7 +11,7 @@ import { boardEvent, eventSelect, eventList, eventLine, findEvent, rememberEvent
 import { shareLink, copyText, haptic, canBuyNative, nativePrice, buyNative, finishPurchase, unfinishedPurchases } from '../native.js';
 import { refreshUser } from '../app.js';
 import { applyTeamColor } from '../color.js';
-import { parseNameList, placeNames, findDuplicates, mergeSpellings, filledCount, openCount, wontFitMessage, qrSvg, loadQr, shareMessage } from '../setup.js';
+import { parseNameList, parseGridPaste, placeNames, findDuplicates, mergeSpellings, filledCount, openCount, wontFitMessage, qrSvg, loadQr, shareMessage } from '../setup.js';
 
 export const name = 'editor';
 export const back = () => '/admin';
@@ -600,15 +600,35 @@ function printSign() {
   window.print();
 }
 
+// The live hint under the paste box: a list counts squares; a whole grid offers to replace the board.
+function pasteCount(text) {
+  const box = document.getElementById('paste-count');
+  const asGrid = document.getElementById('paste-as-grid');
+  const g = parseGridPaste(text);
+  if (g) {
+    const have = filledCount(draft.grid);
+    const nums = g.winDigits && g.loseDigits ? ' Numbers across and down found too.' : g.winDigits || g.loseDigits ? ' Numbers found on one side only (they’ll be left alone).' : '';
+    if (box) box.textContent = `Looks like a whole grid: ${g.names} name${g.names === 1 ? '' : 's'} in 10 × 10.${nums}${have ? ` Using it as the grid replaces the ${have} name${have === 1 ? '' : 's'} on the board.` : ''}`;
+    if (asGrid) { asGrid.hidden = false; asGrid.querySelector('input').checked = true; }
+    return;
+  }
+  if (asGrid) { asGrid.hidden = true; if (asGrid.querySelector('input').checked) document.querySelector('#paste-order input[value="random"]').checked = true; }
+  const n = parseNameList(text).reduce((s, e) => s + e.count, 0);
+  const open = 100 - filledCount(draft.grid);
+  if (box) box.textContent = `${n} square${n === 1 ? '' : 's'} in this list · ${open} open on the board${n > open ? ` · ${n - open} won’t fit` : ''}.`;
+}
+
 function pasteSheet() {
   const open = 100 - filledCount(draft.grid);
   openSheet('Paste a list of names', html`
     <form data-form="paste-list" class="form" novalidate>
-      <p class="sheet-text">One name per line, straight from a spreadsheet, a group text or your notes. Add <b>x3</b> after a name for someone who bought three squares. Only open squares are filled; names already on the board stay.</p>
+      <p class="sheet-text">One name per line, straight from a spreadsheet, a group text or your notes. Add <b>x3</b> after a name for someone who bought three squares. Only open squares are filled; names already on the board stay. Or paste the <b>whole 10×10 grid</b> from your sheet and the names land in the same squares.</p>
       <label class="field"><span class="sr-only">Names</span>
         <textarea id="paste-names" name="names" rows="8" placeholder="Sam Ortiz&#10;Pat Kim x3&#10;Jordan Lee" required></textarea></label>
       <p class="hint" id="paste-count" aria-live="polite">${open} open squares.</p>
-      <fieldset class="radios"><legend class="sr-only">Where names go</legend>
+      <label class="link-btn file-pick">Or choose a .csv or .tsv file<input class="visually-hidden-file" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" data-action-change="paste-file"></label>
+      <fieldset class="radios" id="paste-order"><legend class="sr-only">Where names go</legend>
+        <label class="radio" id="paste-as-grid" hidden><input type="radio" name="order" value="grid"> Use it as the whole grid: each name goes to the same square as in the sheet</label>
         <label class="radio"><input type="radio" name="order" value="random" checked> Put names in random squares</label>
         <label class="radio"><input type="radio" name="order" value="order"> Fill squares in order, left to right</label>
       </fieldset>
@@ -913,6 +933,12 @@ function tpl() {
           : html`<p class="muted">No changes yet.</p>`}
       </div>
 
+      <div class="card">
+        <h2 class="card-title">Run this pool again</h2>
+        <p class="hint">Start next season’s board from this one: the names, look, payment setup, house rules and claim settings come along. Numbers are drawn fresh and nobody is marked paid.</p>
+        <button class="btn btn-secondary btn-sm" data-action="run-again">Start a board from this one</button>
+      </div>
+
       <div class="card card-danger">
         <h2 class="card-title">Delete board</h2>
         <p class="hint">Removes the board and all its links for everyone. You must keep at least one board.</p>
@@ -1094,13 +1120,7 @@ function repaint() {
 
 export function onInput(t) {
   if (!draft) return;
-  if (t.id === 'paste-names') {
-    const n = parseNameList(t.value).reduce((s, e) => s + e.count, 0);
-    const open = 100 - filledCount(draft.grid);
-    const box = document.getElementById('paste-count');
-    if (box) box.textContent = `${n} square${n === 1 ? '' : 's'} in this list · ${open} open on the board${n > open ? ` · ${n - open} won’t fit` : ''}.`;
-    return;
-  }
+  if (t.id === 'paste-names') { pasteCount(t.value); return; }
   if (t.closest && t.closest('#look-card')) { paintLook(); return; }
   if (t.name === 'boardName') { draft.name = t.value; markDirty(); }
   else if (t.classList.contains('name-in')) { draft.grid[+t.dataset.r][+t.dataset.c] = t.value; markDirty(); updateSold(); }
@@ -1136,6 +1156,15 @@ function updateSold() {
 }
 
 export async function onChange(t, ctx) {
+  if (t.dataset.actionChange === 'paste-file') {
+    const file = t.files && t.files[0];
+    if (!file) return;
+    const text = await file.text();
+    const box = document.getElementById('paste-names');
+    if (box) { box.value = text.slice(0, 200_000); pasteCount(box.value); }
+    t.value = '';
+    return;
+  }
   if (t.dataset && t.dataset.actionChange === 'rules-image') {
     const file = t.files && t.files[0];
     if (!file) return;
@@ -1263,6 +1292,9 @@ export async function onAction(action, el, ctx) {
   } else if (action === 'goto') {
     const el2 = document.getElementById(el.dataset.target);
     if (el2) { el2.scrollIntoView({ behavior: 'smooth', block: 'start' }); el2.classList.add('is-flash'); setTimeout(() => el2.classList.remove('is-flash'), 1200); }
+  } else if (action === 'run-again') {
+    sessionStorage.setItem('newBoardFrom', data.board.id);
+    ctx.go('/boards');
   } else if (action === 'paste-list') {
     pasteSheet();
   } else if (action === 'merge') {
@@ -1348,6 +1380,22 @@ export async function onSubmit(form, el) {
     if (keep) { draft = keep; dirty = true; }
     // repaint underneath without closing the sheet
     const main = document.getElementById('view'); const sy = window.scrollY; mount(main, tpl()); window.scrollTo(0, sy);
+  }
+  if (form === 'paste-list' && f.order === 'grid') {
+    const g = parseGridPaste(f.names);
+    if (!g) { toast('That doesn’t look like a 10 × 10 grid any more.', 'error'); return; }
+    draft.grid = g.grid;
+    let nums = '';
+    const blank = (a) => a.every((d) => d === '');
+    if (g.winDigits && g.loseDigits && blank(draft.winDigits) && blank(draft.loseDigits) && !data.board.locked) {
+      draft.winDigits = g.winDigits.map(String); draft.loseDigits = g.loseDigits.map(String);
+      nums = ' Numbers filled in from the sheet.';
+    }
+    closeSheet();
+    repaint();
+    toast(`Grid replaced: ${g.names} name${g.names === 1 ? '' : 's'} placed.${nums}`);
+    await changedNow();
+    return;
   }
   if (form === 'paste-list') {
     const entries = parseNameList(f.names);
