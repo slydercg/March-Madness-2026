@@ -21,8 +21,8 @@ export const name = 'board';
 export const back = (p) => (p.shareToken ? null : '/boards');
 export const title = () => (view ? view.board.name : '');
 
-const TABS = [['board', 'Board'], ['games', 'Games'], ['money', 'Money']];
-const TAB_ICON = { board: tabIcons.grid, games: tabIcons.scores, money: tabIcons.payouts };
+const TABS = [['board', 'Board'], ['games', 'Games'], ['money', 'Money'], ['chat', 'Chat']];
+const TAB_ICON = { board: tabIcons.grid, games: tabIcons.scores, money: tabIcons.payouts, chat: tabIcons.activity };
 // Which look a board gets: its own setting, or the one that fits its sport (css/themes.css).
 const SPORT_THEME = { basketball: 'court', football: 'gridiron', baseball: 'diamond', soccer: 'pitch' };
 const THEME_NAMES = new Set(Object.values(SPORT_THEME));
@@ -96,7 +96,7 @@ function shell(state) {
   const canSave = view.role === 'link' && state.user && !(state.followed || {})[b.id];
   const saved = view.role === 'link' && state.user && !!(state.followed || {})[b.id];
   const sport = resolveTheme(b.theme, e.sport);
-  const icons = sportIcons[sport] || TAB_ICON;
+  const icons = { ...TAB_ICON, ...(sportIcons[sport] || {}) };
   return html`
     <section class="board" ${sport ? html`data-sport="${sport}"` : ''}>
       <div class="board-hero">
@@ -122,6 +122,7 @@ function shell(state) {
       ${brandLine(b)}
       </div>
       ${previewBanner(b)}
+      ${practiceBanner(b)}
       ${delayBanner()}
       ${oweBanner()}
       <div class="segmented seg-pills tabs-wide" role="tablist" aria-label="Board sections">
@@ -180,7 +181,14 @@ function drawRecord() {
 function panel() {
   if (tab === 'games') return scoresTab();
   if (tab === 'money') return moneyTab();
+  if (tab === 'chat') return chatTab();
   return boardTab();
+}
+
+// A practice board is last season's game with made-up names (docs/API.md "Practice board").
+function practiceBanner(b) {
+  if (!b.practice) return '';
+  return html`<p class="banner banner-practice"><b>Practice board.</b> Last season’s game with made-up names, so you can see a finished pool. Nothing here is real.${view.role === 'admin' ? html` Delete it from <a href="#/admin/b/${b.id}">the editor</a> whenever you like.` : ''}</p>`;
 }
 
 // ── Board: you, the game that matters now, the grid ───────────────────────
@@ -1117,6 +1125,7 @@ function resultLine(r) {
 // ── Money: totals, leaders, payouts, activity ─────────────────────────────
 function moneyTab() {
   return html`${standingsTab()}
+    ${sidePotSection()}
     <h2 class="list-label">${isBranded(view.board) ? 'Prizes' : 'Payouts'}</h2>${payoutsTab()}
     ${houseRules()}
     <h2 class="list-label">Activity log <span class="label-aside"><span class="num">${view.activity.length}</span></span></h2>${activityTab()}`;
@@ -1244,6 +1253,80 @@ function activityTab() {
     ${foot}`;
 }
 
+// ── Chat: the thread under the board (docs/API.md "Comments") ──────────────
+const POST_NAME_KEY = () => 'postName:' + view.board.id;
+function chatTab() {
+  const posts = view.posts || { items: [], total: 0 };
+  const name = localStorage.getItem(POST_NAME_KEY()) || findName || '';
+  const off = view.board.comments === false;
+  return html`
+    <section class="chat">
+      ${off ? html`<p class="hint">The organizer turned comments off for this board.</p>` : html`
+      <form class="card chat-form" data-form="post" novalidate>
+        <div class="chat-fields">
+          <label class="field"><span class="sr-only">Your name</span>
+            <input name="name" maxlength="40" required placeholder="Your name" value="${name}" autocomplete="nickname"></label>
+          <label class="field chat-body-field"><span class="sr-only">Comment</span>
+            <textarea name="body" rows="2" maxlength="500" required placeholder="${posts.items.length ? 'Say something to the group…' : 'Be the first to say something…'}"></textarea></label>
+        </div>
+        <div class="chat-actions"><span class="fine">Everyone with the link can read this. Be kind.</span>
+          <button class="btn btn-primary btn-sm" type="submit">Post</button></div>
+      </form>`}
+      ${posts.items.length ? html`
+        <ol class="chat-list">
+          ${posts.items.map((p) => html`
+            <li class="chat-item ${p.hidden ? 'is-hidden' : ''} ${p.organizer ? 'is-org' : ''}">
+              <div class="chat-meta"><b class="chat-author">${p.author}</b>${p.organizer ? html`<span class="chat-org">Organizer</span>` : ''}
+                <time class="feed-time" datetime="${p.at}">${relTime(p.at)}</time>
+                ${p.hidden ? html`<span class="chat-hidden">Hidden</span>` : view.role === 'admin' ? html`<button class="btn btn-ghost btn-sm" data-action="hide-post" data-id="${p.id}">Hide</button>` : ''}</div>
+              <p class="chat-text">${p.body.split('\n').map((line, i) => (i ? html`<br>${line}` : line))}</p>
+            </li>`)}
+        </ol>
+        ${posts.total > posts.items.filter((p) => !p.hidden).length ? html`<p class="fine">Showing the latest ${posts.items.filter((p) => !p.hidden).length} of ${posts.total}.</p>` : ''}`
+        : off ? '' : html`<div class="empty"><h2>Nothing yet</h2><p>Trash talk, payout questions, where the party is. It all goes here.</p></div>`}
+    </section>`;
+}
+
+// ── Side pot: one number each, closest to the final game's total (docs/API.md "Side pot") ──
+const GUESS_KEY = () => 'sidepot:' + view.board.id;
+function sidePotSection() {
+  const sp = view.sidePot;
+  if (!sp) return '';
+  const names = view.board.namesHidden ? [] : uniqueNames();
+  const mine = (() => { try { return JSON.parse(localStorage.getItem(GUESS_KEY()) || 'null'); } catch { return null; } })();
+  const title = sp.game ? `total points in ${sp.game.title}` : 'total points in the final game';
+  const head = html`<h2 class="list-label">Side pot${sp.amount ? html` <span class="label-aside prize num">${money(sp.amount)}</span>` : ''}</h2>`;
+  if (sp.open) {
+    const taken = new Set(sp.taken);
+    return html`${head}
+      <form class="card sidepot" data-form="sidepot" novalidate>
+        <p class="hint">Pick a number nobody else has: the ${title}. Closest wins${sp.amount ? ` ${money(sp.amount)}` : ''}; a tie goes to the lower number. Numbers stay secret until the board locks.${mine ? html` <b>Your number: <span class="num">${mine.guess}</span></b> (as ${mine.name}).` : ''}</p>
+        <div class="sidepot-fields">
+          ${names.length ? html`<label class="field"><span>Your name on the board</span>
+              <select class="select" name="name" required>
+                <option value="" ${!(mine && mine.name) && !findName ? 'selected' : ''}>Pick your name</option>
+                ${names.map((n) => html`<option value="${n}" ${(mine && mine.name === n) || (!mine && isMine(n)) ? 'selected' : ''}>${n}</option>`)}
+              </select></label>`
+            : html`<label class="field"><span>Your name, as it is on the board</span><input name="name" maxlength="40" required value="${mine ? mine.name : findName}"></label>`}
+          <label class="field"><span>Total points</span><input class="num" name="guess" type="number" inputmode="numeric" min="0" max="300" step="1" required value="${mine ? mine.guess : ''}" placeholder="e.g. 47"></label>
+          <button class="btn btn-primary btn-sm" type="submit">${mine ? 'Change my number' : 'Lock in my number'}</button>
+        </div>
+        ${taken.size ? html`<p class="fine">Taken: ${[...taken].sort((a, b) => a - b).map((n) => html`<span class="taken-num num ${mine && mine.guess === n ? 'is-mine' : ''}">${n}</span>`)}</p>` : html`<p class="fine">No numbers taken yet.</p>`}
+        <p class="field-error" id="sidepot-error" role="alert" hidden></p>
+      </form>`;
+  }
+  const list = sp.guesses || [];
+  const total = sp.game && sp.game.total != null ? sp.game.total : null;
+  return html`${head}
+    <div class="card sidepot">
+      <p class="hint">${sp.final ? 'Final' : total != null ? 'So far' : 'Waiting on'}: the ${title}${total != null ? html` is <b class="num">${total}</b>` : ''}. Closest number wins${sp.amount ? ` ${money(sp.amount)}` : ''}; a tie goes to the lower number.</p>
+      ${sp.leader ? html`<p class="sidepot-lead ${sp.final ? 'is-final' : ''}"><b>${sp.leader.name}</b> ${sp.final ? 'wins' : 'leads'} with <span class="num">${sp.leader.guess}</span>${sp.leader.diff ? html` (<span class="num">${sp.leader.diff}</span> off)` : ' (exactly)'}${sp.final && sp.amount ? html` · <span class="prize num">${money(sp.amount)}</span>` : ''}${isMine(sp.leader.name) ? ' · you' : ''}</p>` : ''}
+      ${list.length ? html`<ul class="sidepot-list">
+        ${list.map((g) => html`<li class="${sp.leader && sp.leader.name === g.name ? 'is-leader' : ''} ${isMine(g.name) ? 'is-mine' : ''}"><span class="num sidepot-num">${g.guess}</span><span>${g.name}</span>${total != null ? html`<span class="fine num">${Math.abs(g.guess - total) || 'exact'}</span>` : ''}</li>`)}
+      </ul>` : html`<p class="fine">Nobody picked a number before the board locked.</p>`}
+    </div>`;
+}
+
 // ── Events ────────────────────────────────────────────────────────────────
 function repaint(ctx) {
   const main = document.getElementById('view');
@@ -1268,6 +1351,10 @@ export async function onAction(action, el, ctx) {
   else if (action === 'round') roundSheet(el.dataset.round);
   else if (action === 'clear-find') { setFind(''); repaint(ctx); }
   else if (action === 'more-activity') { showAllActivity = true; repaint(ctx); }
+  else if (action === 'hide-post') {
+    await api(`/admin/boards/${encodeURIComponent(view.board.id)}/posts/${encodeURIComponent(el.dataset.id)}`, { method: 'DELETE' });
+    view = await load(ctx.params); repaint(ctx); toast('Comment hidden.');
+  }
   else if (action === 'rules') rulesSheet();
   else if (action === 'what-if') whatIfSheet();
   else if (action === 'what-if-unit') { whatIf = { ...whatIf, unit: el.dataset.unit }; whatIfSheet(whatIf); }
@@ -1302,6 +1389,37 @@ export async function onAction(action, el, ctx) {
 
 export async function onSubmit(form, el, ctx) {
   if (form === 'score') { await submitScore(el, ctx); return; }
+  if (form === 'post') {
+    const f = Object.fromEntries(new FormData(el));
+    const body = { name: String(f.name || '').trim(), body: String(f.body || '').trim() };
+    if (body.name.length < 2) throw new Error('Add your name first.');
+    if (!body.body) throw new Error('Write something first.');
+    await api(`/boards/${encodeURIComponent(view.board.id)}/posts`, { method: 'POST', body, shareToken: shareToken || sessionStorage.getItem('shareToken') });
+    localStorage.setItem(POST_NAME_KEY(), body.name);
+    haptic('success');
+    view = await load(ctx.params); repaint(ctx);
+    return;
+  }
+  if (form === 'sidepot') {
+    const f = Object.fromEntries(new FormData(el));
+    const errBox = el.querySelector('#sidepot-error');
+    const showErr = (msg) => { if (errBox) { errBox.textContent = msg; errBox.hidden = !msg; } };
+    showErr('');
+    const body = { name: String(f.name || '').trim(), guess: Number(f.guess) };
+    if (body.name.length < 2) { showErr('Pick your name first.'); return; }
+    if (!Number.isInteger(body.guess) || body.guess < 0 || body.guess > 300) { showErr('Enter a whole number from 0 to 300.'); return; }
+    try {
+      const res = await api(`/boards/${encodeURIComponent(view.board.id)}/side-pot`, { method: 'POST', body, shareToken: shareToken || sessionStorage.getItem('shareToken') });
+      localStorage.setItem(GUESS_KEY(), JSON.stringify(res.guess));
+      if (!findName) setFind(res.guess.name);
+      haptic('success');
+      toast(`You’re in with ${res.guess.guess}.`);
+      view = await load(ctx.params); repaint(ctx);
+    } catch (err) {
+      showErr(errorText(err));
+    }
+    return;
+  }
   if (form === 'request') {
     const f = Object.fromEntries(new FormData(el));
     const body = { name: String(f.name || '').trim(), count: Number(f.count) || 0 };

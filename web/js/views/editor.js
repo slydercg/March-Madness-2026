@@ -56,6 +56,7 @@ async function load(id) {
     payments: res.payments || null,
     sponsorStats: res.sponsorStats || null,
     importQuota: res.importQuota || null,
+    sidePotGuesses: res.sidePotGuesses || [],
     requests: res.requests || { pending: [], recent: [] },
   };
   resetDraft();
@@ -748,6 +749,8 @@ function claimsCard() {
   const b = data.board;
   const hide = b.hideNames || 'never';
   const close = b.claimsCloseMin || 0;
+  const sp = b.sidePot;
+  const guesses = data.sidePotGuesses || [];
   const word = sw();
   return html`
     <form class="card" data-form="claims" id="claims-card" novalidate>
@@ -761,6 +764,17 @@ function claimsCard() {
       <label class="field"><span>Stop taking square requests</span>
         <select name="claimsCloseMin">${CLOSE_OPTIONS.map(([m, l]) => html`<option value="${m}" ${close === m ? 'selected' : ''}>${m === 0 ? `At ${word}` : `${l} ${word}`}</option>`)}</select></label>
       <p class="hint">Gives you time to place the last names, draw the numbers and collect before the game. You can still edit the board yourself until ${word}.</p>
+      <label class="switch"><input type="checkbox" name="comments" ${b.comments !== false ? 'checked' : ''}><span class="switch-ui" aria-hidden="true"></span>
+        <span><b>Comments</b><span class="muted"> · a Chat tab on the board for everyone with the link. You can hide any comment from the board page.</span></span></label>
+      <fieldset class="sidepot-set"><legend class="field-legend">Side pot</legend>
+        <label class="switch"><input type="checkbox" name="sidePotOn" ${sp && sp.enabled ? 'checked' : ''}><span class="switch-ui" aria-hidden="true"></span>
+          <span><b>Everyone picks a number</b><span class="muted"> · total points in the final game, no two people the same. Closest wins; a tie goes to the lower number. Picks stay secret until ${word}.</span></span></label>
+        <label class="field field-inline"><span>Side pot pays</span><span class="money-in"><span class="prefix">$</span><input class="num" name="sidePotAmount" type="number" inputmode="numeric" min="0" max="10000" step="1" value="${sp && sp.amount ? sp.amount : ''}" placeholder="0"></span></label>
+        ${guesses.length ? html`<p class="hint">${guesses.length} ${guesses.length === 1 ? 'person has' : 'people have'} picked: ${guesses.map((g) => html`<span class="taken-num num" title="${g.name}">${g.guess}</span>`)}</p>
+          <details class="guess-list"><summary class="fine">Who picked what</summary>
+            <ul class="sidepot-list">${guesses.map((g) => html`<li><span class="num sidepot-num">${g.guess}</span><span>${g.name}</span><button class="btn btn-ghost btn-sm" type="button" data-action="sidepot-remove" data-name="${g.name}">Remove</button></li>`)}</ul>
+          </details>` : sp && sp.enabled ? html`<p class="hint">Nobody has picked a number yet. People pick on the board’s Money tab.</p>` : ''}
+      </fieldset>
       <p class="field-error" id="claims-error" role="alert" hidden></p>
       <button class="btn btn-secondary btn-sm" type="submit">Save settings</button>
     </form>`;
@@ -795,6 +809,7 @@ function tpl() {
         ? html`<p class="banner banner-strong">Locked at ${sw()}${b.tipoff ? ` (${fmtDayLong(b.tipoff)})` : ''}. Names, numbers and payouts can no longer change.</p>`
         : html`<p class="banner">You can edit until ${sw()}${b.tipoff ? html`: ${fmtDayLong(b.tipoff)}, ${fmtTime(b.tipoff)}` : ''}. After that the board locks for everyone, including admins.</p>`}
 
+      ${data.board.practice ? html`<p class="banner banner-practice"><b>Practice board.</b> Last season’s game with made-up names, so you can see how a finished pool looks and works. Nothing here is real. When you’re done, delete it at the bottom of this page and set up your own board.</p>` : ''}
       ${branded() && !data.board.branded ? html`<p class="banner banner-preview">Preview board. Everyone who opens it sees a “Preview” notice until you activate it (see Branded board below).</p>` : ''}
 
       ${locked() ? '' : setupCard()}
@@ -1347,6 +1362,9 @@ export async function onAction(action, el, ctx) {
     await load(id);
     repaint();
     toast('Request declined.');
+  } else if (action === 'sidepot-remove') {
+    await api(`/admin/boards/${data.board.id}/side-pot/${encodeURIComponent(el.dataset.name)}`, { method: 'DELETE' });
+    await reload(); toast(`${el.dataset.name}’s number removed.`);
   } else if (action === 'remove-rules-image') {
     await api(`/admin/boards/${data.board.id}/rules-image`, { method: 'DELETE' });
     await reload();
@@ -1448,7 +1466,8 @@ export async function onSubmit(form, el) {
       if (url && !/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) url = 'https://' + url;
       body = { rulesText: String(f.rulesText || ''), rulesUrl: url || null };
     } else {
-      body = { hideNames: f.hideNames || 'never', claimsCloseMin: Number(f.claimsCloseMin) || 0 };
+      body = { hideNames: f.hideNames || 'never', claimsCloseMin: Number(f.claimsCloseMin) || 0,
+        comments: !!f.comments, sidePot: f.sidePotOn ? { enabled: true, amount: Math.max(0, Math.min(10000, Math.round(Number(f.sidePotAmount) || 0))) } : null };
     }
     try {
       await api(`/admin/boards/${data.board.id}/settings`, { method: 'PATCH', body });

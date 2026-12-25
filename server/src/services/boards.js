@@ -11,6 +11,7 @@ import { bad, conflict, forbidden, notFound, locked, HttpError } from '../securi
 import { emptyGrid } from './pool.js';
 import { getEvent, EVENT_IDS, DEFAULT_EVENT } from './events.js';
 import { cleanName } from './boardImport.js';
+import { SidePotSetting } from './community.js';
 
 export const MAX_ADMINS = 2;
 
@@ -96,6 +97,8 @@ export const RulesUrl = SponsorUrl.nullable();
 export const Settings = z.object({
   rulesText: RulesText.optional(), rulesUrl: RulesUrl.optional(),
   hideNames: HideNames.optional(), claimsCloseMin: ClaimsCloseMin.optional(),
+  sidePot: SidePotSetting.nullable().optional(), // docs/API.md "Side pot"
+  comments: z.boolean().optional(),              // the thread under the board, on by default
 }).strict();
 // Scores entered by hand (docs/API.md "Scores"): cumulative scores at the end of each period,
 // in order, never going down; `final` when the game is over.
@@ -159,6 +162,9 @@ export function hydrate(row) {
     hideNames: HIDE_NAMES.includes(row.hide_names) ? row.hide_names : 'never',
     claimsCloseMin: row.claims_close_min || 0,
     scoreOverrides: row.score_overrides ? JSON.parse(row.score_overrides) : {},
+    practice: Boolean(row.practice_at),
+    sidePot: row.side_pot ? JSON.parse(row.side_pot) : null,
+    comments: !row.comments_off_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -167,6 +173,7 @@ export function hydrate(row) {
 export function createBoardStore(db, tournament) {
   const q = {
     board: db.prepare('SELECT * FROM boards WHERE id = ?'),
+    practiceOf: db.prepare(`SELECT b.* FROM boards b JOIN board_admins a ON a.board_id = b.id WHERE a.user_id = ? AND b.practice_at IS NOT NULL ORDER BY b.created_at LIMIT 1`),
     isAdmin: db.prepare('SELECT 1 FROM board_admins WHERE board_id = ? AND user_id = ?'),
     isFollower: db.prepare('SELECT 1 FROM board_followers WHERE board_id = ? AND user_id = ?'),
     adminCount: db.prepare('SELECT COUNT(*) AS n FROM board_admins WHERE board_id = ?'),
@@ -273,6 +280,23 @@ export function createBoardStore(db, tournament) {
       });
     },
 
+    // A practice board (docs/API.md "Practice board"): last season's Super Bowl, every square
+    // filled with made-up names (and the organizer's own on four), numbers drawn, default payouts,
+    // a price per square with most squares paid. One per admin; it never counts as their one board.
+    practiceOf(userId) { const r = q.practiceOf.get(userId); return r ? hydrate(r) : null; },
+    createPractice(userId, { grid, winDigits, loseDigits, season, rulesText }) {
+      let name = 'Practice board';
+      for (let n = 2; q.nameTakenFor.get(userId, name, ''); n++) name = `Practice board ${n}`;
+      const b = this.create(userId, name, 'superbowl'); // its own transaction
+      const paid = grid.map((row, r) => row.map((_, c) => (r * 7 + c * 3) % 10 < 7)); // ~70% paid, spread around
+      db.prepare(`UPDATE boards SET season = ?, practice_at = ?, win_digits = ?, lose_digits = ?, square_price = 20, paid_squares = ?,
+                    pay_handles = ?, rules_text = ?, grid = ? WHERE id = ?`)
+        .run(season, now().toISOString(), JSON.stringify(winDigits), JSON.stringify(loseDigits), serializePaid(paid),
+          JSON.stringify({ venmo: 'practice-pool' }), rulesText, JSON.stringify(grid), b.id);
+      audit(b.id, userId, 'board.digits_drawn', {});
+      return this.get(b.id);
+    },
+
     // The business's offer, prizes and link. Cosmetic, so allowed after the board locks.
     updateBrand(board, userId, patch) {
       if (board.kind !== 'branded') throw bad('Only a branded board has a brand.');
@@ -362,13 +386,18 @@ export function createBoardStore(db, tournament) {
         rulesUrl: patch.rulesUrl !== undefined ? patch.rulesUrl : board.rules.url,
         hideNames: patch.hideNames !== undefined ? patch.hideNames : board.hideNames,
         claimsCloseMin: patch.claimsCloseMin !== undefined ? patch.claimsCloseMin : board.claimsCloseMin,
+        sidePot: patch.sidePot !== undefined ? patch.sidePot : board.sidePot,
+        comments: patch.comments !== undefined ? patch.comments : board.comments,
       };
-      db.prepare('UPDATE boards SET rules_text = ?, rules_url = ?, hide_names = ?, claims_close_min = ?, updated_at = ? WHERE id = ?')
-        .run(next.rulesText || null, next.rulesUrl || null, next.hideNames === 'never' ? null : next.hideNames, next.claimsCloseMin, now().toISOString(), board.id);
+      db.prepare('UPDATE boards SET rules_text = ?, rules_url = ?, hide_names = ?, claims_close_min = ?, side_pot = ?, comments_off_at = ?, updated_at = ? WHERE id = ?')
+        .run(next.rulesText || null, next.rulesUrl || null, next.hideNames === 'never' ? null : next.hideNames, next.claimsCloseMin,
+          next.sidePot ? JSON.stringify(next.sidePot) : null, next.comments ? null : now().toISOString(),
+          now().toISOString(), board.id);
       const rules = ['rulesText', 'rulesUrl'].filter(k => patch[k] !== undefined && patch[k] !== (k === 'rulesText' ? board.rules.text : board.rules.url));
-      const settings = ['hideNames', 'claimsCloseMin'].filter(k => patch[k] !== undefined && patch[k] !== board[k]);
+      const settings = ['hideNames', 'claimsCloseMin', 'comments'].filter(k => patch[k] !== undefined && patch[k] !== board[k]);
+      if (patch.sidePot !== undefined && JSON.stringify(patch.sidePot) !== JSON.stringify(board.sidePot)) settings.push('sidePot');
       if (rules.length) audit(board.id, userId, 'board.rules_changed', { fields: rules });
-      if (settings.length) audit(board.id, userId, 'board.settings_changed', { fields: settings, hideNames: next.hideNames, claimsCloseMin: next.claimsCloseMin });
+      if (settings.length) audit(board.id, userId, 'board.settings_changed', { fields: settings, hideNames: next.hideNames, claimsCloseMin: next.claimsCloseMin, sidePot: next.sidePot, comments: next.comments });
       return this.get(board.id);
     },
 
@@ -456,8 +485,9 @@ export function createBoardStore(db, tournament) {
 
     remove(board, userId) {
       tx(db, () => {
-        // An admin must keep at least one board — check every admin of this board.
-        for (const a of this.admins(board.id)) {
+        // An admin must keep at least one board — check every admin of this board. A practice
+        // board is the exception: it exists to be thrown away.
+        for (const a of board.practice ? [] : this.admins(board.id)) {
           if (q.boardsOfAdmin.get(a.id).n <= 1) {
             throw conflict(a.id === userId
               ? 'This is your only board. Admins need at least one board — rename or reset it instead.'

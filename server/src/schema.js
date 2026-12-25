@@ -279,6 +279,35 @@ export const MIGRATIONS = [
   );
   CREATE INDEX link_requests_org ON link_requests(organizer_hash, created_at);
   `,
+  // v19: the social layer (docs/API.md "Comments", "Side pot", "Practice board"). board_posts is
+  // the thread under a board (hidden_at set by the organizer instead of deleting); side_guesses
+  // holds one number per name per board, unique per board; practice_at marks a practice board.
+  `
+  ALTER TABLE boards ADD COLUMN practice_at TEXT;
+  ALTER TABLE boards ADD COLUMN side_pot TEXT;
+  ALTER TABLE boards ADD COLUMN comments_off_at TEXT;
+  CREATE TABLE board_posts (
+    id TEXT PRIMARY KEY,
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    user_id TEXT,
+    author TEXT NOT NULL,
+    body TEXT NOT NULL,
+    organizer INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    hidden_at TEXT
+  );
+  CREATE INDEX board_posts_board ON board_posts(board_id, created_at);
+  CREATE TABLE side_guesses (
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    name_key TEXT NOT NULL,
+    name TEXT NOT NULL,
+    guess INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (board_id, name_key)
+  );
+  CREATE UNIQUE INDEX side_guesses_number ON side_guesses(board_id, guess);
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,

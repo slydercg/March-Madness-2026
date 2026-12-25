@@ -96,6 +96,8 @@ Board views include `board.squarePrice`, `board.payHandles` and `board.paid` (10
 | GET | `/share/view` | `X-Share-Token` only (no auth needed). Returns `BoardView` with `role:"link"` |
 | POST | `/boards/:id/follow` | auth + `X-Share-Token` → save to "My boards" |
 | DELETE | `/boards/:id/follow` | auth |
+| POST | `/boards/:id/posts` | Same access as requests. Body `{name (2–40), body (1–500)}`. A comment under the board (see "Comments"); works before and after the lock. 400 when the organizer turned comments off; 409 past 500 posts on the board; rate limited 20 per IP per 15 minutes. Returns `201 {post: {id, author, body, at, organizer, hidden:false}}`. |
+| POST | `/boards/:id/side-pot` | Same access as requests. Body `{name (2–40), guess (0–300 int)}`. One number per name for the side pot (see "Side pot"): `name` must be on the grid (case-insensitive) → 400 otherwise; a number someone else holds → 409 (`fields.guess: "Taken"`); your own name's guess can be changed until the lock → 423 after. 400 when the board has no side pot. Rate limited 10 per IP per 15 minutes. Returns `201 {guess: {name, guess}, taken: [numbers]}`. |
 | POST | `/boards/:id/requests` | `X-Share-Token` for that board **or** auth as a follower/admin. Body `{name (2–40), count (1–25), contact? (≤80), note? (≤200)}`. "Put me down for N squares" without an account. 423 once the board is locked; 400 when fewer squares are open than asked for (message says how many); 409 past 200 pending requests on the board; rate limited 10 per IP per 15 minutes. Returns `201 {request:{id,name,count,createdAt}, amount, pay:{squarePrice, payHandles}, open}` so the client can show what to pay and where. Admins are pushed "Square request". |
 
 `BoardSummary` = `{ id, name, season, role:"admin"|"viewer", locked, past, updatedAt }`
@@ -120,6 +122,12 @@ Board views include `board.squarePrice`, `board.payHandles` and `board.paid` (10
 
 Also on `board`: `rules: {text, url, image}` (the organizer's house rules; `image` is a `/media/…` path), `hideNames` (`never`|`drawn`|`lock`), `claimsCloseMin`, `claimsCloseAt` (ISO or null) and `claimsOpen`. When names are hidden for this viewer (`namesHidden: true`), `grid` holds empty strings and `taken` is a 10×10 boolean grid; admins always get the names.
 
+Also on `board`: `practice` (a practice board, see below) and `comments` (false when the organizer turned the thread off).
+
+**Comments.** `posts` = `{items: [{id, author, body, at, organizer, hidden}], total}`: the newest 50 comments under the board, newest first, for everyone who can see it. `organizer` marks posts made by a board admin while signed in. Participants never receive hidden posts (`total` counts only visible ones); admins receive them flagged `hidden: true` so they can see what they removed. With comments off, `posts` is `{items: [], total: 0}`.
+
+**Side pot.** `sidePot` is `null` unless the organizer turned it on, else `{amount, open, count, taken: [numbers], game: {id, title, status, total}|null, guesses?: [{name, guess}], leader: {name, guess, diff}|null, final}`. Everyone picks a number nobody else has: the total points in the final game (`game` is the only game of a single-game event, or the last round's game of a tournament; `total` is the live or final score total, `null` before kickoff). Until the board locks (`open: true`) participants see only which numbers are `taken`, never who holds them; admins see `guesses` at all times, and everyone does once the board is locked. `leader` is the closest guess to `total` (a tie goes to the lower number), `final` once the game is over. Guesses are kept when the side pot is turned off and come back if it is turned on again.
+
 **Activity log.** `activity` is public to everyone who can see the board. It lists results and live leads, plus these audit entries: board created, numbers drawn at random, numbers typed in by hand (`type: "override"`), names added/removed/changed per square (`request.placed` and grid edits, with a per-name summary; names are withheld while hidden), payout changes, payment-record updates, house-rules and setting changes, event/game switches, hand-entered scores, and the lock. Share links, co-admins, look and brand changes never appear. Admins see the actor's display name; everyone else sees "The organizer". Audit rows are insert-only.
 
 `PayoutConfig` = `{ "rounds": { "0": {"enabled":true,"amount":10}, ... "6": {...} }, "rules"?: { "reverse"?: {"enabled", "percent": 1..100}, "touching"?: {"enabled", "percent": 1..100} } }`
@@ -133,11 +141,14 @@ Games per round used for pool totals: `{0:4,1:32,2:16,3:8,4:4,5:2,6:1}`.
 |---|---|---|---|
 | GET | `/admin/boards` | – | `{boards:[BoardSummary & {admins:[{id,displayName,email}], shareLinks:n}]}` |
 | POST | `/admin/boards` | `{name, event?, gameId?, templateId?, kind?: 'pool'\|'branded', business?}` | creates board for current season; caller becomes admin. The event (or `gameId`) must not have started → `423 locked`. Name unique per admin (case-insensitive) → 409. `templateId` (a board you admin, else 404) copies its names, team color, sponsor, square price, pay handles, house rules text and link, name visibility and request cut-off, and its payouts when the event is the same; numbers, paid marks, the rules photo and share links are never copied |
-| GET | `/admin/boards/:id` | – | full board + admins + shareLinks + audit (last 50) + `payments` + `sponsorStats` (`{impressions, taps}` for the board's "Presented by" line, `null` without a sponsor) + `requests: {pending:[SquareRequest], recent:[SquareRequest]}` (`SquareRequest` = `{id, name, count, contact, note, status: "pending"|"placed"|"declined", cells: [{r,c}]|null, createdAt, resolvedAt}`; recent = last 20 handled, pruned after 90 days) |
+| POST | `/admin/boards/practice` | – | A practice board (below): `201 {board: BoardSummary}`, or `200 {board, existing: true}` when the caller already has one. |
+| GET | `/admin/boards/:id` | – | full board + admins + shareLinks + audit (last 50) + `payments` + `sidePotGuesses: [{name, guess}]` (empty unless the side pot is on) + `sponsorStats` (`{impressions, taps}` for the board's "Presented by" line, `null` without a sponsor) + `requests: {pending:[SquareRequest], recent:[SquareRequest]}` (`SquareRequest` = `{id, name, count, contact, note, status: "pending"|"placed"|"declined", cells: [{r,c}]|null, createdAt, resolvedAt}`; recent = last 20 handled, pruned after 90 days) |
 | PATCH | `/admin/boards/:id` | any of `{name, grid, winDigits, loseDigits, payouts}` | 423 after tipoff |
 | POST | `/admin/boards/:id/randomize-digits` | – | server CSPRNG shuffle of both axes; 423 after tipoff |
 | PATCH | `/admin/boards/:id/look` | any of `{teamColor: "#rrggbb"\|null, sponsor: {name, url?: "https://…"\|null}\|null}` | `{board}`. Cosmetic, so allowed after tipoff. Sponsor URLs must be https. |
-| PATCH | `/admin/boards/:id/settings` | `{rulesText? (≤2000), rulesUrl? (https url or null), hideNames? ("never"\|"drawn"\|"lock"), claimsCloseMin? (0–10080)}` | House rules and claim settings. Allowed after the lock; changes are on the public activity log. `claimsCloseMin` closes `POST /boards/:id/requests` that many minutes before kickoff (423 "closed square requests"); admins can still edit until kickoff. |
+| PATCH | `/admin/boards/:id/settings` | `{rulesText? (≤2000), rulesUrl? (https url or null), hideNames? ("never"\|"drawn"\|"lock"), claimsCloseMin? (0–10080), sidePot? ({enabled, amount: 0–10000}\|null), comments? (boolean)}` | House rules, claim settings, the side pot and the comment thread. Allowed after the lock; changes are on the public activity log. `claimsCloseMin` closes `POST /boards/:id/requests` that many minutes before kickoff (423 "closed square requests"); admins can still edit until kickoff. |
+| DELETE | `/admin/boards/:id/posts/:postId` | – | Hides a comment (kept, flagged for admins). 404 if already hidden. `{post}` |
+| DELETE | `/admin/boards/:id/side-pot/:name` | – | Drops that name's side-pot number (URL-encoded, case-insensitive). `{ok, taken}` |
 | POST | `/admin/boards/:id/rules-image` | multipart `image` (JPEG/PNG/WebP ≤ 2 MB) | A photo of the rules sheet, served at `board.rules.image`. |
 | DELETE | `/admin/boards/:id/rules-image` | | |
 | PUT | `/admin/boards/:id/scores/:gameId` | `{ periods: [{home, away}], final, note? }` | Scores by hand (below). Only once the game has kicked off. |
@@ -172,6 +183,17 @@ single score (field goal, touchdown, safety; free throw, two, three) would land 
 Share URL format: `${PUBLIC_ORIGIN}/#/s/${token}`. SMS: client opens `sms:&body=<encoded text+url>` or the native share sheet.
 
 ---
+
+### Practice board
+
+`POST /admin/boards/practice` makes a board on **last season's Super Bowl** (the season before the
+event's current one, so the feed has a final score): every square carries a made-up name and the
+caller's own display name is on four of them; numbers are drawn; the event's default payouts; $20 a
+square with about 70% of squares marked paid; sample house rules that say what it is. It behaves
+like any other locked, finished board (results, standings, keepsakes, what-if, activity log), is
+marked `practice: true` in summaries and views, is listed under past pools, and never triggers
+"You won" pushes. One per admin: asking again returns the existing one. It does not count as the
+admin's one required board, so it can be deleted even when it is their only board.
 
 ## Events & score feeds (multi-sport)
 

@@ -256,6 +256,8 @@ export function describeAudit(a, { who = 'The organizer', hideNames = false } = 
       const parts = [];
       if (fields.includes('hideNames')) parts.push(d.hideNames === 'drawn' ? 'names hidden until the draw' : d.hideNames === 'lock' ? 'names hidden until kickoff' : 'names shown to everyone');
       if (fields.includes('claimsCloseMin')) parts.push(d.claimsCloseMin ? `square requests close ${closeWord(d.claimsCloseMin)} before kickoff` : 'square requests open until kickoff');
+      if (fields.includes('sidePot')) parts.push(d.sidePot && d.sidePot.enabled ? `side pot on${d.sidePot.amount ? ` (${money(d.sidePot.amount)})` : ''}` : 'side pot off');
+      if (fields.includes('comments')) parts.push(d.comments ? 'comments on' : 'comments off');
       return `${who} changed board settings: ${parts.join('; ') || 'see the editor'}`;
     }
     case 'score.override': return `${who} entered the score by hand${d.game ? ` for ${d.game}` : ''}`;

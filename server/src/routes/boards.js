@@ -11,16 +11,44 @@ import { EVENT_IDS, DEFAULT_EVENT, getEvent, gameOption } from '../services/even
 import { importBoardImage, sniffImageType, ImportError } from '../services/boardImport.js';
 import { createImportQuota } from '../services/importQuota.js';
 import { createRequestStore, RequestBody, openCells } from '../services/requests.js';
+import { createCommunityStore, PostBody, GuessBody, sidePotGame, sidePotStanding, practiceGrid, PRACTICE_RULES, nameKey } from '../services/community.js';
 import { locked as lockedErr } from '../security/middleware.js';
 import { EXT } from '../services/media.js';
 import { randomToken } from '../security/crypto.js';
 
 const shareUrl = token => `${config.publicOrigin}/#/s/${token}`;
 
-export function boardRoutes({ db, boards, tournament, push = null, adStats = null, importQuota = null, media = null, requests = null }) {
+export function boardRoutes({ db, boards, tournament, push = null, adStats = null, importQuota = null, media = null, requests = null, community = null }) {
   const r = express.Router();
   const importQuotaFor = () => (importQuota ??= createImportQuota(db));
   const requestsFor = () => (requests ??= createRequestStore(db));
+  const communityFor = () => (community ??= createCommunityStore(db));
+
+  // Who is looking: an admin or follower by session, or anyone holding a valid share link.
+  function viewerRole(req, board) {
+    const shareBoardId = req.get('x-share-token') ? boards.resolveShareToken(req.get('x-share-token')) : null;
+    return boards.role(req.params.id, req.user?.id) || (board && shareBoardId === board.id ? 'link' : null);
+  }
+
+  // The side pot (docs/API.md "Side pot"): one number per name, hidden from participants until
+  // the board locks (admins always see them), closest to the final game's total wins.
+  function sidePotView(board, games, locked, role) {
+    const cfg = board.sidePot;
+    if (!cfg || !cfg.enabled) return null;
+    const g = sidePotGame(games);
+    const scored = g && (g.status === 'post' || g.status === 'in') && g.home && g.away;
+    const total = scored ? (Number(g.home.score) || 0) + (Number(g.away.score) || 0) : null;
+    const guesses = communityFor().guesses(board.id).map(x => ({ name: x.name, guess: x.guess }));
+    const show = locked || role === 'admin';
+    const lead = show && total != null ? sidePotStanding(guesses, total) : null;
+    return {
+      amount: cfg.amount, open: !locked, count: guesses.length, taken: guesses.map(x => x.guess),
+      game: g ? { id: g.id, title: `${g.away?.short || 'Away'} at ${g.home?.short || 'Home'}`, status: g.status, total } : null,
+      guesses: show ? guesses : undefined,
+      leader: lead ? { name: lead.name, guess: lead.guess, diff: lead.diff } : null,
+      final: !!(g && g.status === 'post'),
+    };
+  }
 
   // Single-game boards are labelled by their game: "2026–27 CFP · First Round · Indiana at BYU",
   // "2026 NFL season · Week 16 · Texans at Eagles", "2026–27 college bowls · Pop-Tarts Bowl · …".
@@ -56,7 +84,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
     return {
       id: b.id, name: b.name, season: b.season, event: b.event, seasonLabel: await labelOf(b),
       role, locked: l.locked, tipoff: l.tipoff, past: isPast(b, l.locked, t), updatedAt: b.updatedAt,
-      kind: b.kind, branded: b.branded, theme: b.theme, sport: getEvent(b.event).sport,
+      kind: b.kind, branded: b.branded, theme: b.theme, sport: getEvent(b.event).sport, practice: b.practice,
     };
   }
 
@@ -109,9 +137,15 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
         // Payment tracking: price, how to pay, and which squares are ticked off. Balances
         // per person are computed client-side for the name the viewer picked as theirs.
         squarePrice: board.squarePrice, payHandles: board.payHandles, paid: board.paid,
+        // Practice boards (docs/API.md "Practice board") are last season's game with made-up names.
+        practice: board.practice,
+        comments: board.comments,
       },
       role,
       ...computed,
+      // The thread under the board (newest first; admins also see what they hid) and the side pot.
+      posts: board.comments ? communityFor().posts(board.id, { admin: role === 'admin' }) : { items: [], total: 0 },
+      sidePot: sidePotView(board, t.games, locked, role),
       // The activity log is public to everyone on the board: every name added or removed, the
       // draw, payout changes and hand-entered scores, with their times. It can't be edited.
       activity: buildActivity(computed.results, auditRows, tipoff, now().getTime(), event.startWord, { role, hideNames: hidden }),
@@ -229,8 +263,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
   // when fewer squares are open than asked for.
   r.post('/boards/:id/requests', limiters.request, async (req, res) => {
     const board = boards.get(req.params.id);
-    const shareBoardId = req.get('x-share-token') ? boards.resolveShareToken(req.get('x-share-token')) : null;
-    const role = boards.role(req.params.id, req.user?.id) || (board && shareBoardId === board.id ? 'link' : null);
+    const role = viewerRole(req, board);
     if (!board || !role) throw notFound('Board not found.');
     const body = validate(RequestBody, req.body);
     const l = await boards.isLocked(board);
@@ -249,6 +282,35 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
       pay: { squarePrice: board.squarePrice || 0, payHandles: board.payHandles || null },
       open: open - request.count,
     });
+  });
+
+  // Comments (docs/API.md "Comments"): anyone who can see the board can post under it, before
+  // and after the lock. The organizer hides posts one by one or turns the thread off.
+  r.post('/boards/:id/posts', limiters.post, (req, res) => {
+    const board = boards.get(req.params.id);
+    const role = viewerRole(req, board);
+    if (!board || !role) throw notFound('Board not found.');
+    if (!board.comments) throw bad('The organizer turned comments off for this board.');
+    const body = validate(PostBody, req.body);
+    const post = communityFor().addPost(board.id, body, { userId: req.user?.id || null, organizer: role === 'admin' });
+    res.status(201).json({ post });
+  });
+
+  // Side pot (docs/API.md "Side pot"): pick a number nobody else has, under a name that is on the
+  // board. Changeable until the lock; one per name.
+  r.post('/boards/:id/side-pot', limiters.sidepot, async (req, res) => {
+    const board = boards.get(req.params.id);
+    const role = viewerRole(req, board);
+    if (!board || !role) throw notFound('Board not found.');
+    if (!board.sidePot || !board.sidePot.enabled) throw bad('This board has no side pot.');
+    const body = validate(GuessBody, req.body);
+    const l = await boards.isLocked(board);
+    if (l.locked) throw lockedErr('The side pot closed when the board locked.');
+    if (!board.grid.flat().some(n => n && nameKey(n) === nameKey(body.name))) {
+      throw bad('Use the name exactly as it appears on the board.', { name: 'Not on the board' });
+    }
+    const g = communityFor().setGuess(board.id, body);
+    res.status(201).json({ guess: { name: g.name, guess: g.guess }, taken: communityFor().guesses(board.id).map(x => x.guess) });
   });
 
   r.delete('/boards/:id/follow', requireUser, (req, res) => {
@@ -287,6 +349,34 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
     res.status(201).json({ board: await summary(b, 'admin') });
   });
 
+  // A practice board (docs/API.md "Practice board"): last season's Super Bowl, full of made-up
+  // names, numbers drawn, so a new organizer can see a finished pool. One per admin; asking again
+  // returns the one they have. It never counts as the admin's one required board.
+  admin.post('/boards/practice', async (req, res) => {
+    const existing = boards.practiceOf(req.user.id);
+    if (existing) return res.json({ board: await summary(existing, 'admin'), existing: true });
+    const ev = getEvent('superbowl');
+    const digits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+    const you = String(req.user.display_name || '').trim().slice(0, 40) || null;
+    const b = boards.createPractice(req.user.id, {
+      grid: practiceGrid(you, secureShuffle), winDigits: secureShuffle(digits), loseDigits: secureShuffle(digits),
+      season: ev.currentSeason(now()) - 1, rulesText: PRACTICE_RULES,
+    });
+    res.status(201).json({ board: await summary(b, 'admin') });
+  });
+
+  // Moderation: hide a comment (it stays in the database, flagged, for the admin's own view), or
+  // drop a side-pot guess (a typo, or someone who left the pool).
+  admin.delete('/boards/:id/posts/:postId', (req, res) => {
+    const b = boards.requireAdmin(req.params.id, req.user.id);
+    res.json({ post: communityFor().hidePost(b.id, req.params.postId) });
+  });
+  admin.delete('/boards/:id/side-pot/:name', (req, res) => {
+    const b = boards.requireAdmin(req.params.id, req.user.id);
+    communityFor().removeGuess(b.id, req.params.name);
+    res.json({ ok: true, taken: communityFor().guesses(b.id).map(x => x.guess) });
+  });
+
   admin.get('/boards/:id', async (req, res) => {
     const b = boards.requireAdmin(req.params.id, req.user.id);
     const l = await boards.isLocked(b);
@@ -302,6 +392,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
       sponsorStats: b.sponsor && adStats ? adStats.totals(`sponsor:${b.id}`) : null,
       importQuota: importQuotaFor().remaining(req.user.id, b.id),
       requests: requestsFor().listFor(b.id),
+      sidePotGuesses: b.sidePot && b.sidePot.enabled ? communityFor().guesses(b.id).map(x => ({ name: x.name, guess: x.guess })) : [],
     });
   });
 
