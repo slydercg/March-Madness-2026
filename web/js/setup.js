@@ -43,6 +43,51 @@ export function parseNameList(text) {
   return out;
 }
 
+/**
+ * A whole grid pasted from a spreadsheet: at least 10 rows of at least 10 cells (tabs, or commas
+ * with optional quotes). A first row or column of the ten digits 0–9 becomes the numbers. Returns
+ * null when the text is just a list of names.
+ */
+export function parseGridPaste(text) {
+  const raw = String(text || '').replace(/\r/g, '');
+  if (!raw.trim()) return null;
+  const sep = raw.includes('\t') ? '\t' : raw.includes(',') ? ',' : null;
+  if (!sep) return null;
+  const rows = raw.split('\n').map((l) => splitRow(l, sep)).filter((r) => r.some((c) => c.trim()));
+  const wide = rows.filter((r) => r.length >= 10);
+  if (wide.length < 10) return null;
+  let block = wide.slice(0, 11);
+  const isDigits = (cells) => cells.length === 10 && new Set(cells.map((c) => c.trim())).size === 10 && cells.every((c) => /^\d$/.test(c.trim()));
+  let winDigits = null, loseDigits = null;
+  // A header row: the ten digits, possibly after a blank corner cell.
+  const first = block[0];
+  const headRow = first.length >= 11 ? first.slice(1, 11) : first.slice(0, 10);
+  if (isDigits(headRow)) { winDigits = headRow.map((c) => Number(c.trim())); block = block.slice(1); }
+  block = block.slice(0, 10);
+  if (block.length < 10) return null;
+  // A header column: the first cell of every row is a digit, ten distinct.
+  const col = block.map((r) => r[0]);
+  if (isDigits(col) && block.every((r) => r.length >= 11)) { loseDigits = col.map((c) => Number(c.trim())); block = block.map((r) => r.slice(1)); }
+  else if (winDigits && first.length >= 11 && block.every((r) => r.length >= 11)) block = block.map((r) => r.slice(1)); // blank corner + label column
+  const grid = block.map((r) => r.slice(0, 10).map((c) => cleanCell(c)));
+  const names = grid.flat().filter(Boolean).length;
+  if (!names) return null;
+  return { grid, winDigits, loseDigits, names };
+}
+
+function splitRow(line, sep) {
+  if (sep === '\t') return line.split('\t');
+  const out = []; let cur = '', q = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') { if (q && line[i + 1] === '"') { cur += '"'; i++; } else q = !q; }
+    else if (ch === ',' && !q) { out.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
 export function cleanCell(s) {
   return String(s || '').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
 }

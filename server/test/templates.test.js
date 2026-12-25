@@ -27,6 +27,7 @@ before(async () => {
   assert.equal((await call('POST', `/api/admin/boards/${srcId}/randomize-digits`, { token: admin, body: {} })).status, 200);
   assert.equal((await call('PATCH', `/api/admin/boards/${srcId}/look`, { token: admin, body: { teamColor: '#123456', sponsor: { name: 'Tony’s Pizza', url: 'https://tonys.example' } } })).status, 200);
   assert.equal((await call('PATCH', `/api/admin/boards/${srcId}/payments`, { token: admin, body: { squarePrice: 10, payHandles: { venmo: 'tam' }, squares: [{ r: 0, c: 0, paid: true }] } })).status, 200);
+  assert.equal((await call('PATCH', `/api/admin/boards/${srcId}/settings`, { token: admin, body: { rulesText: 'Reverse pays 10%.', rulesUrl: 'https://rules.example/x', hideNames: 'drawn', claimsCloseMin: 60 } })).status, 200);
   src = (await call('GET', `/api/admin/boards/${srcId}`, { token: admin })).json.board;
 });
 after(() => server.close());
@@ -53,6 +54,10 @@ test('a board made from a template copies names, payouts, look and payment setup
   assert.equal(b.winDigits, null);
   assert.equal(b.loseDigits, null);
   assert.equal(b.paid.flat().some(Boolean), false);
+  // House rules and claim settings come along; the rules photo does not.
+  assert.deepEqual(b.rules, { text: 'Reverse pays 10%.', url: 'https://rules.example/x', image: null });
+  assert.equal(b.hideNames, 'drawn');
+  assert.equal(b.claimsCloseMin, 60);
   const audit = (await call('GET', `/api/admin/boards/${b.id}`, { token: admin })).json.audit;
   assert.equal(audit.find(a => a.action === 'board.create').detail.fromName, 'Last year');
 });

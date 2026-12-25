@@ -374,6 +374,7 @@ button.list-row:disabled { cursor: default; color: var(--ink-3); }
 .choice input { margin-top: 3px; accent-color: var(--accent); }
 .choice > span { display: grid; gap: 2px; }
 .choice .muted { font-weight: 400; }
+.file-pick { display: inline-block; cursor: pointer; font-size: var(--fs-sm); }
 .rules-thumb { width: 48px; height: 48px; border-radius: var(--radius-sm); object-fit: cover; border: 1px solid var(--line); }
 /* House rules */
 .rules-card { display: grid; gap: var(--s3); }
@@ -853,6 +854,13 @@ a.pay-chip:hover { border-color: var(--accent); }
 .ledger-4 { grid-template-columns: repeat(4, 1fr); }
 .ledger-sub { font-size: var(--fs-xs); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 480px) { .ledger-4 { grid-template-columns: repeat(2, 1fr); } .ledger-4 > div:nth-child(2) { border-right: 0; } .ledger-4 > div:nth-child(-n+2) { border-bottom: 1px solid var(--line); } }
+.whatif-scores { display: grid; grid-template-columns: 1fr auto 1fr; gap: var(--s2); align-items: end; }
+.whatif-scores input { font: 700 1.5rem/1.2 var(--font-num); text-align: center; }
+.whatif-dash { padding-bottom: 12px; color: var(--ink-3); font-size: 1.25rem; }
+.whatif-out { padding: var(--s3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2, var(--surface)); }
+.whatif-line { margin: 0 0 var(--s1); font-size: var(--fs-sm); color: var(--ink-3); }
+.whatif-who { margin: 0; font-size: 1.0625rem; }
+.whatif-who .is-money { color: var(--money); }
 .near-chip { display: inline-flex; gap: 6px; align-items: baseline; }
 .near-chip b { font-weight: 600; font-family: var(--font); font-size: var(--fs-xs); }
 /* Scores by hand */

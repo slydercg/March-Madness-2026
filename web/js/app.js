@@ -36,6 +36,9 @@ const ROUTES = [
   { re: /^\/boards$/, view: boardsView },
   { re: /^\/b\/([\w-]+)$/, view: boardView, params: (m) => ({ id: m[1] }) },
   { re: /^\/s\/([\w-]+)$/, view: boardView, params: (m) => ({ shareToken: m[1] }), public: true },
+  // A shared what-if scenario: the board, then /w/<column score>-<row score>[/<unit>].
+  { re: /^\/b\/([\w-]+)\/w\/(\d{1,3})-(\d{1,3})(?:\/(q1|q2|q3|final))?$/, view: boardView, params: (m) => ({ id: m[1], whatIf: { col: +m[2], row: +m[3], unit: m[4] || null } }) },
+  { re: /^\/s\/([\w-]+)\/w\/(\d{1,3})-(\d{1,3})(?:\/(q1|q2|q3|final))?$/, view: boardView, params: (m) => ({ shareToken: m[1], whatIf: { col: +m[2], row: +m[3], unit: m[4] || null } }), public: true },
   { re: /^\/admin$/, view: adminView, admin: true },
   { re: /^\/admin\/b\/([\w-]+)$/, view: editorView, params: (m) => ({ id: m[1] }), admin: true },
   { re: /^\/admin\/b\/([\w-]+)\/payments$/, view: paymentsView, params: (m) => ({ id: m[1] }), admin: true },

@@ -12,7 +12,7 @@ import { boardEvent } from '../events.js';
 import { applyTeamColor } from '../color.js';
 import { payMethods, balanceFor } from '../pay.js';
 import { winningsFor } from '../status.js';
-import { haptic } from '../native.js';
+import { haptic, shareLink } from '../native.js';
 import { showAds, hideAds, watchImpressions } from '../ads.js';
 import { printPoster, shareWinCard, shareWinText } from '../keepsake.js';
 import { loadDigits, heatFor, heatBucket, pct, digitSummary, seasonSpan } from '../digits.js';
@@ -851,6 +851,89 @@ function gridTab() {
     <p class="fine">${gridHint(ax)}${drawn() ? html` ${drawRecord()}` : ''}${heat ? html` Odds from ${heat.total.toLocaleString('en-US')} ${heat.name} games, ${seasonSpan(heat.seasons)} (ESPN): how often each pair of last digits came up at the ${heat.unitLabel}. Past results, not a prediction.` : ''}</p>`;
 }
 
+// ── What if: type a score, see who wins ───────────────────────────────────────
+// Column score is the home (or winning) team's, row score the away (or losing) team's, as on the
+// grid. The scenario is in the sheet's URL so it can be shared and reopens the same way.
+let whatIf = null; // { col, row, unit }
+function whatIfDefaults() {
+  const lead = liveLeads()[0];
+  const sc = lead ? unitScore(lead.r, lead.g) : null;
+  const ax = axes(ev());
+  if (sc) return { col: ax.homeAway ? sc.home : Math.max(sc.home, sc.away), row: ax.homeAway ? sc.away : Math.min(sc.home, sc.away), unit: lead.r.payoutKey };
+  return { col: ev().sport === 'basketball' ? 70 : 24, row: ev().sport === 'basketball' ? 65 : 17, unit: nextUnitKey() };
+}
+function whatIfUrl(w) {
+  const base = shareToken ? `#/s/${shareToken}` : `#/b/${view.board.id}`;
+  return `${location.origin}${location.pathname}${base}/w/${w.col}-${w.row}${quarters() && w.unit ? `/${w.unit}` : ''}`;
+}
+function whatIfOutcome(w) {
+  const b = view.board, ax = axes(ev());
+  const sq = squareAt(ax.homeAway ? w.col : Math.max(w.col, w.row), ax.homeAway ? w.row : Math.min(w.col, w.row));
+  if (!sq) return null;
+  const nm = b.grid[sq.r][sq.c];
+  const holder = nm || (b.namesHidden && isTaken(sq.r, sq.c) ? 'Someone (name hidden until the draw)' : 'Nobody: that square is open');
+  const rk = quarters() ? (w.unit || 'final') : null;
+  const cfg = rk ? (b.payouts.rounds[rk] || {}) : null;
+  const unitLabel = rk ? (units().find((u) => u.key === rk)?.label || rk) : 'the game';
+  const branded = b.kind === 'branded';
+  const prize = rk ? (cfg.enabled ? (branded && b.brand?.prizes?.[rk]) || (cfg.amount ? money(cfg.amount) : null) : null) : null;
+  return { ...sq, holder, isSomeone: !!nm, unitLabel, prize, paid: rk ? !!cfg.enabled : true };
+}
+function whatIfSheet(init) {
+  whatIf = init || whatIf || whatIfDefaults();
+  const ax = axes(ev());
+  const g = (view.games || []).find((x) => x.status !== 'post') || (view.games || [])[0];
+  const colName = ax.homeAway ? teamName(g?.home) || ax.col : 'Winning team';
+  const rowName = ax.homeAway ? teamName(g?.away) || ax.row : 'Losing team';
+  const unitName = { q1: 'Q1', q2: 'Half', q3: 'Q3', final: 'Final' };
+  openSheet('What if…', html`
+    <form data-form="what-if" class="form" novalidate>
+      <p class="sheet-text">Type a score and see which square it pays. ${quarters() ? 'Pick the quarter it would end.' : ''}</p>
+      <div class="whatif-scores">
+        <label class="field"><span>${rowName}</span><input class="num" name="row" type="number" inputmode="numeric" min="0" max="200" value="${whatIf.row}"></label>
+        <span class="whatif-dash" aria-hidden="true">–</span>
+        <label class="field"><span>${colName}</span><input class="num" name="col" type="number" inputmode="numeric" min="0" max="200" value="${whatIf.col}"></label>
+      </div>
+      ${quarters() ? html`<div class="seg-pills seg-mini" role="group" aria-label="At the end of">
+        ${units().map((u) => html`<button type="button" class="${(whatIf.unit || 'final') === u.key ? 'is-active' : ''}" data-action="what-if-unit" data-unit="${u.key}">${unitName[u.key] || u.label}</button>`)}
+      </div>` : ''}
+      <div id="what-if-out" class="whatif-out" aria-live="polite">${whatIfResult()}</div>
+      <div class="row-actions">
+        <button class="btn btn-primary" type="button" data-action="what-if-share">Share this scenario</button>
+        <button class="btn btn-secondary" type="button" data-action="what-if-square">Show the square</button>
+      </div>
+    </form>`);
+}
+function whatIfResult() {
+  const o = whatIfOutcome(whatIf);
+  if (!o) return html`<p class="muted">Numbers aren’t drawn yet.</p>`;
+  const ax = axes(ev());
+  const W = view.board.winDigits, L = view.board.loseDigits;
+  return html`
+    <p class="whatif-line">${ax.colShort} <b class="num">${W[o.c]}</b> · ${ax.rowShort} <b class="num">${L[o.r]}</b></p>
+    <p class="whatif-who">${o.isSomeone ? html`<b>${o.holder}</b> wins ${o.unitLabel}` : o.holder}${o.isSomeone && o.prize ? html` · <b class="num is-money">${o.prize}</b>` : ''}${o.isSomeone && !o.paid ? html` <span class="muted">(not paid in this pool)</span>` : ''}</p>`;
+}
+function readWhatIf() {
+  const f = document.querySelector('form[data-form="what-if"]');
+  if (!f) return;
+  const n = (v) => Math.max(0, Math.min(200, Math.round(Number(v) || 0)));
+  whatIf = { ...whatIf, col: n(f.col.value), row: n(f.row.value) };
+  const out = document.getElementById('what-if-out');
+  if (out) mount(out, whatIfResult());
+}
+async function shareWhatIf() {
+  const o = whatIfOutcome(whatIf);
+  if (!o) return;
+  const ax = axes(ev());
+  const g = (view.games || []).find((x) => x.status !== 'post') || (view.games || [])[0];
+  const colName = ax.homeAway ? teamName(g?.home) || 'home' : 'the winner';
+  const rowName = ax.homeAway ? teamName(g?.away) || 'away' : 'the loser';
+  const text = `What if ${o.unitLabel === 'the game' ? 'it ends' : `${o.unitLabel} ends`} ${rowName} ${whatIf.row}, ${colName} ${whatIf.col}? ${o.isSomeone ? `${o.holder} wins${o.prize ? ` ${o.prize}` : ''}` : 'Nobody wins: that square is open'} on ${view.board.name}. Try your own:`;
+  const url = whatIfUrl(whatIf);
+  const r = await shareLink({ title: view.board.name, text, url });
+  if (r === 'fallback') { try { await navigator.clipboard.writeText(`${text} ${url}`); toast('Copied.'); } catch { toast(`${text} ${url}`); } }
+}
+
 // ── Historical odds ───────────────────────────────────────────────────────────
 // The next payout unit still to be decided (the heat map defaults to it).
 function nextUnitKey() {
@@ -901,9 +984,10 @@ function keepsakeBar() {
   const top = finals.slice().sort((a, b) => b.prize - a.prize)[0];
   return html`
     <div class="keepsakes">
+      <button class="btn btn-secondary btn-sm" data-action="what-if">${tabIcons.payouts()}What if…</button>
       <button class="btn btn-secondary btn-sm" data-action="print-poster">${tabIcons.grid()}Print poster</button>
       ${top ? html`<button class="btn btn-secondary btn-sm" data-action="win-card" data-game="${top.gameId}" data-key="${top.payoutKey}">${tabIcons.payouts()}Share a winner card</button>` : ''}
-      <span class="keepsakes-hint">${top ? 'Tap any win in a square or the Money tab to share its card.' : 'A winner card unlocks when the first payout lands.'}</span>
+      <span class="keepsakes-hint">${top ? 'Tap any win in a square or the Money tab to share its card.' : 'Try a score and see who it pays; share it with the group.'}</span>
     </div>`;
 }
 
@@ -1185,6 +1269,10 @@ export async function onAction(action, el, ctx) {
   else if (action === 'clear-find') { setFind(''); repaint(ctx); }
   else if (action === 'more-activity') { showAllActivity = true; repaint(ctx); }
   else if (action === 'rules') rulesSheet();
+  else if (action === 'what-if') whatIfSheet();
+  else if (action === 'what-if-unit') { whatIf = { ...whatIf, unit: el.dataset.unit }; whatIfSheet(whatIf); }
+  else if (action === 'what-if-share') await shareWhatIf();
+  else if (action === 'what-if-square') { const o = whatIfOutcome(whatIf); if (o) { closeSheet(); setTimeout(() => cellSheet(o.r, o.c), 250); } }
   else if (action === 'odds') { oddsOn = !oddsOn; localStorage.setItem('odds', oddsOn ? '1' : '0'); repaint(ctx); }
   else if (action === 'odds-unit') { oddsUnit = el.dataset.unit; repaint(ctx); }
   else if (action === 'enter-score') scoreSheet(el.dataset.game);
@@ -1234,6 +1322,10 @@ export async function onSubmit(form, el, ctx) {
   }
 }
 
+export function onInput(target) {
+  if (target.form && target.form.dataset.form === 'what-if') readWhatIf();
+}
+
 export function onChange(target, ctx) {
   if (target.id === 'find-name') {
     setFind(target.value);
@@ -1253,6 +1345,12 @@ let polling = false;
 export function mounted(ctx) {
   stopPolling();
   polling = true;
+  // A shared scenario link opens the sheet straight away (once, on the board it names).
+  if (ctx.params.whatIf && drawn()) {
+    const w = ctx.params.whatIf;
+    whatIfSheet({ col: w.col, row: w.row, unit: quarters() ? (w.unit || nextUnitKey()) : null });
+    ctx.params.whatIf = null;
+  }
   watchImpressions(document.getElementById('view'));
   installHover(document.getElementById('view'));
   if (view.board.adFree) hideAds(); else showAds({ event: view.board.event, boardId: view.board.id });
