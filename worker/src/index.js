@@ -129,6 +129,11 @@ class PoolDBBase extends DurableObject {
       await this.push.run(hydrate);
       if (await this.push.anyLive(hydrate)) next = LIVE_PUSH_MS;
     } catch (e) { console.error('[push]', e?.message || e); }
+    // Email updates for participants (services/updates.js): same cadence as push.
+    try {
+      await currentApp.locals.updates.run(hydrate);
+      if (next !== LIVE_PUSH_MS && await currentApp.locals.updates.anyLive(hydrate)) next = LIVE_PUSH_MS;
+    } catch (e) { console.error('[updates]', e?.message || e); }
     try {
       await this.backupIfDue();
     } catch (e) {

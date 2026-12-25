@@ -98,6 +98,10 @@ Board views include `board.squarePrice`, `board.payHandles` and `board.paid` (10
 | DELETE | `/boards/:id/follow` | auth |
 | POST | `/boards/:id/posts` | Same access as requests. Body `{name (2–40), body (1–500)}`. A comment under the board (see "Comments"); works before and after the lock. 400 when the organizer turned comments off; 409 past 500 posts on the board; rate limited 20 per IP per 15 minutes. Returns `201 {post: {id, author, body, at, organizer, hidden:false}}`. |
 | POST | `/boards/:id/side-pot` | Same access as requests. Body `{name (2–40), guess (0–300 int)}`. One number per name for the side pot (see "Side pot"): `name` must be on the grid (case-insensitive) → 400 otherwise; a number someone else holds → 409 (`fields.guess: "Taken"`); your own name's guess can be changed until the lock → 423 after. 400 when the board has no side pot. Rate limited 10 per IP per 15 minutes. Returns `201 {guess: {name, guess}, taken: [numbers]}`. |
+| POST | `/boards/:id/updates` | Same access as requests. Body `{email, name?, captchaToken?}` (Turnstile when configured). Signs the address up for email updates on this board (see "Email updates"): a confirmation email goes out → `202 {status: "pending"}`; an address already confirmed → `202 {status: "confirmed"}` with nothing sent. 400 on practice boards; 409 past 200 subscribers; rate limited 5 per IP per hour. |
+| POST | `/updates/confirm` | Public. `{token}` from the confirmation email → `{board: {id, name}, email}`; 404 for an unknown token. Idempotent. |
+| POST | `/updates/stop` | Public. `{token}` from any update email → `{board, email}`; no more email to that address for that board. |
+| GET | `/groups/:token` | Public group standings (see "Groups"): `{group: {name, updatedAt}, boards: [{id, name, event, season, seasonLabel, sport, theme, locked, tipoff, drawn, paid, pool, live, over, winners, top: {name, total}\|null}], standings: [{name, total, wins, boards: {boardId: total}}], totals: {pool, paid, boards, live, final}}`. Names are merged across boards case-insensitively. Rate limited 30 per IP per minute. |
 | POST | `/boards/:id/requests` | `X-Share-Token` for that board **or** auth as a follower/admin. Body `{name (2–40), count (1–25), contact? (≤80), note? (≤200)}`. "Put me down for N squares" without an account. 423 once the board is locked; 400 when fewer squares are open than asked for (message says how many); 409 past 200 pending requests on the board; rate limited 10 per IP per 15 minutes. Returns `201 {request:{id,name,count,createdAt}, amount, pay:{squarePrice, payHandles}, open}` so the client can show what to pay and where. Admins are pushed "Square request". |
 
 `BoardSummary` = `{ id, name, season, role:"admin"|"viewer", locked, past, updatedAt }`
@@ -128,6 +132,8 @@ Also on `board`: `practice` (a practice board, see below) and `comments` (false 
 
 **Side pot.** `sidePot` is `null` unless the organizer turned it on, else `{amount, open, count, taken: [numbers], game: {id, title, status, total}|null, guesses?: [{name, guess}], leader: {name, guess, diff}|null, final}`. Everyone picks a number nobody else has: the total points in the final game (`game` is the only game of a single-game event, or the last round's game of a tournament; `total` is the live or final score total, `null` before kickoff). Until the board locks (`open: true`) participants see only which numbers are `taken`, never who holds them; admins see `guesses` at all times, and everyone does once the board is locked. `leader` is the closest guess to `total` (a tie goes to the lower number), `final` once the game is over. Guesses are kept when the side pot is turned off and come back if it is turned on again.
 
+**Email updates.** Anyone who can see a board can leave an email address on it. After the confirmation link is opened, the address receives, for that board only: *the numbers are drawn*; *kickoff is tomorrow* (within 26 hours of the start, with whether the numbers are drawn and a nudge to pay when there is a price per square); *a payout is decided* (one email per housekeeping pass bundling every unit that went final since the last one, with the score, the square's holder and the prize, bonus squares included); *final results* (once every game is over: the amount paid out, the top five, and a link to the recap). The organizer can also send a note to everyone confirmed, up to three a day per board. Sending runs from the housekeeping job (hourly, every five minutes while a board with subscribers has a game live) and right after a draw; every event is keyed in `subscriber_sent` so nothing goes twice, and when a board gets its first confirmed subscriber its current state is marked as already sent, so nobody is told about things that happened before they signed up. Every email carries a one-click stop link. Practice boards never send.
+
 **Activity log.** `activity` is public to everyone who can see the board. It lists results and live leads, plus these audit entries: board created, numbers drawn at random, numbers typed in by hand (`type: "override"`), names added/removed/changed per square (`request.placed` and grid edits, with a per-name summary; names are withheld while hidden), payout changes, payment-record updates, house-rules and setting changes, event/game switches, hand-entered scores, and the lock. Share links, co-admins, look and brand changes never appear. Admins see the actor's display name; everyone else sees "The organizer". Audit rows are insert-only.
 
 `PayoutConfig` = `{ "rounds": { "0": {"enabled":true,"amount":10}, ... "6": {...} }, "rules"?: { "reverse"?: {"enabled", "percent": 1..100}, "touching"?: {"enabled", "percent": 1..100} } }`
@@ -141,8 +147,13 @@ Games per round used for pool totals: `{0:4,1:32,2:16,3:8,4:4,5:2,6:1}`.
 |---|---|---|---|
 | GET | `/admin/boards` | – | `{boards:[BoardSummary & {admins:[{id,displayName,email}], shareLinks:n}]}` |
 | POST | `/admin/boards` | `{name, event?, gameId?, templateId?, kind?: 'pool'\|'branded', business?}` | creates board for current season; caller becomes admin. The event (or `gameId`) must not have started → `423 locked`. Name unique per admin (case-insensitive) → 409. `templateId` (a board you admin, else 404) copies its names, team color, sponsor, square price, pay handles, house rules text and link, name visibility and request cut-off, and its payouts when the event is the same; numbers, paid marks, the rules photo and share links are never copied |
+| POST | `/admin/boards/:id/updates/send` | `{message (1–1000)}` | Emails the note to everyone who confirmed updates on the board (subject "<board>: a note from <your name>"), with the board link and a stop link. `{sent, left}`; 400 with nobody confirmed; 409 past 3 a day. |
+| GET | `/admin/groups` | – | `{groups: [{id, token, name, boardIds, createdAt, updatedAt, url}]}`, the caller's groups (see "Groups"). |
+| POST | `/admin/groups` | `{name (2–60), boardIds (1–20)}` | Every board must be one the caller admins (404 otherwise). `201 {group}` with its public `url` (`/#/g/<token>`). |
+| PATCH | `/admin/groups/:gid` | any of `{name, boardIds}` | `{group}` |
+| DELETE | `/admin/groups/:gid` | – | The public link stops working. |
 | POST | `/admin/boards/practice` | – | A practice board (below): `201 {board: BoardSummary}`, or `200 {board, existing: true}` when the caller already has one. |
-| GET | `/admin/boards/:id` | – | full board + admins + shareLinks + audit (last 50) + `payments` + `sidePotGuesses: [{name, guess}]` (empty unless the side pot is on) + `sponsorStats` (`{impressions, taps}` for the board's "Presented by" line, `null` without a sponsor) + `requests: {pending:[SquareRequest], recent:[SquareRequest]}` (`SquareRequest` = `{id, name, count, contact, note, status: "pending"|"placed"|"declined", cells: [{r,c}]|null, createdAt, resolvedAt}`; recent = last 20 handled, pruned after 90 days) |
+| GET | `/admin/boards/:id` | – | full board + admins + shareLinks + audit (last 50) + `payments` + `sidePotGuesses: [{name, guess}]` (empty unless the side pot is on) + `subscribers: [{email, name, confirmed, at}]` (email-update sign-ups, for the organizer only) + `sponsorStats` (`{impressions, taps}` for the board's "Presented by" line, `null` without a sponsor) + `requests: {pending:[SquareRequest], recent:[SquareRequest]}` (`SquareRequest` = `{id, name, count, contact, note, status: "pending"|"placed"|"declined", cells: [{r,c}]|null, createdAt, resolvedAt}`; recent = last 20 handled, pruned after 90 days) |
 | PATCH | `/admin/boards/:id` | any of `{name, grid, winDigits, loseDigits, payouts}` | 423 after tipoff |
 | POST | `/admin/boards/:id/randomize-digits` | – | server CSPRNG shuffle of both axes; 423 after tipoff |
 | PATCH | `/admin/boards/:id/look` | any of `{teamColor: "#rrggbb"\|null, sponsor: {name, url?: "https://…"\|null}\|null}` | `{board}`. Cosmetic, so allowed after tipoff. Sponsor URLs must be https. |
@@ -183,6 +194,15 @@ single score (field goal, touchdown, safety; free throw, two, three) would land 
 Share URL format: `${PUBLIC_ORIGIN}/#/s/${token}`. SMS: client opens `sms:&body=<encoded text+url>` or the native share sheet.
 
 ---
+
+### Groups
+
+An organizer who runs several boards (the playoffs, the Super Bowl, the tournament) can put them
+under one **group**: a public page at `/#/g/<token>` that ranks everyone by what they have won
+across all of them, with each board's own state underneath. Names are matched across boards the
+way the board page matches them (trimmed, case-insensitive), so "Dana" on one board and "dana" on
+another are one person. Groups are made and edited from My boards (admins with two or more
+boards); the token is random and only ever shown to the organizer, who shares the link.
 
 ### Practice board
 

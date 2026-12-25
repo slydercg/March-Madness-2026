@@ -9,6 +9,8 @@ import { boardRoutes } from './routes/boards.js';
 import { createBoardStore } from './services/boards.js';
 import { createFeedService } from './services/feeds.js';
 import { createMailer } from './services/mail.js';
+import { createUpdatesService } from './services/updates.js';
+import { createGroupStore } from './services/groups.js';
 import { createPushService } from './services/push.js';
 import { pushRoutes } from './routes/push.js';
 import { reportRoutes } from './routes/report.js';
@@ -43,7 +45,10 @@ export function createApp({ db, tournament = createFeedService(), webRoot, captc
   const boards = createBoardStore(db, tournament);
   purchases ??= createPurchases(db);
   const adStats = createAdStats(db);
+  const updates = createUpdatesService({ db, tournament, mail, boards });
+  const groups = createGroupStore(db, boards, tournament);
   app.locals.push = push;
+  app.locals.updates = updates;
   app.locals.boards = boards;
   app.locals.report = report;
 
@@ -116,7 +121,7 @@ export function createApp({ db, tournament = createFeedService(), webRoot, captc
   app.use('/api/auth', authRoutes({ db, boards, captcha, mail }));
   app.use('/api', pushRoutes({ push }));
   app.use('/api', reportRoutes({ report }));
-  app.use('/api', boardRoutes({ db, boards, tournament, push, adStats, media }));
+  app.use('/api', boardRoutes({ db, boards, tournament, push, adStats, media, updates, groups, captcha }));
   app.use('/api', adsRoutes({ boards, adStats }));
   app.use('/api', purchaseRoutes({ boards, purchases }));
   app.use('/api', statusRoutes({ db, tournament, mail, push, extras: statusExtras }));

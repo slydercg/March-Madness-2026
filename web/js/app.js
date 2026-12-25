@@ -21,6 +21,9 @@ import * as editorView from './views/editor.js';
 import * as paymentsView from './views/payments.js';
 import * as accountView from './views/account.js';
 import * as healthView from './views/health.js';
+import * as recapView from './views/recap.js';
+import * as groupView from './views/group.js';
+import * as updatesView from './views/updates.js';
 
 export const state = { user: null, view: null, params: {}, booted: false };
 
@@ -39,6 +42,11 @@ const ROUTES = [
   // A shared what-if scenario: the board, then /w/<column score>-<row score>[/<unit>].
   { re: /^\/b\/([\w-]+)\/w\/(\d{1,3})-(\d{1,3})(?:\/(q1|q2|q3|final))?$/, view: boardView, params: (m) => ({ id: m[1], whatIf: { col: +m[2], row: +m[3], unit: m[4] || null } }) },
   { re: /^\/s\/([\w-]+)\/w\/(\d{1,3})-(\d{1,3})(?:\/(q1|q2|q3|final))?$/, view: boardView, params: (m) => ({ shareToken: m[1], whatIf: { col: +m[2], row: +m[3], unit: m[4] || null } }), public: true },
+  // The season recap, the public group standings page, and the email-update links.
+  { re: /^\/b\/([\w-]+)\/recap$/, view: recapView, params: (m) => ({ id: m[1] }) },
+  { re: /^\/s\/([\w-]+)\/recap$/, view: recapView, params: (m) => ({ shareToken: m[1] }), public: true },
+  { re: /^\/g\/([\w-]+)$/, view: groupView, params: (m) => ({ token: m[1] }), public: true },
+  { re: /^\/updates\/(confirm|stop)\/([\w-]+)$/, view: updatesView, params: (m) => ({ action: m[1], token: m[2] }), public: true },
   { re: /^\/admin$/, view: adminView, admin: true },
   { re: /^\/admin\/b\/([\w-]+)$/, view: editorView, params: (m) => ({ id: m[1] }), admin: true },
   { re: /^\/admin\/b\/([\w-]+)\/payments$/, view: paymentsView, params: (m) => ({ id: m[1] }), admin: true },

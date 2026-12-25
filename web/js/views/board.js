@@ -16,6 +16,7 @@ import { haptic, shareLink } from '../native.js';
 import { showAds, hideAds, watchImpressions } from '../ads.js';
 import { printPoster, shareWinCard, shareWinText } from '../keepsake.js';
 import { loadDigits, heatFor, heatBucket, pct, digitSummary, seasonSpan } from '../digits.js';
+import { mountCaptcha, unmountCaptcha, captchaToken } from '../captcha.js';
 
 export const name = 'board';
 export const back = (p) => (p.shareToken ? null : '/boards');
@@ -199,7 +200,30 @@ const isTaken = (ri, ci) => (view.board.namesHidden && view.board.taken ? !!view
 function boardTab() {
   const noNames = takenCount() === 0;
   const waiting = noNames ? html`<div class="empty"><h2>Names aren’t in yet</h2><p>Your organizer is still filling the board. This page updates by itself, so you can leave it open.</p></div>` : '';
-  return html`${requestCard()}${waiting}${now()}${hiddenBanner()}${noNames ? '' : html`${boardBar()}${gridTab()}${keepsakeBar()}`}${youSection()}`;
+  return html`${requestCard()}${waiting}${now()}${hiddenBanner()}${noNames ? '' : html`${boardBar()}${gridTab()}${keepsakeBar()}`}${youSection()}${updatesCard()}`;
+}
+
+// ── Email updates: drawn, the day before kickoff, each payout, the final (docs/API.md) ──
+const UPD_KEY = () => 'updates:' + view.board.id;
+function updatesCard() {
+  const b = view.board;
+  if (b.practice || b.past) return '';
+  const mine = localStorage.getItem(UPD_KEY());
+  const word = ev().startWord || 'kickoff';
+  return html`
+    <form class="card updates-card" data-form="updates" novalidate>
+      <div class="card-head"><h2 class="card-title">Email updates</h2>${mine ? html`<span class="status is-ready">On · ${mine}</span>` : ''}</div>
+      ${mine
+        ? html`<p class="hint">We’ll email <b>${mine}</b> when the numbers are drawn, the day before ${word}, each time a payout is decided, and with the final results. If you haven’t confirmed yet, check your inbox. Every email has a link to stop.</p>`
+        : html`<p class="hint">Hear when the numbers are drawn, the day before ${word}, each time a payout is decided, and the final results. No account needed; one tap to stop.</p>
+          <div class="inline-form">
+            <label class="sr-only" for="updates-email">Email</label>
+            <input id="updates-email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required>
+            <button class="btn btn-secondary btn-sm" type="submit">Keep me posted</button>
+          </div>
+          <div id="updates-captcha" class="captcha"></div>
+          <p class="field-error" id="updates-error" role="alert" hidden></p>`}
+    </form>`;
 }
 
 // The organizer is keeping names private until the draw (or kickoff).
@@ -993,6 +1017,7 @@ function keepsakeBar() {
   return html`
     <div class="keepsakes">
       <button class="btn btn-secondary btn-sm" data-action="what-if">${tabIcons.payouts()}What if…</button>
+      ${finals.length ? html`<a class="btn btn-secondary btn-sm" href="${shareToken ? `#/s/${shareToken}/recap` : `#/b/${view.board.id}/recap`}">${tabIcons.standings()}${view.board.past ? 'Season recap' : 'Recap so far'}</a>` : ''}
       <button class="btn btn-secondary btn-sm" data-action="print-poster">${tabIcons.grid()}Print poster</button>
       ${top ? html`<button class="btn btn-secondary btn-sm" data-action="win-card" data-game="${top.gameId}" data-key="${top.payoutKey}">${tabIcons.payouts()}Share a winner card</button>` : ''}
       <span class="keepsakes-hint">${top ? 'Tap any win in a square or the Money tab to share its card.' : 'Try a score and see who it pays; share it with the group.'}</span>
@@ -1337,6 +1362,7 @@ function repaint(ctx) {
   watchImpressions(main);
   const s2 = main.querySelector('.grid-scroll');
   if (s2) s2.scrollLeft = sx;
+  mountUpdatesCaptcha();
 }
 
 export async function onAction(action, el, ctx) {
@@ -1398,6 +1424,26 @@ export async function onSubmit(form, el, ctx) {
     localStorage.setItem(POST_NAME_KEY(), body.name);
     haptic('success');
     view = await load(ctx.params); repaint(ctx);
+    return;
+  }
+  if (form === 'updates') {
+    const f = Object.fromEntries(new FormData(el));
+    const errBox = el.querySelector('#updates-error');
+    const showErr = (msg) => { if (errBox) { errBox.textContent = msg; errBox.hidden = !msg; } };
+    showErr('');
+    const email = String(f.email || '').trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { showErr('Enter a valid email.'); return; }
+    const body = { email };
+    if (findName) body.name = findName;
+    const cap = await captchaToken();
+    if (cap !== undefined) body.captchaToken = cap || undefined;
+    try {
+      const res = await api(`/boards/${encodeURIComponent(view.board.id)}/updates`, { method: 'POST', body, shareToken: shareToken || sessionStorage.getItem('shareToken') });
+      localStorage.setItem(UPD_KEY(), email);
+      haptic('success');
+      toast(res.status === 'confirmed' ? 'Updates are already on for that address.' : `Check ${email} for a confirmation link.`);
+      repaint(ctx);
+    } catch (err) { showErr(errorText(err)); }
     return;
   }
   if (form === 'sidepot') {
@@ -1471,6 +1517,7 @@ export function mounted(ctx) {
   }
   watchImpressions(document.getElementById('view'));
   installHover(document.getElementById('view'));
+  mountUpdatesCaptcha();
   if (view.board.adFree) hideAds(); else showAds({ event: view.board.event, boardId: view.board.id });
   const schedule = () => {
     clearTimeout(pollTimer);
@@ -1514,4 +1561,8 @@ function stopPolling() {
   clearTimeout(pollTimer); pollTimer = null;
   if (mounted._onVis) document.removeEventListener('visibilitychange', mounted._onVis);
 }
-export function unmount() { stopPolling(); removeHover(); hideAds(); applyTeamColor(document.documentElement, null); }
+export function unmount() { stopPolling(); removeHover(); hideAds(); unmountCaptcha(); applyTeamColor(document.documentElement, null); }
+function mountUpdatesCaptcha() {
+  const el = document.getElementById('updates-captcha');
+  if (el) mountCaptcha(el); else unmountCaptcha();
+}

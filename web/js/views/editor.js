@@ -57,6 +57,7 @@ async function load(id) {
     sponsorStats: res.sponsorStats || null,
     importQuota: res.importQuota || null,
     sidePotGuesses: res.sidePotGuesses || [],
+    subscribers: res.subscribers || [],
     requests: res.requests || { pending: [], recent: [] },
   };
   resetDraft();
@@ -743,6 +744,24 @@ function rulesCard() {
     </form>`;
 }
 
+// Email updates (docs/API.md "Email updates"): who signed up, and a note to all of them.
+function emailCard() {
+  if (data.board.practice) return '';
+  const subs = data.subscribers || [];
+  const confirmed = subs.filter((s) => s.confirmed);
+  return html`
+    <form class="card" data-form="broadcast" id="email-card" novalidate>
+      <div class="card-head"><h2 class="card-title">Email the group</h2><span class="muted num">${confirmed.length} subscribed${subs.length > confirmed.length ? ` · ${subs.length - confirmed.length} unconfirmed` : ''}</span></div>
+      <p class="hint">People sign up for email updates at the bottom of the board page and get the draw, a day-before reminder, every payout and the final results by themselves. This sends them a note from you, up to three a day.</p>
+      ${subs.length ? html`<details class="guess-list"><summary class="fine">Who signed up</summary>
+        <ul class="sidepot-list">${subs.map((s) => html`<li><span>${s.name ? html`<b>${s.name}</b> · ` : ''}${s.email}</span><span class="fine">${s.confirmed ? 'confirmed' : 'not confirmed yet'}</span></li>`)}</ul></details>` : ''}
+      <label class="field"><span>Your note</span>
+        <textarea name="message" rows="3" maxlength="1000" placeholder="e.g. Numbers go on the board Saturday at 6. Pay by then or your squares go back up for grabs." ${confirmed.length ? '' : 'disabled'}></textarea></label>
+      <p class="field-error" id="broadcast-error" role="alert" hidden></p>
+      <button class="btn btn-secondary btn-sm" type="submit" ${confirmed.length ? '' : 'disabled'}>Send to ${confirmed.length || 'nobody yet'}</button>
+    </form>`;
+}
+
 // Who sees the names, and when square requests stop.
 const CLOSE_OPTIONS = [[0, ''], [30, '30 minutes before'], [60, '1 hour before'], [120, '2 hours before'], [360, '6 hours before'], [1440, '1 day before'], [2880, '2 days before']];
 function claimsCard() {
@@ -899,6 +918,7 @@ function tpl() {
       ${rulesCard()}
 
       ${claimsCard()}
+      ${emailCard()}
 
       ${!locked() ? html`
         <div class="autosave" id="autosave" role="status" aria-live="polite">${autosaveText()}
@@ -1478,6 +1498,20 @@ export async function onSubmit(form, el) {
     }
     await reload();
     toast(form === 'rules' ? 'House rules saved.' : 'Settings saved.');
+    return;
+  }
+  if (form === 'broadcast') {
+    const errBox = el.querySelector('#broadcast-error');
+    const showErr = (msg) => { if (errBox) { errBox.textContent = msg; errBox.hidden = !msg; } };
+    showErr('');
+    const message = String(f.message || '').trim();
+    if (!message) { showErr('Write the note first.'); return; }
+    if (!(await confirmDialog(`Email this to everyone who signed up for updates on “${data.board.name}”?`, { ok: 'Send' }))) return;
+    try {
+      const r = await api(`/admin/boards/${data.board.id}/updates/send`, { method: 'POST', body: { message } });
+      el.querySelector('textarea[name="message"]').value = '';
+      toast(`Sent to ${r.sent}. ${r.left} more today.`);
+    } catch (err) { showErr(errorText(err)); }
     return;
   }
   if (form === 'brand') {
