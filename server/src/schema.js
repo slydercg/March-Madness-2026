@@ -339,6 +339,32 @@ export const MIGRATIONS = [
   );
   CREATE INDEX board_groups_owner ON board_groups(created_by, created_at);
   `,
+  // v21: playoff pick'em pools (docs/API.md "Pick'em").
+  `
+  CREATE TABLE pickem_pools (
+    id TEXT PRIMARY KEY,
+    token TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    season INTEGER NOT NULL,
+    created_by TEXT NOT NULL,
+    points TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX pickem_pools_owner ON pickem_pools(created_by, created_at);
+  CREATE TABLE pickem_entries (
+    id TEXT PRIMARY KEY,
+    pool_id TEXT NOT NULL REFERENCES pickem_pools(id) ON DELETE CASCADE,
+    name_key TEXT NOT NULL,
+    name TEXT NOT NULL,
+    email TEXT,
+    token TEXT NOT NULL UNIQUE,
+    picks TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (pool_id, name_key)
+  );
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,

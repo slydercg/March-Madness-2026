@@ -136,9 +136,11 @@ Also on `board`: `practice` (a practice board, see below) and `comments` (false 
 
 **Activity log.** `activity` is public to everyone who can see the board. It lists results and live leads, plus these audit entries: board created, numbers drawn at random, numbers typed in by hand (`type: "override"`), names added/removed/changed per square (`request.placed` and grid edits, with a per-name summary; names are withheld while hidden), payout changes, payment-record updates, house-rules and setting changes, event/game switches, hand-entered scores, and the lock. Share links, co-admins, look and brand changes never appear. Admins see the actor's display name; everyone else sees "The organizer". Audit rows are insert-only.
 
-`PayoutConfig` = `{ "rounds": { "0": {"enabled":true,"amount":10}, ... "6": {...} }, "rules"?: { "reverse"?: {"enabled", "percent": 1..100}, "touching"?: {"enabled", "percent": 1..100} } }`
+`PayoutConfig` = `{ "rounds": { "0": {"enabled":true,"amount":10}, ... "6": {...} }, "rules"?: { "reverse"?: {"enabled", "percent": 1..100}, "touching"?: {"enabled", "percent": 1..100}, "upset"?: {"enabled", "mode": "diff"|"diffRound"|"seed", "perPoint": 1..1000} } }`
 
 Bonus rules apply to every enabled payout unit as a share of that unit's amount, rounded to whole dollars per unit: **reverse** pays the square with the two digits swapped (skipped when both digits match); **touching** pays each square directly above, below, left and right of the winning square (no wrap, so edges have fewer). Each result in a view carries `extras: [{kind: "reverse"|"touching", row, col, holder, prize|null}]`; bonus prizes count in the leaderboard, totals, activity feed and "You won" pushes. `totals.pool` is the maximum (four touching squares per unit).
+
+**Upset bonus** (`rules.upset`, tournament events only: multi-game, final-score, win–lose axis). When a game's winner has a worse seed than the loser, the winning square gets an extra line, `extras: [{kind: "upset", row, col, holder, prize, upset: {points, winSeed, loseSeed, winner}}]`, worth `points × perPoint` dollars. Points by `mode`: `diff` = winner's seed − loser's seed (a 16 seed over a 1 seed is 15), `diffRound` = that × the round number (First Four counts as round 1), `seed` = the winner's seed. Nothing is paid when either seed is missing from the feed or the better seed won. The bonus is not part of `totals.pool` (it is open-ended, funded by the sponsor or the house, which the organizer states in the house rules) but it does count in `totals.paid`, the leaderboard, the activity feed, pushes and emails.
 Games per round used for pool totals: `{0:4,1:32,2:16,3:8,4:4,5:2,6:1}`.
 
 ## Admin (admin of that board only — 403 otherwise; 423 for content edits after tipoff)
@@ -194,6 +196,31 @@ single score (field goal, touchdown, safety; free throw, two, three) would land 
 Share URL format: `${PUBLIC_ORIGIN}/#/s/${token}`. SMS: client opens `sms:&body=<encoded text+url>` or the native share sheet.
 
 ---
+
+### Pick'em
+
+A **playoff pick'em** is a companion pool for the NFL postseason, separate from boards: anyone with
+the link enters by name and makes picks in two phases, as fbplayoffs ran it. Phase 1, Wild Card:
+one pick per game, each locking at that game's kickoff. Phase 2, the bracket: once all six Wild
+Card games are final and the four divisional matchups are published, pick each divisional winner,
+one AFC and one NFC champion (from your divisional winners), the Super Bowl winner (from your
+champions) and the Super Bowl total as the tiebreaker, all locking at the first divisional kickoff.
+Points per correct pick by round, default 1/2/3/4. Standings: points, then the closest Super Bowl
+total once it is final, then name; `max` is the most an entry can still score (picked teams not yet
+eliminated). A pick stays private until it locks; the entry's own picks are shown to whoever holds
+its `entryToken`, which the page keeps in localStorage. Conference is by team abbreviation (fixed
+AFC list in `services/pickem.js`).
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/pickem/:token` | Public. Optional header `X-Entry-Token`. `{pool: {name, season, seasonLabel, points, entries}, schedule: {wc, div, conf, sb: [{id, round, date, status, statusText, home, away, winner, locked}], bracketOpen, bracketDeadline, bracketLocked, field: [team×8], eliminated: [abbr], over, sbTotal}, entries: [{id, name, rank, points, max, correct, tiebreak, picks: {wc, div, conf, sb, sbTotal, hidden}, updatedAt}], mine: {id, name, email, picks}\|null}`. Only locked picks appear in `entries[].picks` (all of the holder's own with the token). Rate limited 30 per IP per minute. |
+| POST | `/pickem/:token/picks` | `{name (2–40), email?, entryToken?, picks: {wc?: {gameId: abbr}, div?: {gameId: abbr}, conf?: [abbr, abbr], sb?: abbr\|null, sbTotal?: 0–200\|null}}`. A new name creates an entry (409 if the name exists and the token does not match; 409 past 500 entries). Each pick is checked: the team must be in that game, bracket picks need `bracketOpen` (400) and not `bracketLocked` (423), a Wild Card pick after kickoff is 423, conference picks must be one per conference and among the entry's divisional winners, the Super Bowl pick one of its champions. Picks not sent are kept. → `{entryToken, entry: {id, name, picks}, score}`. Rate limited 40 per IP per 15 minutes. |
+| GET | `/admin/pickem` | Auth. `{pools: [{id, token, name, season, points, entries, createdAt, url}]}` |
+| POST | `/admin/pickem` | Auth. `{name (2–60), season?, points?: {wc, div, conf, sb}}` → `201 {pool}`. Season defaults to the current NFL playoffs. |
+| GET | `/admin/pickem/:id` | Owner. `{pool, entries: [{id, name, email, picks, createdAt, updatedAt}]}` (every pick, every email). |
+| PATCH | `/admin/pickem/:id` | Owner. Any of `{name, points}`. |
+| DELETE | `/admin/pickem/:id` | Owner. Deletes the pool and every entry; the link stops working. |
+| DELETE | `/admin/pickem/:id/entries/:entryId` | Owner. Removes one entry. |
 
 ### Groups
 

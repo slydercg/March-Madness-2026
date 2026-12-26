@@ -1036,3 +1036,27 @@ a.pay-chip:hover { border-color: var(--accent); }
 .digit-bar small { min-height: 1em; }
 .recap-actions .btn { flex: 1; }
 @media (max-width: 480px) { .recap-unit { grid-template-columns: 1fr; gap: var(--s1); } .recap-digits { grid-template-columns: 1fr; } }
+
+/* ── Playoff pick'em ─────────────────────────────────────────────────────── */
+.pickem .segmented { margin-bottom: var(--s3); }
+.pick-form { display: grid; gap: var(--s3); }
+.pick-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.pick-game { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s2) var(--s3); display: grid; gap: var(--s1); }
+.pick-game.is-live { border-color: var(--live, var(--accent)); }
+.pick-teams { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--s2); }
+.pick-at { color: var(--ink-3); font-size: 0.8125rem; }
+.pick-team { display: flex; align-items: center; gap: var(--s2); padding: var(--s2); border: 1px solid var(--line); border-radius: var(--radius-sm, 8px); cursor: pointer; min-height: 44px; }
+.pick-team input { position: absolute; opacity: 0; pointer-events: none; }
+.pick-team.is-on { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.pick-team.is-right { border-color: var(--money); background: var(--win-1); }
+.pick-team.is-wrong { border-color: var(--danger); opacity: 0.7; }
+.pick-team:has(input:disabled) { cursor: default; }
+.pick-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-name small { color: var(--ink-3); }
+.pick-score { font-weight: 700; }
+.team-logo { width: 22px; height: 22px; object-fit: contain; }
+.bracket-card { gap: var(--s3); }
+.picks-table { border-collapse: collapse; font-size: 0.8125rem; min-width: 100%; }
+.picks-table th, .picks-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.picks-table thead th { color: var(--ink-3); font-weight: 500; }
+.picks-table tbody th { font-weight: 600; position: sticky; left: 0; background: var(--bg); }

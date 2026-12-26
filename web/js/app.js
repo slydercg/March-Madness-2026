@@ -24,6 +24,7 @@ import * as healthView from './views/health.js';
 import * as recapView from './views/recap.js';
 import * as groupView from './views/group.js';
 import * as updatesView from './views/updates.js';
+import * as pickemView from './views/pickem.js';
 
 export const state = { user: null, view: null, params: {}, booted: false };
 
@@ -46,6 +47,7 @@ const ROUTES = [
   { re: /^\/b\/([\w-]+)\/recap$/, view: recapView, params: (m) => ({ id: m[1] }) },
   { re: /^\/s\/([\w-]+)\/recap$/, view: recapView, params: (m) => ({ shareToken: m[1] }), public: true },
   { re: /^\/g\/([\w-]+)$/, view: groupView, params: (m) => ({ token: m[1] }), public: true },
+  { re: /^\/p\/([\w-]+)$/, view: pickemView, params: (m) => ({ token: m[1] }), public: true },
   { re: /^\/updates\/(confirm|stop)\/([\w-]+)$/, view: updatesView, params: (m) => ({ action: m[1], token: m[2] }), public: true },
   { re: /^\/admin$/, view: adminView, admin: true },
   { re: /^\/admin\/b\/([\w-]+)$/, view: editorView, params: (m) => ({ id: m[1] }), admin: true },

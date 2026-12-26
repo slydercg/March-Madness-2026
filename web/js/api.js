@@ -89,6 +89,8 @@ export async function api(path, { method = 'GET', body, shareToken, form, keepal
 
 // Privacy policy: a page on the site. In the iOS app it opens in Safari (target=_blank).
 export const privacyUrl = () => (apiBase() || '') + '/privacy';
+// For commissioners moving from an older pool site (web/switch.html).
+export const switchUrl = () => (apiBase() || '') + '/switch';
 // Printable blank sheet (scripts/print-sheet.mjs) for pools that fill in names on paper.
 export const sheetUrl = () => (apiBase() || '') + '/squares-sheet.pdf';
 // The iOS app's App Store page (Squares Pool: Live Scores). Shown on the web only: inside the

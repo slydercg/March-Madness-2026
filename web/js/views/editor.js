@@ -238,8 +238,36 @@ function normPayouts(p) {
     const c = p && p.rules && p.rules[r.key];
     if (c && c.enabled) rules[r.key] = { enabled: true, percent: Math.min(100, Math.max(1, Math.round(Number(c.percent) || r.percent))) };
   }
+  const u = p && p.rules && p.rules.upset;
+  if (u && u.enabled) rules.upset = { enabled: true, mode: UPSET_MODES.some((m) => m.key === u.mode) ? u.mode : 'diff', perPoint: Math.min(1000, Math.max(1, Math.round(Number(u.perPoint) || 10))) };
   if (Object.keys(rules).length) out.rules = rules;
   return out;
+}
+// Upset bonus (docs/API.md): only on tournament boards, where the feed carries seeds.
+const UPSET_MODES = [
+  { key: 'diff', label: 'Seed difference', help: 'A 12 seed over a 5 seed is 7 points.' },
+  { key: 'diffRound', label: 'Seed difference × round', help: 'The same upset in round 2 is 14 points.' },
+  { key: 'seed', label: 'Winner’s seed', help: 'Any upset by a 12 seed is 12 points.' },
+];
+const upsetAllowed = () => ev().axis === 'win-lose' && !ev().singleGame && ev().scoring !== 'quarters';
+
+// The upset bonus switch, mode and dollars per point. Not part of the pool total: it is open-ended
+// and comes from the sponsor or the house.
+function upsetRule(dis) {
+  const u = (draft.payouts.rules || {}).upset || { enabled: false, mode: 'diff', perPoint: 10 };
+  return html`
+    <ul class="payout-edit">
+      <li class="payout-line">
+        <label class="switch"><input type="checkbox" data-upset-enabled="1" ${u.enabled ? 'checked' : ''} ${dis}><span class="switch-ui" aria-hidden="true"></span>
+          <span class="payout-name">Upset bonus<small class="rule-help">When the lower seed wins, the winning square gets extra. The famous one: UMBC (16) over Virginia (1) was a 15-point upset.</small></span></label>
+        <label class="money-in"><span aria-hidden="true">$</span><input class="num" type="number" min="1" max="1000" step="1" inputmode="numeric" data-upset-per-point="1" value="${u.perPoint}" aria-label="Dollars per upset point" ${u.enabled && !locked() ? '' : 'disabled'}><span class="muted">/pt</span></label>
+      </li>
+      ${u.enabled ? html`<li class="payout-line upset-mode">
+        <label class="field"><span>Points</span>
+          <select data-upset-mode="1" ${dis}>${UPSET_MODES.map((m) => html`<option value="${m.key}" ${u.mode === m.key ? 'selected' : ''}>${m.label} · ${m.help}</option>`)}</select></label>
+      </li>` : ''}
+    </ul>
+    ${u.enabled ? html`<p class="fine">Paid on top of the pool below, so the total can’t be known in advance. Say who funds it in the house rules.</p>` : ''}`;
 }
 
 // Bonus amounts per unit, rounded to whole dollars like the server does.
@@ -910,6 +938,7 @@ function tpl() {
             </li>`;
           })}
         </ul>
+        ${upsetAllowed() ? upsetRule(dis) : ''}
         <div class="total-row"><span>${branded() ? (hasRules() ? 'Prizes worth (up to)' : 'Prizes worth') : hasRules() ? 'Total pool (up to)' : 'Total pool'}</span><span class="num" id="pool-total">${money(poolTotal())}</span></div>
       </div>
 
@@ -1239,6 +1268,18 @@ export async function onChange(t, ctx) {
   if (t.dataset.payEnabled) {
     draft.payouts.rounds[t.dataset.payEnabled].enabled = t.checked;
     repaint(); changedNow();
+  } else if (t.dataset.upsetEnabled || t.dataset.upsetMode || t.dataset.upsetPerPoint) {
+    draft.payouts.rules = draft.payouts.rules || {};
+    const card = t.closest('.payout-edit');
+    const on = t.dataset.upsetEnabled ? t.checked : !!(draft.payouts.rules.upset && draft.payouts.rules.upset.enabled);
+    if (on) {
+      const prev = draft.payouts.rules.upset || { mode: 'diff', perPoint: 10 };
+      const modeEl = card.querySelector('[data-upset-mode]'), ppEl = card.querySelector('[data-upset-per-point]');
+      draft.payouts.rules.upset = { enabled: true, mode: (modeEl && modeEl.value) || prev.mode, perPoint: Math.min(1000, Math.max(1, Math.round(Number(ppEl && ppEl.value) || prev.perPoint))) };
+    } else delete draft.payouts.rules.upset;
+    if (!Object.keys(draft.payouts.rules).length) delete draft.payouts.rules;
+    if (!t.dataset.upsetPerPoint) repaint();
+    changedNow();
   } else if (t.dataset.ruleEnabled) {
     const rule = RULES.find((x) => x.key === t.dataset.ruleEnabled);
     draft.payouts.rules = draft.payouts.rules || {};
