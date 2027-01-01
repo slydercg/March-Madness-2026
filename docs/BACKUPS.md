@@ -45,6 +45,22 @@ Or list the bucket from a machine with R2 access:
 cd worker && npx wrangler r2 object list squares-pool-backups
 ```
 
+## Restore drill (monthly)
+
+A backup is worth what its last restore proved. `.github/workflows/restore-drill.yml` runs on the
+1st of each month (and on demand from the Actions tab, optionally naming a `daily/…` object):
+
+1. downloads `latest.json.gz` from R2 with the deploy workflow's Cloudflare token;
+2. `server/scripts/restore-drill.js` restores it into a fresh SQLite file and checks it with
+   `verifyRestore()`: the backup is under 36 hours old, every table has the row count the
+   backup says, `PRAGMA integrity_check` and `foreign_key_check` are clean, the schema is
+   current, and every board hydrates;
+3. starts the Node server on the restored file and runs `worker/test/smoke.mjs` against it.
+
+A failed run is a page-worthy event: either the nightly job has stopped (stale backup) or a
+backup cannot be restored by the current code. The run summary lists the reasons. To rehearse
+locally: `cd server && node scripts/restore-drill.js /tmp/latest.json.gz /tmp/drill.sqlite`.
+
 ## Restoring
 
 Into a local SQLite file (the Node server, or to inspect data):

@@ -109,6 +109,21 @@ export function createApp({ db, tournament = createFeedService(), webRoot, captc
   });
   app.get('/app', (req, res) => res.redirect(302, appLink(req.get('user-agent')))); // QR code on the printed sheet
 
+  // RFC 9116: where to report a vulnerability. Expires a year out, recomputed on each request
+  // so it is never stale; the policy link is the Security section of the privacy page.
+  app.get('/.well-known/security.txt', (_req, res) => {
+    const expires = new Date(); expires.setUTCFullYear(expires.getUTCFullYear() + 1); expires.setUTCMonth(0, 1); expires.setUTCHours(0, 0, 0, 0);
+    res.type('text/plain').set('Cache-Control', 'public, max-age=86400').send([
+      'Contact: mailto:security@playsquarespool.com',
+      'Contact: mailto:support@playsquarespool.com',
+      `Expires: ${expires.toISOString()}`,
+      'Preferred-Languages: en',
+      `Canonical: ${config.publicOrigin}/.well-known/security.txt`,
+      `Policy: ${config.publicOrigin}/privacy#security`,
+      '',
+    ].join('\n'));
+  });
+
   // Apple App Site Association — enables passkeys (webcredentials) for the iOS app.
   app.get('/.well-known/apple-app-site-association', (_req, res) => {
     const appId = config.appleAppId; // e.g. ABCDE12345.com.playsquarespool.app

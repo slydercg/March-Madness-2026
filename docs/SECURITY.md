@@ -105,3 +105,12 @@ is the only one the app may frame: `frame-ancestors 'self' capacitor://localhost
 `FRAMEABLE_PAGES` in `server/src/security/headers.js`); every other page keeps
 `frame-ancestors 'none'`. The parent checks the message's origin and source window, and a
 token is single use, short-lived and only good for creating one account.
+
+## Reporting and rate limits
+
+- `/.well-known/security.txt` (RFC 9116) names security@ and support@playsquarespool.com and
+  points at the Security section of the privacy page, which states the disclosure terms.
+- Write rate limits count per account when the request is signed in and per address (IPv6 by
+  /56) otherwise (`limitKey` in `server/src/security/middleware.js`), so a household or bar on
+  one network does not share a bucket and one account cannot reset its own by moving networks.
+  The `api` and `auth` limiters run before authentication and stay per address.
