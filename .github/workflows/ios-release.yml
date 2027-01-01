@@ -35,7 +35,7 @@ concurrency:
 jobs:
   testflight:
     name: Archive and upload to App Store Connect
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     # Skips quietly (instead of failing) until the App Store Connect key is in the repository secrets.
     if: ${{ vars.IOS_RELEASE_DISABLED != 'true' }}
@@ -73,7 +73,11 @@ jobs:
       - name: Select Xcode
         if: steps.gate.outputs.ready == 'true'
         run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)"
+          # App Store Connect requires the iOS 26 SDK (Xcode 26) since April 2026, and will
+          # require iOS 27 from April 2027: take the newest released Xcode on the runner.
+          XCODE="$(ls -d /Applications/Xcode_[0-9]*.app | grep -viE 'beta|rc' | sort -V | tail -1)"
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE"
           xcodebuild -version
 
       - name: Install the App Store Connect API key
