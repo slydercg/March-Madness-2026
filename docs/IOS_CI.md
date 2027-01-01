@@ -23,13 +23,20 @@ Distribution Certificate"** ticked, so Xcode can sign with Apple's cloud-managed
 certificate and create the App Store provisioning profile itself. Nothing else has to be exported
 from a Mac.
 
-If you would rather sign with your own distribution certificate, add two more secrets and the
-workflow imports it instead of using the cloud-managed one:
+If the key dialog offers no such checkbox (the team has no cloud-managed signing), sign with
+your own certificate and profile instead. Add three more secrets and the workflow signs manually
+with them; the API key then only uploads:
 
 | Secret | What |
 |---|---|
-| `IOS_DIST_P12_BASE64` | `base64 -i Certificates.p12 \| pbcopy` of an Apple Distribution certificate exported from Keychain Access with its private key. |
+| `IOS_DIST_P12_BASE64` | `base64 -i Certificates.p12 \| pbcopy` of an Apple Distribution certificate exported from Keychain Access **with its private key** ("Export 2 items"). Xcode → Settings → Accounts → Manage Certificates makes one if the team has none. |
 | `IOS_DIST_P12_PASSWORD` | The password given on export. |
+| `IOS_PROFILE_BASE64` | `base64 -i Squares_Pool_App_Store.mobileprovision \| pbcopy` of an **App Store Connect** distribution profile for `com.playsquarespool.app` made at developer.apple.com → Certificates, Identifiers & Profiles → Profiles → + → Distribution: App Store Connect, picking the same Apple Distribution certificate. |
+
+With the profile present the archive and export both use manual signing (`Apple Distribution`
+plus that profile); without it Xcode signs automatically through the cloud-managed certificate.
+The certificate and the profile each last a year: when the run fails with an expired certificate
+or profile, export a new certificate, make a new profile with it, and replace the secrets.
 
 Until the three `ASC_*` secrets exist, the workflow runs, prints a warning and uploads nothing,
 so a merge is never blocked by it. Set the repository **variable** `IOS_RELEASE_DISABLED=true`
@@ -62,8 +69,10 @@ Actions → **iOS release** → the run. The summary lists the version, build nu
 commit. `archive.log`, `export.log` and the dSYMs are kept as artifacts for 14 days. Common
 failures:
 
-- **"No signing certificate" / "Cloud signing permission"**: the API key lacks App Manager or the
-  cloud-managed-certificate permission. Fix the key's role, or add the `IOS_DIST_P12_*` secrets.
+- **"Cloud signing permission error" / "No profiles for 'com.playsquarespool.app'"** at the export
+  step: the API key has no cloud-managed-certificate permission, and Xcode will not use a local
+  certificate for an automatic distribution signing. Add `IOS_DIST_P12_*` **and** `IOS_PROFILE_BASE64`
+  (the certificate alone is not enough; run 6 showed exactly this).
 - **"No profiles for 'com.playsquarespool.app'"**: automatic provisioning could not create one;
   check the App ID exists in the developer account with Push Notifications and Associated Domains
   enabled (it does today).
