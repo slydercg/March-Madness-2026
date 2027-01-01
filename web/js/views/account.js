@@ -1,5 +1,6 @@
 import { api, isNative, setBearer, getBearer, privacyUrl, appStoreUrl } from '../api.js';
 import { WEB_BUILD } from '../version.js';
+import { nativeInfo } from '../native.js';
 import { html } from '../html.js';
 import { fmtDateTime, relTime, toast, confirmDialog, openSheet, closeSheet } from '../ui.js';
 import { createPasskey, passkeysSupported } from '../passkeys.js';
@@ -87,8 +88,8 @@ export async function render({ state }) {
             <div class="btn-row"><button class="btn btn-secondary btn-sm" data-action="test-push">Send a test notification</button></div>` : ''}
         </div>` : ''}
 
-      <div class="card">
-        <h2 class="card-title">Where you’re signed in</h2>
+      <details class="card card-fold">
+        <summary><h2 class="card-title">Where you’re signed in</h2><span class="label-aside">${sessions.length === 1 ? 'Just this device' : `${sessions.length} devices`}</span><span class="fold-chev" aria-hidden="true"></span></summary>
         <ul class="list">${sessions.map((s) => html`
           <li class="list-row static"><span class="list-main">
             <span class="list-title">${s.device}${s.current ? html` <span class="pill is-ok">This device</span>` : ''}</span>
@@ -99,7 +100,7 @@ export async function render({ state }) {
           <button class="btn btn-secondary" data-action="logout">Sign out</button>
           ${sessions.length > 1 ? html`<button class="btn btn-secondary" data-action="logout-all">Sign out everywhere</button>` : ''}
         </div>
-      </div>
+      </details>
 
       <div class="card card-danger">
         <h2 class="card-title">Delete account</h2>
@@ -110,19 +111,9 @@ export async function render({ state }) {
     </section>`;
 }
 
-// What this copy of the app can do, in one line, so a screenshot of the Account page says
-// which web bundle a phone has and which native plugins the app was built with.
-function nativeInfo() {
-  const cap = window.Capacitor;
-  if (!isNative() || !cap) return null;
-  const headers = Array.isArray(cap.PluginHeaders) ? cap.PluginHeaders.map((h) => h && h.name).filter(Boolean) : [];
-  return { platform: typeof cap.getPlatform === 'function' ? cap.getPlatform() : 'native', plugins: headers, registerPlugin: typeof cap.registerPlugin === 'function' };
-}
+// The build stamp alone; the plugin inventory lives on the status page ("This app").
 function appStamp() {
-  const n = nativeInfo();
-  if (!n) return html`<span class="muted">Web ${WEB_BUILD}</span>`;
-  const list = n.plugins.length ? n.plugins.join(', ') : 'none found';
-  return html`<span class="muted">App web ${WEB_BUILD} · ${n.platform} plugins: ${list}</span>`;
+  return html`<span class="muted">${isNative() ? 'App' : 'Web'} ${WEB_BUILD}</span>`;
 }
 let diagSent = false;
 function sendDiagnostics() {

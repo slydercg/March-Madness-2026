@@ -189,3 +189,11 @@ export async function finishPurchase(transactionId) {
 export async function unfinishedPurchases() {
   try { return (await store().unfinished()).transactions || []; } catch { return []; }
 }
+
+// What this copy of the app is: platform and the native plugins compiled in. Null on the web.
+export function nativeInfo() {
+  const cap = window.Capacitor;
+  if (!isNative() || !cap) return null;
+  const headers = Array.isArray(cap.PluginHeaders) ? cap.PluginHeaders.map((h) => h && h.name).filter(Boolean) : [];
+  return { platform: typeof cap.getPlatform === 'function' ? cap.getPlatform() : 'native', plugins: headers, registerPlugin: typeof cap.registerPlugin === 'function' };
+}
