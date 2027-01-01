@@ -14,7 +14,7 @@
     "wrangler": "^4.177.0"
   },
   "dependencies": {
-    "@sentry/cloudflare": "^11.28.0"
+    "@sentry/cloudflare": "^11.30.0"
   },
   "overrides": {
     "ws": "^8.23.4"
