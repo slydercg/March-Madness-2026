@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openDb } from '../src/db.js';
 import { exportDatabase, importDatabase, summarize } from '../src/services/backup.js';
+import * as backupApi from '../src/services/backup.js';
 
 function seed(db) {
   db.prepare("INSERT INTO users (id, email, display_name, password_hash, webauthn_user_id, created_at) VALUES ('u1','a@example.com','Ann','x','w1','2026-01-01T00:00:00Z')").run();
@@ -38,4 +39,28 @@ test('import refuses an unknown format or a newer schema', () => {
   const db = openDb(':memory:');
   assert.throws(() => importDatabase(db, { format: 2, tables: {} }), /Unsupported backup format/);
   assert.throws(() => importDatabase(db, { format: 1, schema_version: 999, tables: {} }), /newer than this build/);
+});
+
+test('restore drill: a good restore passes, a short or stale one is called out', () => {
+  const { verifyRestore } = backupApi;
+  const src = openDb(':memory:'); seed(src);
+  const snap = exportDatabase(src, { now: new Date('2026-12-18T09:00:00Z') });
+  const dst = openDb(':memory:');
+  importDatabase(dst, snap);
+  const good = verifyRestore(dst, snap, { hydrate: r => JSON.parse(r.grid), now: new Date('2026-12-18T20:00:00Z') });
+  assert.equal(good.ok, true, good.problems.join('; '));
+  assert.equal(good.boards, 1);
+  assert.equal(good.summary.tables.users, 1);
+  // Lose a row after the restore: the drill must notice.
+  dst.prepare("DELETE FROM passkeys").run();
+  const short = verifyRestore(dst, snap, { now: new Date('2026-12-18T20:00:00Z') });
+  assert.equal(short.ok, false);
+  assert.match(short.problems.join('\n'), /passkeys: 0 rows after restore, 1 in the backup/);
+  // A backup older than the limit means the nightly job stopped.
+  const stale = verifyRestore(dst, snap, { now: new Date('2026-12-25T09:00:00Z') });
+  assert.match(stale.problems.join('\n'), /hours old/);
+  // A board that cannot hydrate is a problem even when the rows are all there.
+  dst.prepare("INSERT INTO passkeys (id, user_id, public_key, counter, created_at) VALUES ('pk1','u1',?,3,'2026-01-01T00:00:00Z')").run(new Uint8Array([1]));
+  const broken = verifyRestore(dst, snap, { hydrate: () => { throw new Error('bad grid'); }, now: new Date('2026-12-18T20:00:00Z') });
+  assert.match(broken.problems.join('\n'), /board b1 does not hydrate: bad grid/);
 });

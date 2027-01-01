@@ -1,4 +1,4 @@
-import { rateLimit } from 'express-rate-limit';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import { config } from '../config.js';
 import { COOKIE, readCookie, resolveSession } from './sessions.js';
 
@@ -80,10 +80,17 @@ const LIMITS = {
   group: { windowMs: 60e3, limit: 30 },        // group standings page loads per IP per minute
   pickem: { windowMs: 15 * 60e3, limit: 40 },  // pick'em submissions per IP per 15 minutes
 };
+// Signed-in requests count against the account, not the address: a family on one Wi-Fi or a
+// bar full of players on one network do not share a bucket, and one account cannot reset its
+// own by changing networks. Anonymous requests still count per IP (IPv6 by /56 subnet).
+// The `api` and `auth` limiters run before authentication, so they are always per IP.
+export function limitKey(req) {
+  return req.user ? `u:${req.user.id}` : ipKeyGenerator(req.ip);
+}
 const made = {};
 export const limiters = Object.fromEntries(Object.keys(LIMITS).map(name => [name, (req, res, next) => {
   // Limiters are built on first use so tests never share counters; tell the library that is intended.
-  made[name] ??= rateLimit({ ...LIMITS[name], standardHeaders: 'draft-8', legacyHeaders: false, handler: limitHandler, validate: { creationStack: false } });
+  made[name] ??= rateLimit({ ...LIMITS[name], keyGenerator: limitKey, standardHeaders: 'draft-8', legacyHeaders: false, handler: limitHandler, validate: { creationStack: false } });
   return made[name](req, res, next);
 }]));
 

@@ -67,3 +67,33 @@ export function importDatabase(db, snapshot) {
   });
   return summarize(snapshot);
 }
+
+// The restore drill (scripts/restore-drill.js, run monthly by CI): proves a backup can be
+// turned back into a working database. Checks, in order: the file is a backup we can read
+// and not too old; every row came back (counts match the snapshot); SQLite finds the file
+// intact and every foreign key satisfied; every board still hydrates, so the app could serve
+// it. Returns { ok, problems, summary, ageHours }; throws nothing for a bad backup.
+export function verifyRestore(db, snapshot, { hydrate, now = new Date(), maxAgeHours = 36 } = {}) {
+  const problems = [];
+  const summary = summarize(snapshot);
+  const ageHours = (now.getTime() - Date.parse(snapshot.created_at)) / 3600e3;
+  if (!(ageHours >= 0)) problems.push(`backup has an unreadable created_at (${snapshot.created_at})`);
+  else if (ageHours > maxAgeHours) problems.push(`backup is ${ageHours.toFixed(1)} hours old (limit ${maxAgeHours}): the nightly job may have stopped`);
+  for (const [name, n] of Object.entries(summary.tables)) {
+    const row = db.prepare(`SELECT COUNT(*) AS n FROM "${name}"`).get();
+    if (row.n !== n) problems.push(`${name}: ${row.n} rows after restore, ${n} in the backup`);
+  }
+  const integrity = db.prepare('PRAGMA integrity_check').all().map(r => Object.values(r)[0]);
+  if (integrity.length !== 1 || integrity[0] !== 'ok') problems.push(`integrity_check: ${integrity.join('; ')}`);
+  const fk = db.prepare('PRAGMA foreign_key_check').all();
+  if (fk.length) problems.push(`${fk.length} foreign key violation(s), first in ${fk[0].table}`);
+  const { user_version: v } = db.prepare('PRAGMA user_version').get();
+  if (v !== MIGRATIONS.length) problems.push(`database is at schema v${v}, this build expects v${MIGRATIONS.length}`);
+  let boards = 0;
+  if (hydrate) {
+    for (const row of db.prepare('SELECT * FROM boards').all()) {
+      try { hydrate(row); boards++; } catch (e) { problems.push(`board ${row.id} does not hydrate: ${e.message}`); }
+    }
+  }
+  return { ok: problems.length === 0, problems, summary, ageHours, boards };
+}
