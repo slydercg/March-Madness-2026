@@ -3,6 +3,8 @@
 import { api } from '../api.js';
 import { html } from '../html.js';
 import { fmtDateTime, relTime } from '../ui.js';
+import { WEB_BUILD } from '../version.js';
+import { nativeInfo } from '../native.js';
 
 export const name = 'health';
 export const title = 'Status';
@@ -41,7 +43,25 @@ export async function render() {
             <span class="pill ${PILL[c.status] || 'is-wait'}">${WORDS[c.status] || c.status}</span>
           </li>`)}</ul>
       </div>
+      ${appCard()}
       <p class="hint">Scores come from ESPN’s public scoreboard and refresh every few minutes during games; if ESPN fails during a college game, NCAA.com’s scoreboard takes over for live scores and the board says so. Your board, names and payouts are stored by us and backed up nightly. Something wrong that isn’t shown here? Email support@playsquarespool.com.</p>
       <p class="fine">Checked ${fmtDateTime(s.checkedAt)}. This page refreshes when you reopen it.</p>
     </section>`;
+}
+
+// What this copy of the app is: the web bundle it runs, and in the iPhone app the native
+// plugins it was built with. Useful in a support screenshot; tucked away here on purpose.
+function appCard() {
+  const n = nativeInfo();
+  if (!n) return html`<div class="card"><h2 class="card-title">This site</h2><p class="list-meta">Web bundle ${WEB_BUILD}</p></div>`;
+  return html`
+    <div class="card">
+      <h2 class="card-title">This app</h2>
+      <ul class="list" aria-label="App details">
+        <li class="status-row"><span class="list-main"><span class="list-title">Web bundle</span></span><span class="list-meta">${WEB_BUILD}</span></li>
+        <li class="status-row"><span class="list-main"><span class="list-title">Platform</span></span><span class="list-meta">${n.platform}</span></li>
+        <li class="status-row"><span class="list-main"><span class="list-title">Native plugins</span>
+          <span class="list-meta">${n.plugins.length ? n.plugins.join(', ') : 'none found'}</span></span></li>
+      </ul>
+    </div>`;
 }
