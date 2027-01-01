@@ -11,9 +11,12 @@
     "test": "node --test test/backup.test.mjs"
   },
   "devDependencies": {
-    "wrangler": "^4"
+    "wrangler": "^4.177.0"
   },
   "dependencies": {
     "@sentry/cloudflare": "^11.28.0"
+  },
+  "overrides": {
+    "ws": "^8.23.4"
   }
 }
