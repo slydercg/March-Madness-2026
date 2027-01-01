@@ -155,8 +155,22 @@ jobs:
           EXTRA=""
           if [ -n "$MARKETING_VERSION_INPUT" ]; then EXTRA="MARKETING_VERSION=$MARKETING_VERSION_INPUT"; fi
           # Manual signing with the installed profile and imported certificate; automatic otherwise.
-          SIGNING=(CODE_SIGN_STYLE=Automatic)
-          if [ -n "$PROFILE_NAME" ]; then SIGNING=(CODE_SIGN_STYLE=Manual "CODE_SIGN_IDENTITY=Apple Distribution" "PROVISIONING_PROFILE_SPECIFIER=$PROFILE_NAME"); fi
+          # The settings go on the App target only (a command-line override would also hit the
+          # Swift package targets, which the App's profile does not cover).
+          if [ -n "$PROFILE_NAME" ]; then
+            python3 - "$PROFILE_NAME" <<'PY'
+          import re, sys
+          name = sys.argv[1]
+          path = 'ios/App/App.xcodeproj/project.pbxproj'
+          s = open(path).read()
+          anchor = 'CODE_SIGN_ENTITLEMENTS = App/App.entitlements;\n\t\t\t\tCODE_SIGN_STYLE = Automatic;'
+          n = s.count(anchor)
+          assert n == 2, f'expected the App target twice, found {n}'
+          s = s.replace(anchor, 'CODE_SIGN_ENTITLEMENTS = App/App.entitlements;\n\t\t\t\tCODE_SIGN_STYLE = Manual;\n\t\t\t\tCODE_SIGN_IDENTITY = "Apple Distribution";\n\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = "%s";' % name)
+          open(path, 'w').write(s)
+          print('App target set to manual signing with', name)
+          PY
+          fi
           set -o pipefail
           xcodebuild archive \
             -project ios/App/App.xcodeproj \
@@ -169,12 +183,11 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             -skipPackagePluginValidation \
-            "${SIGNING[@]}" \
             DEVELOPMENT_TEAM=2GS9NJVMV8 \
             CURRENT_PROJECT_VERSION="$BUILD" \
             SKIP_WEB_SYNC=1 \
             $EXTRA \
-            | tee "$RUNNER_TEMP/archive.log" | grep -E '^(\*\*|error|warning: .*(sign|provision)|note: .*(Signing|Provisioning))' || true
+            | tee "$RUNNER_TEMP/archive.log" | grep -iE '(^\*\*|error|warning: .*(sign|provision)|note: .*(Signing|Provisioning))' | grep -v 'DEP0169' || true
           test -d "$RUNNER_TEMP/App.xcarchive" || { echo "::error::archive failed; see archive.log in the artifacts"; exit 1; }
 
       - name: Upload to App Store Connect
@@ -189,7 +202,7 @@ jobs:
             -authenticationKeyPath "$ASC_KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            | tee "$RUNNER_TEMP/export.log" | grep -E '^(\*\*|error|Upload|Uploaded)' || true
+            | tee "$RUNNER_TEMP/export.log" | grep -iE '(^\*\*|error|Upload)' || true
           grep -q 'EXPORT SUCCEEDED' "$RUNNER_TEMP/export.log" || { echo "::error::upload failed; see export.log in the artifacts"; exit 1; }
 
       - name: Summary
