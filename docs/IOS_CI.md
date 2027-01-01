@@ -1,7 +1,7 @@
 # Shipping the iPhone app automatically
 
 Every merge to `main` that touches the app's contents (`web/**`, `ios/**`, the Capacitor config
-or the root package files) runs **`.github/workflows/ios-release.yml`** on a macOS runner. It
+or the root package files) runs **`.github/workflows/ios-release.yml`** on a macOS runner (`macos-26`, newest released Xcode: App Store Connect rejects anything built with an SDK older than the one Apple currently requires, iOS 26 as of 2026 and iOS 27 from April 2027). It
 installs the npm dependencies, runs `cap sync ios`, archives the `App` scheme with automatic
 signing and uploads the build to App Store Connect in one `xcodebuild -exportArchive` step. The
 build appears on TestFlight a few minutes later and is ready to attach to a version. The web is
