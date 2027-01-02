@@ -25,6 +25,7 @@ setInterval(() => {
   app.locals.push.run(hydrate).catch(e => console.error('[push]', e?.message || e));
   app.locals.updates.run(hydrate).catch(e => console.error('[updates]', e?.message || e));
   app.locals.pickem.remind().catch(e => console.error('[pickem]', e?.message || e));
+  app.locals.onboarding.run(hydrate).catch(e => console.error('[tips]', e?.message || e));
 }, 3600e3).unref();
 
 for (const sig of ['SIGINT', 'SIGTERM']) {

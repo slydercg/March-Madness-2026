@@ -25,13 +25,14 @@ const Client = z.enum(['web', 'native']).default('web');
 const LOCK_AFTER = 8;            // failed attempts
 const LOCK_MINUTES = 15;
 
-export function authRoutes({ db, boards, captcha, mail }) {
+export function authRoutes({ db, boards, captcha, mail, onboarding = null }) {
   const r = express.Router();
 
   const publicUser = u => ({
     id: u.id, email: u.email, displayName: u.display_name,
     isAdmin: boards.isAdminAnywhere(u.id), createdAt: u.created_at,
     emailVerified: Boolean(u.email_verified_at),
+    tips: !u.tips_stopped_at,
   });
 
   function startSession(req, res, user, client) {
@@ -289,6 +290,18 @@ export function authRoutes({ db, boards, captcha, mail }) {
     destroyAllSessions(db, req.user.id);
     clearSessionCookie(res);
     res.json({ ok: true });
+  });
+
+  // Organizer tips (services/onboarding.js): the switch on the Account page and the stop link.
+  r.post('/tips', requireUser, (req, res) => {
+    const { enabled } = validate(z.object({ enabled: z.boolean() }), req.body);
+    onboarding?.setEnabled(req.user.id, enabled);
+    res.json({ user: publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id)) });
+  });
+  r.post('/tips/stop', limiters.auth, (req, res) => {
+    const out = onboarding?.stop(req.body?.token);
+    if (!out) throw notFound('That link is not valid any more.');
+    res.json(out);
   });
 
   r.get('/me', requireUser, (req, res) => {

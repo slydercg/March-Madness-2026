@@ -89,6 +89,13 @@ export async function render({ state }) {
             <div class="btn-row"><button class="btn btn-secondary btn-sm" data-action="test-push">Send a test notification</button></div>` : ''}
         </div>` : ''}
 
+      ${u.isAdmin ? html`
+        <div class="card">
+          <label class="switch switch-row"><span class="list-main"><span class="list-title">Tips for organizers</span>
+            <span class="list-meta">A few short emails in your first days: filling the board, what to do before kickoff, and what’s there after the game.</span></span>
+            <input type="checkbox" data-tips-toggle ${u.tips === false ? '' : 'checked'}><span class="switch-ui" aria-hidden="true"></span></label>
+        </div>` : ''}
+
       <details class="card card-fold">
         <summary><h2 class="card-title">Where you’re signed in</h2><span class="label-aside">${sessions.length === 1 ? 'Just this device' : `${sessions.length} devices`}</span><span class="fold-chev" aria-hidden="true"></span></summary>
         <ul class="list">${sessions.map((s) => html`
@@ -226,6 +233,12 @@ export async function onSubmit(form, el, ctx) {
 }
 
 export async function onChange(t, ctx) {
+  if (t.hasAttribute('data-tips-toggle')) {
+    const r = await api('/auth/tips', { method: 'POST', body: { enabled: t.checked } });
+    ctx.setUser(r.user);
+    toast(t.checked ? 'You’ll get the organizer tips.' : 'No more organizer tips.');
+    return;
+  }
   if (t.hasAttribute('data-push-toggle')) {
     if (t.checked) {
       const on = await enablePush((path) => ctx.go(path));

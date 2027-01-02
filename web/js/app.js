@@ -50,6 +50,7 @@ const ROUTES = [
   { re: /^\/p\/([\w-]+)$/, view: pickemView, params: (m) => ({ token: m[1] }), public: true },
   { re: /^\/updates\/(confirm|stop)\/([\w-]+)$/, view: updatesView, params: (m) => ({ action: m[1], token: m[2] }), public: true },
   { re: /^\/pickem\/stop\/([\w-]+)$/, view: updatesView, params: (m) => ({ action: 'pickem-stop', token: m[1] }), public: true },
+  { re: /^\/tips\/stop\/([\w-]+)$/, view: updatesView, params: (m) => ({ action: 'tips-stop', token: m[1] }), public: true },
   { re: /^\/admin$/, view: adminView, admin: true },
   { re: /^\/admin\/b\/([\w-]+)$/, view: editorView, params: (m) => ({ id: m[1] }), admin: true },
   { re: /^\/admin\/b\/([\w-]+)\/payments$/, view: paymentsView, params: (m) => ({ id: m[1] }), admin: true },
