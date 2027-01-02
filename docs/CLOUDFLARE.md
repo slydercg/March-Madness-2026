@@ -124,3 +124,14 @@ cd worker && npm run smoke
 9. **Still to do:** a sign-up in the iOS app on a device.
 
 There was no data to migrate. The Node server stays as the local and test runtime.
+
+## Deploys and the Durable Object
+
+A deploy replaces the Worker immediately, but the single `PoolDB` Durable Object is never idle
+(hourly alarm, steady polling) and can keep running the previous version for a long time: on
+Jan 1, 2027 it was still serving old code 40 minutes after a deploy. The Worker therefore stamps
+every request it forwards with the deployed version id (`version_metadata` binding,
+`x-sp-version` header). An object built from a different version calls `ctx.abort()` once and
+the Worker retries the request on the fresh instance. Every API response carries the object's
+version in `x-sp-version`, so `curl -sI https://playsquarespool.com/api/status` shows what is
+really running; compare with `npx wrangler deployments status`.

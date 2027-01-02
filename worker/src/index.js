@@ -22,6 +22,13 @@ const HOUSEKEEPING_MS = 3600e3;
 const LIVE_PUSH_MS = 5 * 60e3;
 const NUDGE_MS = 30e3; // housekeeping delay after a device registers for push
 const DYNAMIC = /^\/(api(\/|$)|healthz$|ads\.txt$|\.well-known\/)/;
+// A deploy replaces the Worker at once, but a Durable Object that is never idle (hourly alarm,
+// steady polling) can keep running the previous version for a long time. The Worker stamps every
+// request to the object with the version it was built from; an object built from another version
+// restarts itself (once per version, so a restart that lands in the same old isolate cannot loop)
+// and the Worker retries the request on the fresh instance. Responses carry the object's version.
+const VERSION_HEADER = 'x-sp-version';
+let abortedFor = null;
 
 // The Node-compat HTTP server binds a virtual port once per isolate. A Durable Object
 // can be evicted and rebuilt in the same isolate, so the server outlives any one
@@ -94,6 +101,20 @@ class PoolDBBase extends DurableObject {
   }
 
   async fetch(request) {
+    const mine = this.env.CF_VERSION_METADATA?.id || null;
+    const want = request.headers.get(VERSION_HEADER);
+    if (mine && want && want !== mine && abortedFor !== want) {
+      abortedFor = want;
+      console.warn(`[deploy] object runs ${mine}, Worker is ${want}: restarting`);
+      this.ctx.abort(`restart for version ${want}`);
+    }
+    const res = await this.handle(request);
+    const out = new Response(res.body, res);
+    out.headers.set(VERSION_HEADER, mine || 'dev');
+    return out;
+  }
+
+  async handle(request) {
     // Backup status, so the nightly job can be checked without R2 access (docs/BACKUPS.md).
     // Row counts only, never data.
     if (new URL(request.url).pathname === '/api/backups' && request.method === 'GET') {
@@ -182,7 +203,16 @@ export default Sentry.withSentry(sentryOptions, {
     if (url.pathname.startsWith('/media/')) return serveMedia(request, url.pathname.slice(7), env);
     if (DYNAMIC.test(url.pathname)) {
       // One database for the whole app. Boards are isolated by id inside it, exactly as on Node.
-      return env.POOL_DB.get(env.POOL_DB.idFromName('main')).fetch(request);
+      const stub = env.POOL_DB.get(env.POOL_DB.idFromName('main'));
+      const want = env.CF_VERSION_METADATA?.id || '';
+      const stamped = (r) => { const h = new Headers(r.headers); if (want) h.set(VERSION_HEADER, want); return new Request(r, { headers: h }); };
+      let res = null;
+      try { res = await stub.fetch(stamped(request.clone())); } catch (e) { console.warn('[deploy] first try failed, retrying once:', e?.message || e); }
+      const got = res?.headers.get(VERSION_HEADER);
+      // No answer (the object restarted mid-request) or an answer from another version: one retry
+      // reaches the instance built from this deploy.
+      if (!res || (want && got && got !== want && got !== 'dev')) res = await stub.fetch(stamped(request));
+      return res;
     }
     return serveStatic(request, url.pathname, env);
   },
