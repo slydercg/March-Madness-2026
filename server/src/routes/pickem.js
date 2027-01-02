@@ -23,13 +23,19 @@ export function pickemRoutes({ pickem }) {
   r.post('/pickem/:token/picks', limiters.pickem, async (req, res) => {
     const pool = pickem.byToken(req.params.token);
     if (!pool) throw notFound('This pick’em link is invalid or has been turned off.');
-    res.json(await pickem.submit(pool, validate(PicksBody, req.body)));
+    const body = validate(PicksBody, req.body);
+    if (!body.entryToken) req.app.locals.stats?.count('pickem.entry');
+    res.json(await pickem.submit(pool, body));
   });
 
   const admin = express.Router();
   admin.use(requireUser);
   admin.get('/pickem', (req, res) => res.json({ pools: pickem.listMine(req.user.id).map(pub) }));
-  admin.post('/pickem', (req, res) => res.status(201).json({ pool: pub(pickem.create(req.user.id, validate(PoolBody, req.body))) }));
+  admin.post('/pickem', (req, res) => {
+    const pool = pickem.create(req.user.id, validate(PoolBody, req.body));
+    req.app.locals.stats?.count('pickem.create');
+    res.status(201).json({ pool: pub(pool) });
+  });
   admin.get('/pickem/:id', (req, res) => {
     const pool = pickem.requireMine(req.user.id, req.params.id);
     res.json({ pool: pub(pool), entries: pickem.entriesFor(req.user.id, pool.id) });

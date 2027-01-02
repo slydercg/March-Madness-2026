@@ -243,6 +243,20 @@ final standings with the entry's place and the top three. Every email ends with 
 | DELETE | `/admin/pickem/:id` | Owner. Deletes the pool and every entry; the link stops working. |
 | DELETE | `/admin/pickem/:id/entries/:entryId` | Owner. Removes one entry. |
 
+### Funnel
+
+First-party product stats (`services/stats.js`): one number per day per event name in
+`product_stats`, nothing per person (no ids, no IPs, no cookies). Server events are counted
+where they happen: `signup` (and `signup:web|native`), `board.create`, `board.digits_drawn`,
+`board.shared` (a share-link view), `request`, `subscribe`, `pickem.create`, `pickem.entry`,
+`purchase`. The client (`web/js/stats.js`) batches screen opens as `view:<route>` and
+`client:web|native`. The owner reads the funnel on `/#/funnel`.
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/stats/views` | `{views: [{route, client: "web"\|"native", n ≤ 50}]}` (≤ 40 rows; `route` one of the router's names, else 400) → `202`. 20 batches per IP per minute. |
+| GET | `/stats/funnel?days=30` | signed in, email in `OWNER_EMAILS` (else 404). `{days, totals: {name: n}, byDay: {day: {name: n}}, funnel: [{name, label, n}]}` in funnel order: home page, sign-up, board created, shared board opened, squares asked for, numbers drawn, email updates. |
+
 ### Groups
 
 An organizer who runs several boards (the playoffs, the Super Bowl, the tournament) can put them

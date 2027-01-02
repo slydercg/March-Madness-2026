@@ -33,6 +33,7 @@ export function authRoutes({ db, boards, captcha, mail, onboarding = null }) {
     isAdmin: boards.isAdminAnywhere(u.id), createdAt: u.created_at,
     emailVerified: Boolean(u.email_verified_at),
     tips: !u.tips_stopped_at,
+    owner: config.ownerEmails.includes(String(u.email || '').toLowerCase()),
   });
 
   function startSession(req, res, user, client) {
@@ -92,6 +93,8 @@ export function authRoutes({ db, boards, captcha, mail, onboarding = null }) {
       return db.prepare('SELECT * FROM users WHERE id = ?').get(id);
     });
     if (body.firstBoard) boards.create(user.id, body.firstBoard.name, body.firstBoard.event);
+    req.app.locals.stats?.count('signup'); req.app.locals.stats?.count(`signup:${body.client}`);
+    if (body.firstBoard) req.app.locals.stats?.count('board.create');
     const out = startSession(req, res, user, body.client);
     await sendVerification(user);
     res.status(201).json(out);

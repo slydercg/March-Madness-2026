@@ -21,6 +21,8 @@ import * as editorView from './views/editor.js';
 import * as paymentsView from './views/payments.js';
 import * as accountView from './views/account.js';
 import * as healthView from './views/health.js';
+import * as funnelView from './views/funnel.js';
+import { noteView } from './stats.js';
 import * as recapView from './views/recap.js';
 import * as groupView from './views/group.js';
 import * as updatesView from './views/updates.js';
@@ -56,6 +58,7 @@ const ROUTES = [
   { re: /^\/admin\/b\/([\w-]+)\/payments$/, view: paymentsView, params: (m) => ({ id: m[1] }), admin: true },
   { re: /^\/account$/, view: accountView },
   { re: /^\/status$/, view: healthView, public: true },
+  { re: /^\/funnel(?:\/(\d{1,3}))?$/, view: funnelView, params: (m) => ({ days: m[1] }) },
 ];
 
 export function go(path) {
@@ -111,6 +114,7 @@ export async function route() {
 
   closeSheet();
   if (state.view && state.view.unmount) state.view.unmount();
+  noteView(match.view.name, path);
   state.view = match.view;
   state.params = match.params ? match.params(m) : {};
   renderChrome();

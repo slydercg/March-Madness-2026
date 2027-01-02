@@ -392,6 +392,15 @@ export const MIGRATIONS = [
     PRIMARY KEY (user_id, key)
   );
   `,
+  // v25: first-party product stats (services/stats.js): a number per day per event name.
+  `
+  CREATE TABLE product_stats (
+    day TEXT NOT NULL,
+    name TEXT NOT NULL,
+    n INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, name)
+  );
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,
