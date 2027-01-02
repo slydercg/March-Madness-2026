@@ -66,6 +66,11 @@ is there after the game (recap, clone, groups, pick'em). Every note ends with a 
 - `DELETE /api/push/devices` `{token}` → `{ok:true}`.
 - Messages are composed server-side: `drawn` (numbers drawn, to every admin and follower) and `won` (a finished payout unit whose square matches the member's display name). Payload: `{aps:{alert:{title,body}}, url:'/#/b/<id>'}`.
 
+### Live Activities (docs/LIVE_ACTIVITY.md; anyone who can view the board)
+- `POST /api/boards/:id/live-activities` `{token, name?}` → `201 {ok:true}`. `token` is the activity's APNs push token (64–200 hex characters), `name` the name picked above the board. Authorised like the board view: a signed-in admin or follower, or an `X-Share-Token` for the board; otherwise 404. At most 500 live activities per board.
+- `DELETE /api/boards/:id/live-activities` `{token}` → `{ok:true}`.
+- Tokens not seen for a day are dropped by housekeeping. Server pushes to the activity are part 2 (not yet built).
+
 ## Ads (docs/ADS.md)
 
 | Method | Path | Auth | Notes |

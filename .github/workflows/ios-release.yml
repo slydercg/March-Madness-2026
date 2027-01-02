@@ -117,19 +117,32 @@ jobs:
         if: steps.gate.outputs.ready == 'true' && env.PROFILE != ''
         env:
           PROFILE: ${{ secrets.IOS_PROFILE_BASE64 }}
+          EXT_PROFILE: ${{ secrets.IOS_EXT_PROFILE_BASE64 }}
         run: |
           DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
           mkdir -p "$DIR"
-          echo "$PROFILE" | base64 --decode > "$RUNNER_TEMP/app.mobileprovision"
-          PLIST="$(security cms -D -i "$RUNNER_TEMP/app.mobileprovision")"
-          UUID="$(printf '%s' "$PLIST" | plutil -extract UUID raw -o - -)"
-          NAME="$(printf '%s' "$PLIST" | plutil -extract Name raw -o - -)"
-          APPID="$(printf '%s' "$PLIST" | plutil -extract Entitlements.application-identifier raw -o - -)"
-          cp "$RUNNER_TEMP/app.mobileprovision" "$DIR/$UUID.mobileprovision"
-          echo "Installed profile \"$NAME\" ($UUID) for $APPID"
-          case "$APPID" in *.com.playsquarespool.app) ;; *) echo "::error::the profile is for $APPID, not com.playsquarespool.app"; exit 1;; esac
+          install_profile() { # $1 base64, $2 expected app id suffix, $3 file stem → prints NAME
+            echo "$1" | base64 --decode > "$RUNNER_TEMP/$3.mobileprovision"
+            local PLIST UUID NAME APPID
+            PLIST="$(security cms -D -i "$RUNNER_TEMP/$3.mobileprovision")"
+            UUID="$(printf '%s' "$PLIST" | plutil -extract UUID raw -o - -)"
+            NAME="$(printf '%s' "$PLIST" | plutil -extract Name raw -o - -)"
+            APPID="$(printf '%s' "$PLIST" | plutil -extract Entitlements.application-identifier raw -o - -)"
+            cp "$RUNNER_TEMP/$3.mobileprovision" "$DIR/$UUID.mobileprovision"
+            echo "Installed profile \"$NAME\" ($UUID) for $APPID" >&2
+            case "$APPID" in *."$2") ;; *) echo "::error::the profile is for $APPID, not $2" >&2; exit 1;; esac
+            printf '%s' "$NAME"
+          }
+          NAME="$(install_profile "$PROFILE" com.playsquarespool.app app)"
+          # The SquaresLive widget extension (the Live Activity) is its own bundle and needs its own
+          # App Store profile under manual signing (docs/LIVE_ACTIVITY.md).
+          if [ -z "$EXT_PROFILE" ]; then
+            echo "::error::IOS_EXT_PROFILE_BASE64 is not set: the SquaresLive extension (com.playsquarespool.app.SquaresLive) needs its own App Store profile under manual signing. See docs/LIVE_ACTIVITY.md."
+            exit 1
+          fi
+          EXT_NAME="$(install_profile "$EXT_PROFILE" com.playsquarespool.app.SquaresLive ext)"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
-          echo "uuid=$UUID" >> "$GITHUB_OUTPUT"
+          echo "ext_name=$EXT_NAME" >> "$GITHUB_OUTPUT"
           # The export options for manual signing, in place of ios/App/ExportOptions.plist.
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<PL
           <?xml version="1.0" encoding="UTF-8"?>
@@ -139,7 +152,10 @@ jobs:
             <key>destination</key><string>upload</string>
             <key>signingStyle</key><string>manual</string>
             <key>signingCertificate</key><string>Apple Distribution</string>
-            <key>provisioningProfiles</key><dict><key>com.playsquarespool.app</key><string>$NAME</string></dict>
+            <key>provisioningProfiles</key><dict>
+              <key>com.playsquarespool.app</key><string>$NAME</string>
+              <key>com.playsquarespool.app.SquaresLive</key><string>$EXT_NAME</string>
+            </dict>
             <key>teamID</key><string>2GS9NJVMV8</string>
             <key>uploadSymbols</key><true/>
             <key>manageAppVersionAndBuildNumber</key><false/>
@@ -153,6 +169,7 @@ jobs:
         env:
           MARKETING_VERSION_INPUT: ${{ github.event.inputs.marketing_version }}
           PROFILE_NAME: ${{ steps.profile.outputs.name }}
+          EXT_PROFILE_NAME: ${{ steps.profile.outputs.ext_name }}
         run: |
           BUILD=$((100 + GITHUB_RUN_NUMBER))
           echo "BUILD_NUMBER=$BUILD" >> "$GITHUB_ENV"
@@ -162,17 +179,23 @@ jobs:
           # The settings go on the App target only (a command-line override would also hit the
           # Swift package targets, which the App's profile does not cover).
           if [ -n "$PROFILE_NAME" ]; then
-            python3 - "$PROFILE_NAME" <<'PY'
+            python3 - "$PROFILE_NAME" "$EXT_PROFILE_NAME" <<'PY'
           import re, sys
-          name = sys.argv[1]
+          name, ext = sys.argv[1], sys.argv[2]
           path = 'ios/App/App.xcodeproj/project.pbxproj'
           s = open(path).read()
+          manual = 'CODE_SIGN_STYLE = Manual;\n\t\t\t\tCODE_SIGN_IDENTITY = "Apple Distribution";\n\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = "%s";'
           anchor = 'CODE_SIGN_ENTITLEMENTS = App/App.entitlements;\n\t\t\t\tCODE_SIGN_STYLE = Automatic;'
           n = s.count(anchor)
           assert n == 2, f'expected the App target twice, found {n}'
-          s = s.replace(anchor, 'CODE_SIGN_ENTITLEMENTS = App/App.entitlements;\n\t\t\t\tCODE_SIGN_STYLE = Manual;\n\t\t\t\tCODE_SIGN_IDENTITY = "Apple Distribution";\n\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = "%s";' % name)
+          s = s.replace(anchor, 'CODE_SIGN_ENTITLEMENTS = App/App.entitlements;\n\t\t\t\t' + manual % name)
+          # The SquaresLive extension: its two configurations start with CODE_SIGN_STYLE.
+          ext_anchor = 'CODE_SIGN_STYLE = Automatic;\n\t\t\t\tDEVELOPMENT_TEAM = 2GS9NJVMV8;\n\t\t\t\tINFOPLIST_FILE = SquaresLive/Info.plist;'
+          n = s.count(ext_anchor)
+          assert n == 2, f'expected the SquaresLive target twice, found {n}'
+          s = s.replace(ext_anchor, manual % ext + '\n\t\t\t\tDEVELOPMENT_TEAM = 2GS9NJVMV8;\n\t\t\t\tINFOPLIST_FILE = SquaresLive/Info.plist;')
           open(path, 'w').write(s)
-          print('App target set to manual signing with', name)
+          print('App target set to manual signing with', name, 'and SquaresLive with', ext)
           PY
           fi
           set -o pipefail

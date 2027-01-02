@@ -10,6 +10,7 @@ link sent by text. Live at https://playsquarespool.com on Cloudflare (Worker + S
 - **API contract:** [docs/API.md](docs/API.md)
 - **Security model:** [docs/SECURITY.md](docs/SECURITY.md)
 - **App Store path & launch risks:** [docs/APP_STORE.md](docs/APP_STORE.md)
+- **Lock Screen Live Activity (iOS):** [docs/LIVE_ACTIVITY.md](docs/LIVE_ACTIVITY.md)
 - **Hosting on Cloudflare (deploy guide):** [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md)
 - **Revenue plan (free app; sponsors, ads):** [docs/MONETIZATION.md](docs/MONETIZATION.md)
 - **UX research plan & design rationale:** [docs/research/user-research.md](docs/research/user-research.md)

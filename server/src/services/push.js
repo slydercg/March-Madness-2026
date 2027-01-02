@@ -44,6 +44,13 @@ export function createPushService({ db, senders = [createApnsSender()], tourname
       (SELECT MAX(sent_at) FROM push_outbox) AS lastSentAt,
       (SELECT last_error FROM push_outbox WHERE last_error IS NOT NULL ORDER BY id DESC LIMIT 1) AS lastError`),
     row: db.prepare('SELECT sent_at, attempts, last_error FROM push_outbox WHERE id = ?'),
+    // Live Activities (docs/LIVE_ACTIVITY.md)
+    liveUpsert: db.prepare(`INSERT INTO live_activities (token, board_id, name, created_at, last_seen_at, failed_at) VALUES (?, ?, ?, ?, ?, NULL)
+      ON CONFLICT(token) DO UPDATE SET board_id = excluded.board_id, name = excluded.name, last_seen_at = excluded.last_seen_at, failed_at = NULL`),
+    liveRemove: db.prepare('DELETE FROM live_activities WHERE token = ?'),
+    liveOf: db.prepare('SELECT token, name FROM live_activities WHERE board_id = ? AND failed_at IS NULL'),
+    liveCount: db.prepare('SELECT COUNT(*) AS n FROM live_activities WHERE board_id = ? AND failed_at IS NULL'),
+    livePurge: db.prepare('DELETE FROM live_activities WHERE last_seen_at < ?'),
   };
 
   const boardUrl = (boardId) => `/#/b/${boardId}`;
@@ -61,6 +68,18 @@ export function createPushService({ db, senders = [createApnsSender()], tourname
       q.upsert.run(token, userId, platform, t, t);
     },
     unregisterDevice(userId, token) { return q.remove.run(token, userId).changes > 0; },
+
+    /** A Live Activity the iOS app started on a board: keep its push token (no account needed). */
+    registerLiveActivity(boardId, { token, name = null }) {
+      if (!/^[0-9a-fA-F]{64,200}$/.test(token)) throw new Error('bad_token');
+      if (q.liveCount.get(boardId).n >= 500) throw new Error('too_many');
+      const t = now().toISOString();
+      q.liveUpsert.run(token.toLowerCase(), boardId, name ? String(name).slice(0, 40) : null, t, t);
+    },
+    unregisterLiveActivity(token) { return q.liveRemove.run(String(token || '').toLowerCase()).changes > 0; },
+    liveActivitiesOf(boardId) { return q.liveOf.all(boardId); },
+    /** Activities older than a day are over (the system ends them after at most eight hours). */
+    purgeLiveActivities() { return q.livePurge.run(new Date(now().getTime() - 86400e3).toISOString()).changes; },
     deviceCount(userId) { return q.countOf.get(userId).n; },
 
     /** Everyone on the board: "Numbers are in for <board>". Called after a draw. */
@@ -146,6 +165,7 @@ export function createPushService({ db, senders = [createApnsSender()], tourname
         else { q.failed.run(lastError || 'unknown', m.id); out.failed++; }
       }
       q.purgeSent.run(new Date(now().getTime() - 30 * 86400e3).toISOString());
+      q.livePurge.run(new Date(now().getTime() - 86400e3).toISOString());
       return out;
     },
 
