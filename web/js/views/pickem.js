@@ -68,7 +68,7 @@ function picksTab() {
       <div class="card">
         <label class="field"><span>Your name <span class="muted">(how you appear in the standings)</span></span>
           <input name="name" required maxlength="40" value="${mine ? mine.name : (s0 && s0.name) || ''}" ${mine ? 'readonly' : ''} placeholder="e.g. Dana R." autocomplete="name"></label>
-        ${mine ? '' : html`<label class="field"><span>Email <span class="muted">(optional, only your organizer sees it)</span></span><input name="email" type="email" maxlength="254" autocomplete="email" inputmode="email"></label>`}
+        ${mine ? '' : html`<label class="field"><span>Email <span class="muted">(optional: a reminder before your picks lock and the final standings; only your organizer sees it)</span></span><input name="email" type="email" maxlength="254" autocomplete="email" inputmode="email"></label>`}
       </div>
 
       <h2 class="list-label">Wild Card <span class="label-aside fine">${s.wc.length ? `${s.wc.filter((g) => g.locked).length} of ${s.wc.length} locked` : 'Schedule not out yet'}</span></h2>

@@ -155,6 +155,9 @@ class PoolDBBase extends DurableObject {
       await currentApp.locals.updates.run(hydrate);
       if (next !== LIVE_PUSH_MS && await currentApp.locals.updates.anyLive(hydrate)) next = LIVE_PUSH_MS;
     } catch (e) { console.error('[updates]', e?.message || e); }
+    // Pick'em reminder emails (services/pickem.js remind): hourly is enough, every window is a day.
+    try { await currentApp.locals.pickem.remind(); }
+    catch (e) { console.error('[pickem]', e?.message || e); }
     try {
       await this.backupIfDue();
     } catch (e) {
