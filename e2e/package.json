@@ -1,0 +1,12 @@
+{
+  "name": "squares-pool-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Browser tests: a real Chromium against the Node server (docs/TESTING.md)",
+  "scripts": {
+    "test": "node --disable-warning=ExperimentalWarning --test browser.test.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.58.0"
+  }
+}

@@ -1,6 +1,6 @@
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import { config } from '../config.js';
-import { COOKIE, readCookie, resolveSession } from './sessions.js';
+import { COOKIE, readCookie, resolveSession, recentlyAuthenticated, REAUTH_MS } from './sessions.js';
 
 export class HttpError extends Error {
   constructor(status, code, message, fields) {
@@ -32,6 +32,18 @@ export function authenticate(db) {
 
 export function requireUser(req, _res, next) {
   if (!req.user) return next(new HttpError(401, 'unauthenticated', 'Please sign in.'));
+  next();
+}
+
+/**
+ * Step-up confirmation for destructive actions: the session must have proved its owner within
+ * REAUTH_MS (sign-in, POST /auth/reauth with the password, or a passkey). The client treats the
+ * `reauth` code as "ask again", not "signed out".
+ */
+export const reauthRequired = () => new HttpError(401, 'reauth', `Confirm it’s you to continue (password or passkey, once every ${REAUTH_MS / 60e3} minutes).`);
+export function requireRecentAuth(req, _res, next) {
+  if (!req.user) return next(new HttpError(401, 'unauthenticated', 'Please sign in.'));
+  if (!recentlyAuthenticated(req.session)) return next(reauthRequired());
   next();
 }
 

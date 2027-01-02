@@ -9,9 +9,9 @@ import { tx } from '../schema.js';
 import { hashPassword, verifyPassword, dummyVerify, uuid, randomToken, sha256 } from '../security/crypto.js';
 import {
   createSession, destroySession, destroyAllSessions, destroySessionById,
-  listSessions, setSessionCookie, clearSessionCookie,
+  listSessions, setSessionCookie, clearSessionCookie, markReauthenticated, REAUTH_MS,
 } from '../security/sessions.js';
-import { HttpError, requireUser, validate, limiters, notFound, conflict, bad } from '../security/middleware.js';
+import { HttpError, requireUser, requireRecentAuth, validate, limiters, notFound, conflict, bad } from '../security/middleware.js';
 import { BoardName, EventId } from '../services/boards.js';
 import { DEFAULT_EVENT } from '../services/events.js';
 import { passwordResetMessage, emailVerificationMessage, linkRequestMessage } from '../services/mail.js';
@@ -273,7 +273,19 @@ export function authRoutes({ db, boards, captcha, mail }) {
     res.json({ ok: true });
   });
 
-  r.post('/logout-all', requireUser, (req, res) => {
+  // Step-up confirmation (docs/SECURITY.md): prove the session's owner again with the password
+  // (or a passkey, below) before a destructive action; good for REAUTH_MS on this session only.
+  r.post('/reauth', limiters.auth, requireUser, async (req, res) => {
+    const { password } = validate(z.object({ password: z.string().max(200) }), req.body);
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    if (!(await verifyPassword(password, user.password_hash))) {
+      throw new HttpError(401, 'unauthenticated', 'Password is incorrect.');
+    }
+    markReauthenticated(db, req.session.tokenHash);
+    res.json({ ok: true, until: new Date(now().getTime() + REAUTH_MS).toISOString() });
+  });
+
+  r.post('/logout-all', requireRecentAuth, (req, res) => {
     destroyAllSessions(db, req.user.id);
     clearSessionCookie(res);
     res.json({ ok: true });
@@ -376,8 +388,9 @@ export function authRoutes({ db, boards, captcha, mail }) {
     res.json({ options, flowId: saveFlow('login', options.challenge) });
   });
 
-  r.post('/passkey/login/verify', limiters.auth, async (req, res) => {
-    const body = validate(z.object({ flowId: z.string().max(64), response: z.any(), client: Client }), req.body);
+  // Shared by sign-in and step-up: checks the assertion against the stored passkey and returns
+  // its row (counter already bumped). Throws the same generic 401 for every failure.
+  async function verifyPasskeyAssertion(body) {
     const flow = takeFlow(body.flowId, 'login');
     const credId = typeof body.response?.id === 'string' ? body.response.id : '';
     const pk = db.prepare('SELECT * FROM passkeys WHERE id = ?').get(credId);
@@ -400,9 +413,25 @@ export function authRoutes({ db, boards, captcha, mail }) {
     if (!v.verified) throw fail;
     db.prepare('UPDATE passkeys SET counter = ?, last_used_at = ? WHERE id = ?')
       .run(v.authenticationInfo.newCounter, now().toISOString(), pk.id);
+    return pk;
+  }
+
+  r.post('/passkey/login/verify', limiters.auth, async (req, res) => {
+    const body = validate(z.object({ flowId: z.string().max(64), response: z.any(), client: Client }), req.body);
+    const pk = await verifyPasskeyAssertion(body);
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(pk.user_id);
     db.prepare('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?').run(user.id);
     res.json(startSession(req, res, user, body.client));
+  });
+
+  // Step-up with a passkey: same ceremony as sign-in (options from /passkey/login/options), but
+  // the passkey must belong to the signed-in account and the session is marked instead of replaced.
+  r.post('/passkey/reauth/verify', limiters.auth, requireUser, async (req, res) => {
+    const body = validate(z.object({ flowId: z.string().max(64), response: z.any() }), req.body);
+    const pk = await verifyPasskeyAssertion(body);
+    if (pk.user_id !== req.user.id) throw new HttpError(401, 'unauthenticated', 'That passkey belongs to a different account.');
+    markReauthenticated(db, req.session.tokenHash);
+    res.json({ ok: true, until: new Date(now().getTime() + REAUTH_MS).toISOString() });
   });
 
   r.get('/passkeys', requireUser, (req, res) => {

@@ -3,6 +3,7 @@ import { WEB_BUILD } from '../version.js';
 import { nativeInfo } from '../native.js';
 import { html } from '../html.js';
 import { fmtDateTime, relTime, toast, confirmDialog, openSheet, closeSheet } from '../ui.js';
+import { withReauth } from '../reauth.js';
 import { createPasskey, passkeysSupported } from '../passkeys.js';
 import { biometricAvailable, hasStoredSession, storeSession, clearStoredSession, sessionLocked } from '../native.js';
 import { pushSupported, pushWanted, pushPermission, enablePush, disablePush, testPush, pushState } from '../push.js';
@@ -172,7 +173,8 @@ export async function onAction(action, el, ctx) {
     await signedOut(ctx);
   } else if (action === 'logout-all') {
     if (!(await confirmDialog('This signs you out on every device, including this one.', { ok: 'Sign out everywhere' }))) return;
-    await api('/auth/logout-all', { method: 'POST', body: {} });
+    try { await withReauth(() => api('/auth/logout-all', { method: 'POST', body: {} }), 'sign out everywhere'); }
+    catch (err) { if (err.code === 'cancelled') return; throw err; }
     await signedOut(ctx);
   } else if (action === 'resend-verify') {
     const r = await api('/auth/verify/resend', { method: 'POST', body: {} });
