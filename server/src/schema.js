@@ -370,6 +370,15 @@ export const MIGRATIONS = [
   `
   ALTER TABLE sessions ADD COLUMN reauth_at TEXT;
   `,
+  // v23: pick'em reminder emails (services/pickem.js remind): which reminder each entry got.
+  `
+  CREATE TABLE pickem_sent (
+    entry_id TEXT NOT NULL REFERENCES pickem_entries(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    at TEXT NOT NULL,
+    PRIMARY KEY (entry_id, key)
+  );
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,

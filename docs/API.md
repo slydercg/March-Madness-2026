@@ -213,9 +213,17 @@ eliminated). A pick stays private until it locks; the entry's own picks are show
 its `entryToken`, which the page keeps in localStorage. Conference is by team abbreviation (fixed
 AFC list in `services/pickem.js`).
 
+**Reminder emails.** An entry that gives an email gets at most four messages, each once
+(`pickem_sent`), from the hourly housekeeping job (`pickem.remind()`): within 26 hours of the
+next open Wild Card kickoff when the entry still has games without a pick (listing them), when
+the bracket opens, within 26 hours of the bracket deadline when the bracket is incomplete, and the
+final standings with the entry's place and the top three. Every email ends with a stop link
+(`/#/pickem/stop/<entryToken>`) that clears the email.
+
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/pickem/:token` | Public. Optional header `X-Entry-Token`. `{pool: {name, season, seasonLabel, points, entries}, schedule: {wc, div, conf, sb: [{id, round, date, status, statusText, home, away, winner, locked}], bracketOpen, bracketDeadline, bracketLocked, field: [team×8], eliminated: [abbr], over, sbTotal}, entries: [{id, name, rank, points, max, correct, tiebreak, picks: {wc, div, conf, sb, sbTotal, hidden}, updatedAt}], mine: {id, name, email, picks}\|null}`. Only locked picks appear in `entries[].picks` (all of the holder's own with the token). Rate limited 30 per IP per minute. |
+| POST | `/pickem/email/stop` | `{token: entryToken}`. The stop link in reminder emails: forgets that entry's email → `{pool: {name, token}\|null, email}`; 404 on an unknown token. |
 | POST | `/pickem/:token/picks` | `{name (2–40), email?, entryToken?, picks: {wc?: {gameId: abbr}, div?: {gameId: abbr}, conf?: [abbr, abbr], sb?: abbr\|null, sbTotal?: 0–200\|null}}`. A new name creates an entry (409 if the name exists and the token does not match; 409 past 500 entries). Each pick is checked: the team must be in that game, bracket picks need `bracketOpen` (400) and not `bracketLocked` (423), a Wild Card pick after kickoff is 423, conference picks must be one per conference and among the entry's divisional winners, the Super Bowl pick one of its champions. Picks not sent are kept. → `{entryToken, entry: {id, name, picks}, score}`. Rate limited 40 per IP per 15 minutes. |
 | GET | `/admin/pickem` | Auth. `{pools: [{id, token, name, season, points, entries, createdAt, url}]}` |
 | POST | `/admin/pickem` | Auth. `{name (2–60), season?, points?: {wc, div, conf, sb}}` → `201 {pool}`. Season defaults to the current NFL playoffs. |

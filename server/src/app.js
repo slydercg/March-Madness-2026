@@ -49,9 +49,10 @@ export function createApp({ db, tournament = createFeedService(), webRoot, captc
   const adStats = createAdStats(db);
   const updates = createUpdatesService({ db, tournament, mail, boards });
   const groups = createGroupStore(db, boards, tournament);
-  const pickem = createPickemStore(db, tournament);
+  const pickem = createPickemStore(db, tournament, { mail });
   app.locals.push = push;
   app.locals.updates = updates;
+  app.locals.pickem = pickem;
   app.locals.boards = boards;
   app.locals.report = report;
 

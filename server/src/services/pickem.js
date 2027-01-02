@@ -15,6 +15,45 @@ import { randomToken, uuid } from '../security/crypto.js';
 import { bad, conflict, notFound, HttpError } from '../security/middleware.js';
 import { cleanName } from './boardImport.js';
 import { getEvent } from './events.js';
+import { config } from '../config.js';
+
+// Reminder emails for entries that gave an email address (docs/API.md "Pick'em"): before the
+// Wild Card picks lock, when the bracket opens, before the bracket locks, and the final
+// standings. One email per entry per key (pickem_sent); every email carries a stop link.
+const REMIND_WINDOW_MS = 26 * 3600e3;
+const poolLink = p => `${config.publicOrigin}/#/p/${p.token}`;
+const stopFooter = entryToken => `\n\nYou get these because you gave your email with your picks. To stop them, open:\n${config.publicOrigin}/#/pickem/stop/${entryToken}\n\nSquares Pool\nhttps://playsquarespool.com`;
+const when = iso => new Date(iso).toLocaleString('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York', timeZoneName: 'short' });
+const vs = g => `${g.away.short} at ${g.home.short}`;
+
+/** Which reminders an entry is due, given the schedule and what it already got. Pure; unit-tested. */
+export function pendingReminders(pool, entry, sched, sent, at = now()) {
+  const t = at.getTime();
+  const out = [];
+  const picks = entry.picks || {};
+  const openWc = sched.wc.filter(g => !g.locked);
+  const missingWc = openWc.filter(g => !picks.wc?.[g.id]);
+  if (openWc.length && missingWc.length && !sent.has('wc-soon') && Date.parse(openWc[0].date) - t <= REMIND_WINDOW_MS && Date.parse(openWc[0].date) > t) {
+    out.push({ key: 'wc-soon', subject: `${pool.name}: Wild Card picks lock ${when(openWc[0].date)}`,
+      text: `Hi ${entry.name}, you still have no pick on ${missingWc.length === 1 ? 'this game' : `these ${missingWc.length} games`}:\n\n${missingWc.map(g => `• ${vs(g)}, locks ${when(g.date)}`).join('\n')}\n\nEach game locks at its kickoff. Make your picks here:\n${poolLink(pool)}` });
+  }
+  if (sched.bracketOpen && !sched.bracketLocked && !sent.has('bracket-open')) {
+    out.push({ key: 'bracket-open', subject: `${pool.name}: the bracket is open`,
+      text: `Hi ${entry.name}, the eight divisional teams are set. Pick the four divisional winners, the two conference champions, the Super Bowl winner and the total points before the first divisional kickoff, ${when(sched.bracketDeadline)}:\n\n${poolLink(pool)}` });
+  }
+  const bracketDone = Object.keys(picks.div || {}).length === sched.div.length && (picks.conf || []).length === 2 && !!picks.sb && Number.isInteger(picks.sbTotal);
+  if (sched.bracketOpen && !sched.bracketLocked && !bracketDone && !sent.has('bracket-soon') && Date.parse(sched.bracketDeadline) - t <= REMIND_WINDOW_MS && Date.parse(sched.bracketDeadline) > t) {
+    out.push({ key: 'bracket-soon', subject: `${pool.name}: bracket picks lock ${when(sched.bracketDeadline)}`,
+      text: `Hi ${entry.name}, your bracket is not complete yet. Everything locks at the first divisional kickoff, ${when(sched.bracketDeadline)}. Finish it here:\n\n${poolLink(pool)}` });
+  }
+  if (sched.over && !sent.has('final') && entry.standing) {
+    const { rank, points, total, top } = entry.standing;
+    out.push({ key: 'final', subject: `${pool.name}: final standings`,
+      text: `Hi ${entry.name}, the Super Bowl is final. You finished ${ordinal(rank)} of ${total} with ${points} point${points === 1 ? '' : 's'}.${top.length ? `\n\nTop of the table:\n${top.map((e, i) => `${i + 1}. ${e.name}, ${e.points} pt${e.points === 1 ? '' : 's'}`).join('\n')}` : ''}\n\nThe full standings:\n${poolLink(pool)}` });
+  }
+  return out;
+}
+const ordinal = n => `${n}${['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : Math.min(n % 10, 4) % 4] || 'th'}`;
 
 export const PICKEM_EVENT = 'nfl';
 export const MAX_ENTRIES = 500;
@@ -96,7 +135,7 @@ export function scoreEntry(picks, sched, points = DEFAULT_POINTS) {
   return { points: total, max, correct, tiebreak };
 }
 
-export function createPickemStore(db, tournament) {
+export function createPickemStore(db, tournament, { mail = null, log = console } = {}) {
   const q = {
     insert: db.prepare('INSERT INTO pickem_pools (id, token, name, season, created_by, points, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
     get: db.prepare('SELECT * FROM pickem_pools WHERE id = ?'),
@@ -110,11 +149,16 @@ export function createPickemStore(db, tournament) {
     insertEntry: db.prepare('INSERT INTO pickem_entries (id, pool_id, name_key, name, email, token, picks, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'),
     updateEntry: db.prepare('UPDATE pickem_entries SET name = ?, email = COALESCE(?, email), picks = ?, updated_at = ? WHERE id = ?'),
     removeEntry: db.prepare('DELETE FROM pickem_entries WHERE id = ? AND pool_id = ?'),
+    entryByToken: db.prepare('SELECT * FROM pickem_entries WHERE token = ?'),
+    clearEmail: db.prepare('UPDATE pickem_entries SET email = NULL WHERE id = ?'),
+    poolsWithEmails: db.prepare('SELECT DISTINCT p.* FROM pickem_pools p JOIN pickem_entries e ON e.pool_id = p.id WHERE e.email IS NOT NULL'),
+    sent: db.prepare('SELECT key FROM pickem_sent WHERE entry_id = ?'),
+    markSent: db.prepare('INSERT OR IGNORE INTO pickem_sent (entry_id, key, at) VALUES (?, ?, ?)'),
   };
   const hydrate = r => r && ({ id: r.id, token: r.token, name: r.name, season: r.season, createdBy: r.created_by, points: JSON.parse(r.points), createdAt: r.created_at, updatedAt: r.updated_at, entries: r.entries });
   const entryOf = r => ({ id: r.id, name: r.name, email: r.email, picks: JSON.parse(r.picks), createdAt: r.created_at, updatedAt: r.updated_at });
   const event = getEvent(PICKEM_EVENT);
-  const schedule = async season => describeSchedule((await tournament.get(PICKEM_EVENT, season)).games);
+  const schedule = async (season, at = now()) => describeSchedule((await tournament.get(PICKEM_EVENT, season)).games, at);
 
   // Keep only picks that are still open, so a stale submission cannot change a locked one.
   function mergePicks(prev, next, sched) {
@@ -212,6 +256,51 @@ export function createPickemStore(db, tournament) {
         entries,
         mine: mine ? { id: mine.id, name: mine.name, email: mine.email, picks: JSON.parse(mine.picks) } : null,
       };
+    },
+
+    /** The stop link in every reminder: forget the entry's email. */
+    stopEmail(entryToken) {
+      const row = typeof entryToken === 'string' && entryToken.length >= 20 && entryToken.length <= 100 ? q.entryByToken.get(entryToken) : null;
+      if (!row) throw notFound('That link is not valid any more.');
+      q.clearEmail.run(row.id);
+      const pool = hydrate(q.get.get(row.pool_id));
+      return { pool: pool ? { name: pool.name, token: pool.token } : null, email: row.email };
+    },
+
+    /** Hourly: send the reminders that are due to entries with an email. Returns how many went. */
+    async remind(at = now()) {
+      if (!mail || !tournament) return 0;
+      let n = 0;
+      for (const prow of q.poolsWithEmails.all()) {
+        const pool = hydrate(prow);
+        try {
+          const sched = await schedule(pool.season, at);
+          const rows = q.entries.all(pool.id);
+          // Final standings need everyone's rank, not only the entries with an email.
+          let standings = null;
+          if (sched.over) {
+            const scored = rows.map(r => ({ id: r.id, name: r.name, ...scoreEntry(JSON.parse(r.picks), sched, pool.points) }))
+              .sort((a, b) => b.points - a.points || (a.tiebreak ?? 1e9) - (b.tiebreak ?? 1e9) || a.name.localeCompare(b.name));
+            let rank = 0, last = null;
+            scored.forEach((e, i) => { const k = `${e.points}:${e.tiebreak ?? ''}`; if (k !== last) { rank = i + 1; last = k; } e.rank = rank; });
+            standings = { byId: new Map(scored.map(e => [e.id, e])), top: scored.slice(0, 3).map(e => ({ name: e.name, points: e.points })), total: scored.length };
+          }
+          for (const r of rows) {
+            if (!r.email) continue;
+            const sent = new Set(q.sent.all(r.id).map(x => x.key));
+            const me = standings?.byId.get(r.id);
+            const entry = { name: r.name, picks: JSON.parse(r.picks), standing: me ? { rank: me.rank, points: me.points, total: standings.total, top: standings.top } : null };
+            for (const e of pendingReminders(pool, entry, sched, sent, at)) {
+              try {
+                await mail.send({ to: r.email, subject: e.subject, text: `${e.text}${stopFooter(r.token)}` });
+                n++;
+              } catch (err) { log.error?.(`[pickem] remind ${r.id}: ${err?.message || err}`); continue; }
+              q.markSent.run(r.id, e.key, now().toISOString());
+            }
+          }
+        } catch (e) { log.warn?.(`[pickem] remind pool ${pool.id}: ${e?.message || e}`); }
+      }
+      return n;
     },
 
     /** Enter or change picks. Returns the entry token on a new entry. */
