@@ -11,6 +11,9 @@
     { "pattern": "playsquarespool.com", "custom_domain": true },
     { "pattern": "www.playsquarespool.com", "custom_domain": true }
   ],
+  // The deployed version id, so the Worker can tell a Durable Object still running the previous
+  // deploy to restart (see VERSION_HEADER in src/index.js).
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
   "durable_objects": {
     "bindings": [{ "name": "POOL_DB", "class_name": "PoolDB" }]
   },
