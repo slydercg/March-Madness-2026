@@ -145,7 +145,7 @@ export function createApp({ db, tournament = createFeedService(), webRoot, captc
     stripeWebhookRoutes({ purchases }));
   app.use('/api', limiters.api, express.json({ limit: '64kb' }), authenticate(db), csrfGuard);
   app.use('/api/auth', authRoutes({ db, boards, captcha, mail, onboarding }));
-  app.use('/api', pushRoutes({ push }));
+  app.use('/api', pushRoutes({ push, boards }));
   app.use('/api', reportRoutes({ report }));
   app.use('/api', boardRoutes({ db, boards, tournament, push, adStats, media, updates, groups, captcha }));
   app.use('/api', pickemRoutes({ pickem }));

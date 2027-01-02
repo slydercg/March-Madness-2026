@@ -1,13 +1,13 @@
 import express from 'express';
 import { z } from 'zod';
-import { requireUser, validate, limiters, bad } from '../security/middleware.js';
+import { requireUser, validate, limiters, bad, notFound } from '../security/middleware.js';
 
 const Device = z.object({
   token: z.string().min(20).max(512),
   platform: z.enum(['ios', 'android', 'web']).default('ios'),
 });
 
-export function pushRoutes({ push }) {
+export function pushRoutes({ push, boards }) {
   const r = express.Router();
 
   // Whether this account has any device registered, so the Account page can show the toggle state.
@@ -26,6 +26,25 @@ export function pushRoutes({ push }) {
   // answering with the APNs result so a broken setup is visible without reading the database.
   r.post('/push/test', limiters.push, requireUser, async (req, res) => {
     res.json(await push.sendTest(req.user.id));
+  });
+
+  // Live Activities (docs/LIVE_ACTIVITY.md): anyone on the board (by id or share link) can hand
+  // in an activity's push token; the server updates the Lock Screen while the app is closed.
+  const LiveBody = z.object({ token: z.string().min(64).max(200), name: z.string().trim().max(40).optional() });
+  r.post('/boards/:id/live-activities', limiters.push, (req, res) => {
+    const b = boards.get(req.params.id);
+    const shareBoardId = req.get('x-share-token') ? boards.resolveShareToken(req.get('x-share-token')) : null;
+    const role = boards.role(req.params.id, req.user?.id) || (b && shareBoardId === b.id ? 'link' : null);
+    if (!b || !role) throw notFound('Board not found.');
+    const body = validate(LiveBody, req.body);
+    try { push.registerLiveActivity(b.id, body); }
+    catch (e) { throw bad(e.message === 'too_many' ? 'This board has as many Lock Screen followers as it can take.' : 'That token is not valid.'); }
+    res.status(201).json({ ok: true });
+  });
+  r.delete('/boards/:id/live-activities', limiters.push, (req, res) => {
+    const { token } = validate(LiveBody.pick({ token: true }), req.body);
+    push.unregisterLiveActivity(token);
+    res.json({ ok: true });
   });
 
   r.delete('/push/devices', limiters.push, requireUser, (req, res) => {

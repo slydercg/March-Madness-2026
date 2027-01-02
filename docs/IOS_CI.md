@@ -32,6 +32,7 @@ with them; the API key then only uploads:
 | `IOS_DIST_P12_BASE64` | `base64 -i Certificates.p12 \| pbcopy` of an Apple Distribution certificate exported from Keychain Access **with its private key** ("Export 2 items"). Xcode → Settings → Accounts → Manage Certificates makes one if the team has none. |
 | `IOS_DIST_P12_PASSWORD` | The password given on export. |
 | `IOS_PROFILE_BASE64` | `base64 -i Squares_Pool_App_Store.mobileprovision \| pbcopy` of an **App Store Connect** distribution profile for `com.playsquarespool.app` made at developer.apple.com → Certificates, Identifiers & Profiles → Profiles → + → Distribution: App Store Connect, picking the same Apple Distribution certificate. |
+| `IOS_EXT_PROFILE_BASE64` | The same kind of profile for the Live Activity extension, `com.playsquarespool.app.SquaresLive` (docs/LIVE_ACTIVITY.md): register that App ID first (no capabilities needed), then Profiles → + → Distribution: App Store Connect for it, same certificate. Required once the extension is in the project; the run stops with a clear message without it. |
 
 With the profile present the archive and export both use manual signing (`Apple Distribution`
 plus that profile); without it Xcode signs automatically through the cloud-managed certificate.

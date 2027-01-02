@@ -856,6 +856,8 @@ a.pay-chip:hover { border-color: var(--accent); }
 .nowline-team b { font: 700 1.375rem/1 var(--font-num); }
 .nowline-at { color: var(--ink-3); font-weight: 400; }
 .nowline .pill.is-live { background: color-mix(in srgb, var(--live) 16%, var(--surface)); color: var(--live); }
+.live-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: calc(-1 * var(--s2)) 0 var(--s3); }
+.live-row .hint { margin: 0; }
 .nowline .prize { font-size: 1rem; }
 
 /* Your results as a slim ledger under the grid. */

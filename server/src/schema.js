@@ -401,6 +401,19 @@ export const MIGRATIONS = [
     PRIMARY KEY (day, name)
   );
   `,
+  // v26: Live Activity push tokens (docs/LIVE_ACTIVITY.md): one per activity the iOS app started
+  // on a board, so the server can keep the Lock Screen current while the app is closed.
+  `
+  CREATE TABLE live_activities (
+    token TEXT PRIMARY KEY,
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    name TEXT,
+    created_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    failed_at TEXT
+  );
+  CREATE INDEX live_activities_board ON live_activities(board_id);
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,

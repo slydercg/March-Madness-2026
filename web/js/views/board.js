@@ -2,7 +2,7 @@
 // Used for signed-in viewers/admins (#/b/:id) and share links (#/s/:token).
 // Designed for the 10-second check-in: "where are my squares, and am I winning?"
 
-import { api, mediaUrl } from '../api.js';
+import { api, mediaUrl, isNative } from '../api.js';
 import { html, mount } from '../html.js';
 import {
   money, unitName, axes, fmtDayLong, fmtTime, fmtDateTime, dayKey, relTime, openSheet, closeSheet, toast,
@@ -12,7 +12,7 @@ import { boardEvent } from '../events.js';
 import { applyTeamColor } from '../color.js';
 import { payMethods, balanceFor } from '../pay.js';
 import { winningsFor } from '../status.js';
-import { haptic, shareLink } from '../native.js';
+import { haptic, shareLink, liveActivityAvailable, startLiveActivity, updateLiveActivity, endLiveActivity, listLiveActivities, onLiveActivityToken } from '../native.js';
 import { showAds, hideAds, watchImpressions } from '../ads.js';
 import { printPoster, shareWinCard, shareWinText } from '../keepsake.js';
 import { loadDigits, heatFor, heatBucket, pct, digitSummary, seasonSpan } from '../digits.js';
@@ -48,6 +48,8 @@ let selectedDay = null;
 let findName = '';
 let pollTimer = null;
 let revealDraw = false;    // the numbers just appeared while this page was open: animate them in
+let liveAct = null;        // { id, boardId } of this board's Lock Screen Live Activity (iOS app only)
+let liveAvail = null;      // whether Live Activities can be started here; null until asked
 
 const ev = () => boardEvent(view);
 const quarters = () => ev().scoring === 'quarters';
@@ -524,7 +526,7 @@ function now() {
   const live = games.find((g) => g.status === 'in');
   if (!b.locked && b.tipoff && !live) return preStart();
   if (!games.length) return '';
-  if (live) return nowLine(live, 'live');
+  if (live) return html`${nowLine(live, 'live')}${liveRow()}`;
   const next = games.filter((g) => g.status === 'pre').sort((x, y) => new Date(x.date) - new Date(y.date))[0];
   if (next) return nowLine(next, 'next');
   const last = games.filter((g) => g.status === 'post').sort((x, y) => new Date(y.date) - new Date(x.date))[0];
@@ -572,6 +574,75 @@ function nowLine(g, kind) {
       <span class="nowline-teams">${team(g.away)}<span class="nowline-at">at</span>${team(g.home)}</span>
       ${tail}
     </section>`;
+}
+
+// ── Lock Screen Live Activity (iOS app, docs/LIVE_ACTIVITY.md) ─────────────────────────────
+// One button under the live line: start it, and the score and the winning square follow the
+// person to the Lock Screen and the Dynamic Island; the activity is updated on every poll here
+// and by the server once the app is in the background.
+function liveRow() {
+  if (!liveAvail || !drawn()) return '';
+  const on = liveAct && liveAct.boardId === view.board.id;
+  return html`<p class="live-row"><button type="button" class="btn small ${on ? 'ghost' : ''}" data-action="live-activity">${on ? 'Remove from Lock Screen' : 'Show on Lock Screen'}</button>${on ? '' : html`<span class="hint">Score and the winning square, without opening the app.</span>`}</p>`;
+}
+// The activity's content: plain text the page already shows, for the live game (or the last one).
+function liveState() {
+  const games = view.games || [];
+  const g = games.find((x) => x.status === 'in') || games.filter((x) => x.status === 'post').sort((a, b) => new Date(b.date) - new Date(a.date))[0];
+  if (!g) return null;
+  const r = quarters() ? liveLeads()[0]?.r : resultFor(g.id);
+  const pay = view.board.payouts.rounds;
+  const amount = r && pay[keyOf(r)]?.enabled ? pay[keyOf(r)].amount : 0;
+  const final = g.status === 'post';
+  const q = myQuery();
+  const holder = r ? r.holder || '' : '';
+  const cells = q ? myCells(q) : [];
+  const W = view.board.winDigits, L = view.board.loseDigits;
+  const myDigits = cells.length && W && L ? cells.slice(0, 3).map(([ri, ci]) => `${W[ci]}/${L[ri]}`).join(' ') : '';
+  return {
+    away: teamName(g.away) || 'Away', home: teamName(g.home) || 'Home',
+    awayScore: Number(g.away && g.away.score) || 0, homeScore: Number(g.home && g.home.score) || 0,
+    clock: final ? 'Final' : g.statusText || 'Live',
+    unit: r ? (quarters() ? (SHORT_UNIT[r.payoutKey] || r.unitLabel || 'Now') : (r.unitLabel || 'This game')) : 'Now',
+    holder, mine: !!(q && holder && isMine(holder, q)), amount: Math.round(amount || 0), myDigits, final,
+  };
+}
+async function liveStart() {
+  const state = liveState();
+  if (!state) return;
+  try {
+    const id = await startLiveActivity({ boardId: view.board.id, boardName: view.board.name, myName: findName.trim(), url: `https://playsquarespool.com/#/b/${view.board.id}`, state });
+    liveAct = { id, boardId: view.board.id };
+    haptic('light');
+    toast('On your Lock Screen while the game is on.');
+  } catch (err) { toast(errorText(err) || 'Could not start the Live Activity.', 'error'); }
+}
+async function liveEnd(final = false) {
+  if (!liveAct) return;
+  const { id } = liveAct;
+  liveAct = null;
+  await endLiveActivity(id, final ? liveState() : null);
+}
+// After each poll: keep the activity current, and let it end itself at the final.
+async function liveSync() {
+  if (!liveAct || liveAct.boardId !== view.board.id) return;
+  const state = liveState();
+  if (!state) return;
+  if (state.final) return liveEnd(true);
+  const ok = await updateLiveActivity(liveAct.id, state);
+  if (ok === false) liveAct = null; // dismissed from the Lock Screen
+}
+async function liveMount(ctx) {
+  if (!isNative()) return;
+  if (liveAvail === null) liveAvail = await liveActivityAvailable();
+  if (!liveAvail) return;
+  onLiveActivityToken(({ boardId, token }) => {
+    // The server keeps the Lock Screen current once the app is in the background (part 2).
+    api(`/boards/${encodeURIComponent(boardId)}/live-activities`, { method: 'POST', body: { token, name: findName.trim() || undefined }, shareToken }).catch(() => {});
+  });
+  const mine = (await listLiveActivities()).find((a) => a.boardId === view.board.id);
+  if (mine) liveAct = { id: mine.id, boardId: mine.boardId };
+  if (document.querySelector('.nowline.is-live')) repaint(ctx);
 }
 
 function countdown(iso) {
@@ -1388,6 +1459,10 @@ export async function onAction(action, el, ctx) {
   else if (action === 'what-if-share') await shareWhatIf();
   else if (action === 'what-if-square') { const o = whatIfOutcome(whatIf); if (o) { closeSheet(); setTimeout(() => cellSheet(o.r, o.c), 250); } }
   else if (action === 'odds') { oddsOn = !oddsOn; localStorage.setItem('odds', oddsOn ? '1' : '0'); repaint(ctx); }
+  else if (action === 'live-activity') {
+    if (liveAct && liveAct.boardId === view.board.id) await liveEnd(); else await liveStart();
+    repaint(ctx);
+  }
   else if (action === 'odds-unit') { oddsUnit = el.dataset.unit; repaint(ctx); }
   else if (action === 'enter-score') scoreSheet(el.dataset.game);
   else if (action === 'revert-score') {
@@ -1546,6 +1621,7 @@ export function mounted(ctx) {
         document.querySelector('.grid-scroll')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         setTimeout(() => { revealDraw = false; }, 4000);
       } else if (!document.querySelector('.sheet') && document.activeElement?.id !== 'find-name') repaint(ctx);
+      liveSync().catch(() => {});
     } catch (err) {
       if (err.status === 401 || err.status === 403 || err.status === 404) { stopPolling(); toast(errorText(err), 'error'); return; }
     }
@@ -1553,6 +1629,7 @@ export function mounted(ctx) {
   }
   applyTeamColor(document.documentElement, view.board.teamColor);
   schedule();
+  liveMount(ctx).catch(() => {});
   function onVis() { if (!document.hidden) tick(); }
   document.addEventListener('visibilitychange', onVis);
   mounted._onVis = onVis;

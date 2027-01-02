@@ -197,3 +197,33 @@ export function nativeInfo() {
   const headers = Array.isArray(cap.PluginHeaders) ? cap.PluginHeaders.map((h) => h && h.name).filter(Boolean) : [];
   return { platform: typeof cap.getPlatform === 'function' ? cap.getPlatform() : 'native', plugins: headers, registerPlugin: typeof cap.registerPlugin === 'function' };
 }
+
+// ── Live Activities (iOS 16.2+): a board's game on the Lock Screen (docs/LIVE_ACTIVITY.md).
+// The board page starts one while a game is live, updates it on every poll, and ends it at
+// the final. The activity's push token is handed to `onPushToken` so the page can register it
+// with the server, which keeps the activity current once the app is in the background.
+const live = () => nativePlugin('LiveActivity');
+export async function liveActivityAvailable() {
+  if (!isNative() || !live()) return false;
+  try { return !!(await live().isAvailable()).available; } catch { return false; }
+}
+export async function startLiveActivity({ boardId, boardName, myName, url, state }) {
+  const r = await live().start({ boardId, boardName, myName: myName || '', url, state });
+  return r && r.id;
+}
+export async function updateLiveActivity(id, state) {
+  try { return (await live().update({ id, state })).ok; } catch { return false; }
+}
+export async function endLiveActivity(id, state = null) {
+  try { await live().end(state ? { id, state } : { id }); } catch { /* already gone */ }
+}
+export async function listLiveActivities() {
+  if (!isNative() || !live()) return [];
+  try { return (await live().list()).activities || []; } catch { return []; }
+}
+let tokenHandle = null;
+export function onLiveActivityToken(fn) {
+  if (!isNative() || !live() || typeof live().addListener !== 'function') return;
+  if (tokenHandle && tokenHandle.remove) tokenHandle.remove();
+  tokenHandle = live().addListener('pushToken', fn);
+}
