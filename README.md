@@ -22,6 +22,9 @@ npm install
 npm run dev          # http://localhost:8787 (serves web/ and /api)
 npm test             # unit + API tests
 ```
+Browser tests (real Chromium against the Node server on a throwaway database) live in `e2e/`:
+`cd e2e && npm install && npx playwright install chromium && npm test`. CI runs them on every
+pull request.
 Optional: set `ANTHROPIC_API_KEY` to enable photo import. Behind an HTTPS proxy (e.g. a
 sandbox), Node's built-in fetch needs `NODE_USE_ENV_PROXY=1` to reach ESPN.
 

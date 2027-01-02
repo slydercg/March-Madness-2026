@@ -18,7 +18,9 @@ Base path: `/api`. JSON in/out. All timestamps ISO-8601 UTC. Money is integer **
 | POST | `/auth/signup` | `{email, password, displayName, client:"web"\|"native", firstBoard?: {name}, captchaToken?}` (`captchaToken` is required when the check is on; otherwise `400 captcha`) | `{user, token?}` (token only when client=native) |
 | POST | `/auth/login` | `{email, password, client}` | `{user, token?}` |
 | POST | `/auth/logout` | – | `{ok:true}` |
-| POST | `/auth/logout-all` | – | `{ok:true}` |
+| POST | `/auth/logout-all` | – (step-up: see `/auth/reauth`) | `{ok:true}` |
+| POST | `/auth/reauth` | `{password}` (auth required) | `{ok:true, until}`: marks this session as freshly confirmed for five minutes. Routes that need it answer `401 {error:"reauth"}` otherwise: `/auth/logout-all`, `DELETE /admin/boards/:id`, `/admin/boards/:id/updates/send`, and `PATCH /admin/boards/:id` with `payouts` once the numbers are drawn |
+| POST | `/auth/passkey/reauth/verify` | `{flowId, response}` (auth required; options from `/auth/passkey/login/options`) | same as `/auth/reauth`, with a passkey of the signed-in account |
 | GET | `/auth/me` | – | `{user}` or 401 |
 | POST | `/auth/password` | `{currentPassword, newPassword, client}` (auth required) | same body as `/login`: the current session is **rotated** (new token / cookie) and every other session ends; `401` on a wrong current password, `400` on a weak or unchanged one |
 | GET | `/auth/sessions` | – (auth required) | `{sessions:[{id, kind:"web"\|"native", device, createdAt, lastSeenAt, current}]}`, newest activity first. `device` is a coarse label ("Safari on iPhone", "Squares Pool app"); token hashes are never returned |

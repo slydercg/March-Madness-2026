@@ -365,6 +365,11 @@ export const MIGRATIONS = [
     UNIQUE (pool_id, name_key)
   );
   `,
+  // v22: when a session last proved it was its owner (sign-in, password or passkey), for the
+  // step-up check on destructive actions (docs/SECURITY.md "Step-up confirmation").
+  `
+  ALTER TABLE sessions ADD COLUMN reauth_at TEXT;
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,

@@ -66,6 +66,19 @@ label derived from the User-Agent recorded at sign-in (never the IP, never the t
 `DELETE /api/auth/sessions/:id` ends one; ids are random and scoped to the owner, so another
 user's id is a 404.
 
+## Step-up confirmation
+
+Four actions ask the signed-in person to prove it is still them before they go through:
+deleting a board, signing out everywhere, emailing everyone on a board, and changing the
+payouts after the numbers are drawn. Each session carries `reauth_at`, set at sign-in and
+refreshed by `POST /api/auth/reauth` (password) or `POST /api/auth/passkey/reauth/verify`
+(a passkey of the same account, same ceremony as sign-in). A gated route answers
+`401 {error:"reauth"}` when that stamp is older than five minutes; the client
+(`web/js/reauth.js`) opens a "Confirm it's you" sheet, sends the password or passkey, and runs
+the action again. The stamp is per session, so confirming on the phone does nothing for a
+stolen cookie on a laptop, and a fresh sign-in never prompts twice. Covered by
+`server/test/reauth.test.js` and the browser tests in `e2e/`.
+
 ## Email verification
 
 Sign-up (and "Send the link again" in Account, 5 per IP per hour) mails

@@ -3,7 +3,8 @@ import multer from 'multer';
 import { z } from 'zod';
 import { config, now } from '../config.js';
 import { secureShuffle } from '../security/crypto.js';
-import { requireUser, validate, limiters, notFound, bad, HttpError } from '../security/middleware.js';
+import { requireUser, requireRecentAuth, reauthRequired, validate, limiters, notFound, bad, HttpError } from '../security/middleware.js';
+import { recentlyAuthenticated } from '../security/sessions.js';
 import { BoardName, Grid, Digits, Payouts, EventId, GameId, TeamColor, Theme, Sponsor, SquarePrice, PayHandles, PaidGrid, PaidSquares, RemindNames, BoardKind, brandFor, Settings, ScoreOverride, hydrate } from '../services/boards.js';
 import { paymentSummary } from '../services/payments.js';
 import { computeBoardResults, buildActivity, applyOverrides } from '../services/pool.js';
@@ -397,7 +398,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
   });
 
   // Email everyone who confirmed updates on the board (docs/API.md "Email updates").
-  admin.post('/boards/:id/updates/send', async (req, res) => {
+  admin.post('/boards/:id/updates/send', requireRecentAuth, async (req, res) => {
     const b = boards.requireAdmin(req.params.id, req.user.id);
     if (!updates) throw notFound('Not found.');
     const { message } = validate(BroadcastBody, req.body);
@@ -504,6 +505,9 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
       winDigits: Digits.optional(), loseDigits: Digits.optional(), payouts: Payouts.optional(),
       event: EventId.optional(), gameId: GameId.nullable().optional(),
     }).strict().refine(p => Object.keys(p).length > 0, 'Nothing to update'), req.body);
+    // Changing what the board pays after the numbers are drawn is the one edit a participant
+    // would call tampering: step-up confirmation, like deleting the board.
+    if (patch.payouts && b.winDigits && !recentlyAuthenticated(req.session)) throw reauthRequired();
     const updated = await boards.update(b, req.user.id, patch);
     res.json({ board: updated });
   });
@@ -627,7 +631,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
     if (updates) updates.run(hydrate).catch(e => console.error('[updates]', e?.message || e));
   });
 
-  admin.delete('/boards/:id', (req, res) => {
+  admin.delete('/boards/:id', requireRecentAuth, (req, res) => {
     const b = boards.requireAdmin(req.params.id, req.user.id);
     requestsFor().forgetBoard(b.id);
     boards.remove(b, req.user.id);

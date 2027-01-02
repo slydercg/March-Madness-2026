@@ -10,6 +10,7 @@ import {
 import { boardEvent, eventSelect, eventList, eventLine, findEvent, rememberEvent } from '../events.js';
 import { shareLink, copyText, haptic, canBuyNative, nativePrice, buyNative, finishPurchase, unfinishedPurchases } from '../native.js';
 import { refreshUser } from '../app.js';
+import { withReauth, isReauth, confirmIdentity } from '../reauth.js';
 import { applyTeamColor } from '../color.js';
 import { parseNameList, parseGridPaste, placeNames, findDuplicates, mergeSpellings, filledCount, openCount, wontFitMessage, qrSvg, loadQr, shareMessage } from '../setup.js';
 
@@ -1124,6 +1125,13 @@ async function flushSave({ keepalive = false } = {}) {
       paintAfterSave();
     } catch (e) {
       saveState = 'error';
+      if (isReauth(e)) {
+        // Payouts after the draw: confirm once, then this save runs again (saveAgain) as normal.
+        paintAutosave();
+        if (await confirmIdentity('change the payouts after the draw')) { saveAgain = true; saveState = 'idle'; return; }
+        toast('Payout changes were not saved. Confirm your password to change payouts after the draw.', 'error');
+        return;
+      }
       if (e.code === 'locked' || e.status === 423) {
         toast('This board has locked, so edits can’t be saved any more.', 'error');
         await load(id); repaint();
@@ -1435,7 +1443,8 @@ export async function onAction(action, el, ctx) {
     await reload(); toast('Logo removed.');
   } else if (action === 'delete-board') {
     if (!(await confirmDialog(`Delete “${data.board.name}”? This can’t be undone.`, { ok: 'Delete board', danger: true }))) return;
-    await api(`/admin/boards/${id}`, { method: 'DELETE' });
+    try { await withReauth(() => api(`/admin/boards/${id}`, { method: 'DELETE' }), 'delete this board'); }
+    catch (err) { if (err.code === 'cancelled') return; throw err; }
     data = null; toast('Board deleted.'); ctx.go('/admin');
   }
 }
@@ -1549,10 +1558,10 @@ export async function onSubmit(form, el) {
     if (!message) { showErr('Write the note first.'); return; }
     if (!(await confirmDialog(`Email this to everyone who signed up for updates on “${data.board.name}”?`, { ok: 'Send' }))) return;
     try {
-      const r = await api(`/admin/boards/${data.board.id}/updates/send`, { method: 'POST', body: { message } });
+      const r = await withReauth(() => api(`/admin/boards/${data.board.id}/updates/send`, { method: 'POST', body: { message } }), 'email everyone on this board');
       el.querySelector('textarea[name="message"]').value = '';
       toast(`Sent to ${r.sent}. ${r.left} more today.`);
-    } catch (err) { showErr(errorText(err)); }
+    } catch (err) { if (err.code !== 'cancelled') showErr(errorText(err)); }
     return;
   }
   if (form === 'brand') {

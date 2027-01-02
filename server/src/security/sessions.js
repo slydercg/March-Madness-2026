@@ -7,12 +7,13 @@ export const COOKIE = config.isProd ? '__Host-sid' : 'sid';
 export function createSession(db, userId, kind, userAgent = null) {
   const token = randomToken(32);
   const t = now().getTime();
-  db.prepare(`INSERT INTO sessions (id, token_hash, user_id, kind, user_agent, created_at, expires_at, absolute_expires_at, last_seen_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+  db.prepare(`INSERT INTO sessions (id, token_hash, user_id, kind, user_agent, created_at, expires_at, absolute_expires_at, last_seen_at, reauth_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
     randomToken(8), sha256(token), userId, kind, userAgent ? String(userAgent).slice(0, 200) : null,
     new Date(t).toISOString(),
     new Date(t + config.sessionDays * DAY).toISOString(),
     new Date(t + config.sessionAbsoluteDays * DAY).toISOString(),
+    new Date(t).toISOString(),
     new Date(t).toISOString(),
   );
   return token;
@@ -35,7 +36,18 @@ export function resolveSession(db, token) {
     db.prepare('UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE token_hash = ?')
       .run(new Date(t).toISOString(), new Date(exp).toISOString(), hash);
   }
-  return { id: row.id, tokenHash: hash, userId: row.user_id, kind: row.kind };
+  return { id: row.id, tokenHash: hash, userId: row.user_id, kind: row.kind, reauthAt: row.reauth_at || row.created_at };
+}
+
+// Step-up confirmation: destructive actions need the session to have proved its owner (sign-in,
+// password or passkey) within this window. Sign-in counts, so the first minutes after logging
+// in never prompt again.
+export const REAUTH_MS = 5 * 60e3;
+export function recentlyAuthenticated(session, at = now()) {
+  return !!session && at.getTime() - Date.parse(session.reauthAt) <= REAUTH_MS;
+}
+export function markReauthenticated(db, tokenHash) {
+  db.prepare('UPDATE sessions SET reauth_at = ? WHERE token_hash = ?').run(now().toISOString(), tokenHash);
 }
 
 /** Every live session of a user, newest activity first, without token hashes. */
