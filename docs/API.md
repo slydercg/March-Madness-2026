@@ -26,6 +26,8 @@ Base path: `/api`. JSON in/out. All timestamps ISO-8601 UTC. Money is integer **
 | GET | `/auth/sessions` | – (auth required) | `{sessions:[{id, kind:"web"\|"native", device, createdAt, lastSeenAt, current}]}`, newest activity first. `device` is a coarse label ("Safari on iPhone", "Squares Pool app"); token hashes are never returned |
 | DELETE | `/auth/sessions/:id` | – (auth required) | `{ok:true, current}`; revoking the current session also clears the cookie. Another user's id is `404` |
 | POST | `/auth/verify` | `{token}` | `{ok:true}`; works signed out. `400 verify_invalid` when the link is expired, used or unknown |
+| POST | `/auth/tips` | `{enabled}` (auth required) | `{user}`: the "Tips for organizers" switch. `user.tips` says whether the notes are on. |
+| POST | `/auth/tips/stop` | `{token}` | The stop link in every organizer note → `{email}`; 404 on an unknown token. |
 | POST | `/auth/verify/resend` | – (auth required) | `{ok:true, alreadyVerified?}`; sends a fresh link (the older one stops working). Limit: 5 per IP per hour |
 | DELETE | `/auth/account` | `{password}` | `{ok:true}` (App Store 5.1.1(v)) |
 | POST | `/auth/passkey/register/options` | – (auth required) | WebAuthn `PublicKeyCredentialCreationOptionsJSON` **plus** a `flowId` field (strip it before passing to WebAuthn) |
@@ -36,6 +38,15 @@ Base path: `/api`. JSON in/out. All timestamps ISO-8601 UTC. Money is integer **
 | DELETE | `/auth/passkeys/:id` | – | `{ok:true}` |
 
 `user` = `{ id, email, displayName, isAdmin, emailVerified, createdAt }` — `isAdmin` is true iff the user administers ≥1 board; `emailVerified` is false until the sign-up confirmation link is opened (accounts from before the check count as verified).
+
+### Tips for organizers
+
+Three short emails in an organizer's first days (`services/onboarding.js`), each once
+(`user_mail_sent`), from the hourly housekeeping job, to confirmed emails only and one per run per
+account: after a day, how to fill the board (skipped once every board is full or locked); after
+three days, what to do before kickoff (skipped once the numbers are drawn); after ten days, what
+is there after the game (recap, clone, groups, pick'em). Every note ends with a stop link
+(`/#/tips/stop/<token>`); Account has the switch.
 
 ### Email verification
 - Sign-up sends `PUBLIC_ORIGIN/#/verify/<token>` (24 hours, single use, hashed at rest). The account works unverified.
@@ -231,6 +242,20 @@ final standings with the entry's place and the top three. Every email ends with 
 | PATCH | `/admin/pickem/:id` | Owner. Any of `{name, points}`. |
 | DELETE | `/admin/pickem/:id` | Owner. Deletes the pool and every entry; the link stops working. |
 | DELETE | `/admin/pickem/:id/entries/:entryId` | Owner. Removes one entry. |
+
+### Funnel
+
+First-party product stats (`services/stats.js`): one number per day per event name in
+`product_stats`, nothing per person (no ids, no IPs, no cookies). Server events are counted
+where they happen: `signup` (and `signup:web|native`), `board.create`, `board.digits_drawn`,
+`board.shared` (a share-link view), `request`, `subscribe`, `pickem.create`, `pickem.entry`,
+`purchase`. The client (`web/js/stats.js`) batches screen opens as `view:<route>` and
+`client:web|native`. The owner reads the funnel on `/#/funnel`.
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/stats/views` | `{views: [{route, client: "web"\|"native", n ≤ 50}]}` (≤ 40 rows; `route` one of the router's names, else 400) → `202`. 20 batches per IP per minute. |
+| GET | `/stats/funnel?days=30` | signed in, email in `OWNER_EMAILS` (else 404). `{days, totals: {name: n}, byDay: {day: {name: n}}, funnel: [{name, label, n}]}` in funnel order: home page, sign-up, board created, shared board opened, squares asked for, numbers drawn, email updates. |
 
 ### Groups
 

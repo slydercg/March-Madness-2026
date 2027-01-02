@@ -40,6 +40,13 @@ export function requireUser(req, _res, next) {
  * REAUTH_MS (sign-in, POST /auth/reauth with the password, or a passkey). The client treats the
  * `reauth` code as "ask again", not "signed out".
  */
+/** The owner-only pages (ad stats, the funnel): signed in and listed in OWNER_EMAILS, else a 404. */
+export function requireOwner(req, _res, next) {
+  if (!req.user) return next(new HttpError(401, 'unauthenticated', 'Please sign in.'));
+  if (!config.ownerEmails.includes(String(req.user.email || '').toLowerCase())) return next(new HttpError(404, 'not_found', 'Not found.'));
+  next();
+}
+
 export const reauthRequired = () => new HttpError(401, 'reauth', `Confirm it’s you to continue (password or passkey, once every ${REAUTH_MS / 60e3} minutes).`);
 export function requireRecentAuth(req, _res, next) {
   if (!req.user) return next(new HttpError(401, 'unauthenticated', 'Please sign in.'));
@@ -91,6 +98,7 @@ const LIMITS = {
   subscribe: { windowMs: 60 * 60e3, limit: 5 },// email-update sign-ups per IP per hour
   group: { windowMs: 60e3, limit: 30 },        // group standings page loads per IP per minute
   pickem: { windowMs: 15 * 60e3, limit: 40 },  // pick'em submissions per IP per 15 minutes
+  views: { windowMs: 60e3, limit: 20 },        // page-view batches per IP per minute
 };
 // Signed-in requests count against the account, not the address: a family on one Wi-Fi or a
 // bar full of players on one network do not share a bucket, and one account cannot reset its

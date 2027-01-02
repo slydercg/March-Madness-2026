@@ -11,9 +11,17 @@ export const back = () => '/';
 
 export async function render({ params }) {
   let res, err = null;
-  const path = params.action === 'pickem-stop' ? '/pickem/email/stop' : `/updates/${params.action}`;
+  const path = params.action === 'pickem-stop' ? '/pickem/email/stop' : params.action === 'tips-stop' ? '/auth/tips/stop' : `/updates/${params.action}`;
   try { res = await api(path, { method: 'POST', body: { token: params.token } }); }
   catch (e) { err = e; }
+  if (!err && params.action === 'tips-stop') {
+    return html`
+      <section class="auth">
+        <h1 class="page-title">No more tips</h1>
+        <p class="sheet-text"><strong>${res.email}</strong> won’t get any more organizer tips. You can turn them back on from Account.</p>
+        <a class="btn btn-secondary" href="#/account">Open Account</a>
+      </section>`;
+  }
   if (!err && params.action === 'pickem-stop') {
     const p = res.pool;
     return html`

@@ -12,6 +12,9 @@ import { createMailer } from './services/mail.js';
 import { createUpdatesService } from './services/updates.js';
 import { createGroupStore } from './services/groups.js';
 import { createPickemStore } from './services/pickem.js';
+import { createOnboarding } from './services/onboarding.js';
+import { createStats } from './services/stats.js';
+import { statsRoutes } from './routes/stats.js';
 import { pickemRoutes } from './routes/pickem.js';
 import { createPushService } from './services/push.js';
 import { pushRoutes } from './routes/push.js';
@@ -50,9 +53,13 @@ export function createApp({ db, tournament = createFeedService(), webRoot, captc
   const updates = createUpdatesService({ db, tournament, mail, boards });
   const groups = createGroupStore(db, boards, tournament);
   const pickem = createPickemStore(db, tournament, { mail });
+  const onboarding = createOnboarding({ db, mail, boards });
+  const stats = createStats(db);
+  app.locals.stats = stats;
   app.locals.push = push;
   app.locals.updates = updates;
   app.locals.pickem = pickem;
+  app.locals.onboarding = onboarding;
   app.locals.boards = boards;
   app.locals.report = report;
 
@@ -137,11 +144,12 @@ export function createApp({ db, tournament = createFeedService(), webRoot, captc
   app.use('/api/webhooks', limiters.api, express.json({ limit: '256kb', verify: (req, _res, buf) => { req.rawBody = buf.toString('utf8'); } }),
     stripeWebhookRoutes({ purchases }));
   app.use('/api', limiters.api, express.json({ limit: '64kb' }), authenticate(db), csrfGuard);
-  app.use('/api/auth', authRoutes({ db, boards, captcha, mail }));
+  app.use('/api/auth', authRoutes({ db, boards, captcha, mail, onboarding }));
   app.use('/api', pushRoutes({ push }));
   app.use('/api', reportRoutes({ report }));
   app.use('/api', boardRoutes({ db, boards, tournament, push, adStats, media, updates, groups, captcha }));
   app.use('/api', pickemRoutes({ pickem }));
+  app.use('/api', statsRoutes({ stats }));
   app.use('/api', adsRoutes({ boards, adStats }));
   app.use('/api', purchaseRoutes({ boards, purchases }));
   app.use('/api', statusRoutes({ db, tournament, mail, push, extras: statusExtras }));

@@ -246,6 +246,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
   });
 
   r.get('/share/view', limiters.share, async (req, res) => {
+    req.app.locals.stats?.count('board.shared');
     const boardId = boards.resolveShareToken(req.get('x-share-token'));
     if (!boardId) throw notFound('This link is invalid or has been turned off by the board admin.');
     const board = boards.get(boardId);
@@ -265,6 +266,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
   // places or declines in the editor. No account needed. Refused once the board is locked or
   // when fewer squares are open than asked for.
   r.post('/boards/:id/requests', limiters.request, async (req, res) => {
+    req.app.locals.stats?.count('request');
     const board = boards.get(req.params.id);
     const role = viewerRole(req, board);
     if (!board || !role) throw notFound('Board not found.');
@@ -318,6 +320,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
 
   // Email updates (docs/API.md "Email updates"): leave an address, confirm it from the email.
   r.post('/boards/:id/updates', limiters.subscribe, async (req, res) => {
+    req.app.locals.stats?.count('subscribe');
     const board = boards.get(req.params.id);
     const role = viewerRole(req, board);
     if (!board || !role || !updates) throw notFound('Board not found.');
@@ -366,6 +369,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
   });
 
   admin.post('/boards', async (req, res) => {
+    req.app.locals.stats?.count('board.create');
     const { name, event, gameId, templateId, kind, business } = validate(z.object({
       name: BoardName, event: EventId.optional(), gameId: GameId.optional(),
       templateId: z.string().min(1).max(64).optional(), // copy names, look, payment setup (and payouts when the event matches)
@@ -621,6 +625,7 @@ export function boardRoutes({ db, boards, tournament, push = null, adStats = nul
   });
 
   admin.post('/boards/:id/randomize-digits', async (req, res) => {
+    req.app.locals.stats?.count('board.digits_drawn');
     const b = boards.requireAdmin(req.params.id, req.user.id);
     const digits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
     const updated = await boards.update(b, req.user.id,

@@ -158,6 +158,9 @@ class PoolDBBase extends DurableObject {
     // Pick'em reminder emails (services/pickem.js remind): hourly is enough, every window is a day.
     try { await currentApp.locals.pickem.remind(); }
     catch (e) { console.error('[pickem]', e?.message || e); }
+    // Organizer onboarding notes (services/onboarding.js): a few in the first days after sign-up.
+    try { await currentApp.locals.onboarding.run(hydrate); }
+    catch (e) { console.error('[tips]', e?.message || e); }
     try {
       await this.backupIfDue();
     } catch (e) {

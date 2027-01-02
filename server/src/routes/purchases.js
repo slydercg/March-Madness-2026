@@ -28,6 +28,7 @@ export function purchaseRoutes({ boards, purchases }) {
     const b = boards.requireAdmin(req.params.id, req.user.id);
     const { sessionId } = validate(z.object({ sessionId: z.string().min(1).max(200) }).strict(), req.body);
     const out = await purchases.stripeConfirm(b, req.user, sessionId);
+    if (out.activated) req.app.locals.stats?.count('purchase');
     res.json({ ...status(boards.get(b.id)), ...out }); // out: adFree, activated, status, product
   });
 
@@ -35,6 +36,7 @@ export function purchaseRoutes({ boards, purchases }) {
     const b = boards.requireAdmin(req.params.id, req.user.id);
     const { transactionId } = validate(z.object({ transactionId: z.string().min(1).max(40) }).strict(), req.body);
     const out = await purchases.appleConfirm(b, req.user, transactionId);
+    if (out.activated) req.app.locals.stats?.count('purchase');
     res.json({ ...status(boards.get(b.id)), ...out });
   });
 

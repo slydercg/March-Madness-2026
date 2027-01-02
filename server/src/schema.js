@@ -379,6 +379,28 @@ export const MIGRATIONS = [
     PRIMARY KEY (entry_id, key)
   );
   `,
+  // v24: organizer onboarding emails (services/onboarding.js): stop token and switch per user,
+  // and which notes each user got.
+  `
+  ALTER TABLE users ADD COLUMN tips_token TEXT;
+  ALTER TABLE users ADD COLUMN tips_stopped_at TEXT;
+  CREATE UNIQUE INDEX users_tips_token ON users(tips_token);
+  CREATE TABLE user_mail_sent (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    at TEXT NOT NULL,
+    PRIMARY KEY (user_id, key)
+  );
+  `,
+  // v25: first-party product stats (services/stats.js): a number per day per event name.
+  `
+  CREATE TABLE product_stats (
+    day TEXT NOT NULL,
+    name TEXT NOT NULL,
+    n INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, name)
+  );
+  `,
 ];
 
 // Runs fn atomically. Durable Object storage cannot run BEGIN/COMMIT through SQL,
